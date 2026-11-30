@@ -219,8 +219,11 @@ def main():
     vm    = VersionManager(args.author)
     diffs = vm.compare(old_objects, metadata_list)
 
+    # 表紙のシステム名称も書き出している内容なので、変わったら差分ありにする
+    system_name_changed = bool(prev_meta) and system_name != prev_meta.get("system_name", "")
+
     # 既存ファイルがあり、minor更新で差分ゼロなら何もしない
-    if prev_meta and not is_major and not diffs:
+    if prev_meta and not is_major and not diffs and not system_name_changed:
         print("差分なし: 既存ファイルと一致しているため更新をスキップしました")
         sys.exit(0)
 
@@ -242,7 +245,8 @@ def main():
 
     last_no = max((e["no"] for e in history if isinstance(e.get("no"), int)), default=0)
     entries = vm.build_entries(current_version, diffs,
-                               start_no=last_no + 1, is_major=is_major)
+                               start_no=last_no + 1, is_major=is_major,
+                               system_name_changed=system_name_changed)
     history = history + entries
 
     meta_payload = {

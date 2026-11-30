@@ -98,7 +98,8 @@ class VersionManager:
 
     def build_entries(self, version: str, diffs: dict,
                       start_no: int = 1,
-                      is_major: bool = False) -> list[dict]:
+                      is_major: bool = False,
+                      system_name_changed: bool = False) -> list[dict]:
         today = str(date.today())
 
         if version == "1.0":
@@ -116,7 +117,7 @@ class VersionManager:
                 "author": self._author,
             }]
 
-        if not diffs:
+        if not diffs and not system_name_changed:
             return [{
                 "no": start_no, "version": version, "date": today,
                 "sheet": "—", "content": "変更なし",
@@ -124,8 +125,8 @@ class VersionManager:
             }]
 
         # 変更箇所・内容を1行に集約
-        sheets   = [diff["label"] for diff in diffs.values()]
-        contents = [_summarize(diff) for diff in diffs.values()]
+        sheets   = (["表紙"] if system_name_changed else []) + [diff["label"] for diff in diffs.values()]
+        contents = (["システム名称変更"] if system_name_changed else []) + [_summarize(diff) for diff in diffs.values()]
         return [{
             "no":      start_no,
             "version": version,
