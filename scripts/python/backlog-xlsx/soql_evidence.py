@@ -337,7 +337,7 @@ def parse_queries_from_spec(spec_path: str) -> list:
             "no": row.get("No", "").strip(),
             "label": row.get("観点", row.get("確認観点", "")).strip(),
             "query": query,
-            "tooling": bool(re.search(r"(?:^|\s)(?:--use-tooling-api|-t)(?=\s|$)", action)) or bool(_TOOLING_RE.search(query)),
+            "tooling": bool(re.search(r"(?:^|\s)(?:--use-tooling-api|-t)(?=[\s`\"'）)]|$)", action)) or bool(_TOOLING_RE.search(query)),
             "auto": row.get("自動化可否", "自動").strip(),
         })
     return queries

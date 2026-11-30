@@ -677,7 +677,9 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
         anchor, neg_target = _parse_positive_anchor(kiki)
         target_str = neg_target if neg_target else _unquote(kiki)
         table = _parse_soql_table(search_scope)
-        neg_pairs = _field_pairs(target_str)
+        # 「項目=値」は引用符を外す前の文字列から取る（「…」で囲んだ空白を含む値を切らないため）
+        m_raw_target = re.search(r"非表示確認\s*[:：]\s*(.+?)\s*が非表示", kiki) if neg_target else None
+        neg_pairs = _field_pairs(m_raw_target.group(1) if m_raw_target else kiki)
         if table is not None and neg_pairs:
             hits = _table_pair_hits(table, neg_pairs)
             if hits is not None:
@@ -695,7 +697,7 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
             if anchor.lower() not in search_scope.lower():
                 return {"ok": False, "actual": "アンカー未検出のため非表示確認は判定不能",
                         "reason": f"アンカー「{anchor[:30]}」が証跡に見つからず、結果が採れていない疑い"}
-            ok = target_str.lower() not in _value_scope(content, search_scope).lower() if target_str else True
+            ok = not _scope_contains(target_str, content, search_scope) if target_str else True
             actual_str = f"（アンカー確認済）「{target_str[:30]}」{'あり（NG）' if not ok else 'なし（OK）'}"
             return {"ok": ok, "actual": actual_str,
                     "reason": "" if ok else f"「{target_str[:30]}」が証跡に残存（非表示のはずが表示されている）"}
@@ -705,7 +707,7 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
             return _ai_pending(f"{where}がほぼ空でありポジティブアンカー未指定のため、非表示確認を機械判定できません。"
                                "処理が実行され結果が採れているかを確認して判定してください",
                                f"AI判定待ち（{where} {visible_len}文字・空白疑い）")
-        ok = target_str.lower() not in _value_scope(content, search_scope).lower() if target_str else True
+        ok = not _scope_contains(target_str, content, search_scope) if target_str else True
         actual_str = f"「{target_str[:30]}」{'あり（NG）' if not ok else 'なし（OK）'}"
         return {"ok": ok, "actual": actual_str,
                 "reason": "" if ok else f"「{target_str[:30]}」が証跡に残存（非表示のはずが表示されている）"}
