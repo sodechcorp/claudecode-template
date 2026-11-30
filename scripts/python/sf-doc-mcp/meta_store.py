@@ -21,7 +21,8 @@ def read_meta(source_file: str) -> dict | None:
     """既存 Excel の _meta シートからメタデータを読み込む。
     _meta シートが無いときは None を返す。読めないときは例外を上げる（None は新規作成として扱われ、改版履歴が消える）。"""
     try:
-        wb = load_workbook(source_file, read_only=True, data_only=True)
+        # data_only=False: 「=」で始まるかたまりが数式として保存された旧版のファイルも、その文字列のまま読む
+        wb = load_workbook(source_file, read_only=True, data_only=False)
         if META_SHEET not in wb.sheetnames:
             print(f"  [INFO] _meta シートなし: {source_file}")
             wb.close()
@@ -47,7 +48,8 @@ def write_meta(wb, data: dict):
     ws.sheet_state = "hidden"
     json_str = json.dumps(data, ensure_ascii=False, default=str)
     for i, start in enumerate(range(0, len(json_str), _CHUNK)):
-        ws.cell(row=i + 1, column=1, value=json_str[start:start + _CHUNK])
+        cell = ws.cell(row=i + 1, column=1, value=json_str[start:start + _CHUNK])
+        cell.data_type = "s"   # 「=」で始まるかたまりを数式として保存させない
 
 
 def strip_meta(obj: dict) -> dict:
