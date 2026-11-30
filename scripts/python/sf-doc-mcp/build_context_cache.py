@@ -33,14 +33,17 @@ def main():
     usecases = docs / "flow" / "usecases.md"
     if usecases.exists():
         text = usecases.read_text(encoding="utf-8")
-        cache["uc_ids"] = sorted(set(re.findall(r'\b(UC-\d{3})\b', text)))
-        cache["related_objects"] = sorted(set(re.findall(r'\b([A-Za-z][A-Za-z0-9_]+__c)\b', text)))
+        # re.ASCII: 日本語に隣接する ID・API 名（「経路はUC-02と同じ」）でも \b が効くようにする
+        # UC は見出しから拾う（本文の「採番規則: UC-01〜UC-99」の UC-99 を入れない）。見出しに無い書き方のときだけ本文全体から
+        uc_heads = re.findall(r'^#{1,6}[ \t]*(UC-\d{2,})\b', text, re.ASCII | re.M)
+        cache["uc_ids"] = sorted(set(uc_heads or re.findall(r'\b(UC-\d{2,})\b', text, re.ASCII)))
+        cache["related_objects"] = sorted(set(re.findall(r'\b([A-Za-z][A-Za-z0-9_]+__c)\b', text, re.ASCII)))
 
     requirements = docs / "requirements" / "requirements.md"
     if requirements.exists():
         text = requirements.read_text(encoding="utf-8")
-        cache["fr_ids"] = sorted(set(re.findall(r'\b(FR-\d{3})\b', text)))
-        cache["br_ids"] = sorted(set(re.findall(r'\b(BR-\d{3})\b', text)))
+        cache["fr_ids"] = sorted(set(re.findall(r'\b(FR-\d{3})\b', text, re.ASCII)))
+        cache["br_ids"] = sorted(set(re.findall(r'\b(BR-\d{3})\b', text, re.ASCII)))
 
     out = cache_dir / "_context_cache.json"
     out.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
