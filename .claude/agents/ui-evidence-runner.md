@@ -83,7 +83,7 @@ Sandbox 確認は呼び出し元（テスト証跡モード: `auto-evidence-runn
 
    `{target_screens}` が空の場合はこの手順をスキップし、`Before 撮影完了: 0 画面` として返却する（4. でブラウザを終了する）。
 
-   各画面について（`playwright-sf-screen-ops.md`「DOM 本文取得（getPageText）」「DOM テキストの直接保存（saveText）」「高速待機（networkidle 禁止）」「確認対象要素への赤枠注入」で定義済みの `getPageText`/`saveText`/`ERROR_SIGNATURES`/`waitSfReady`/`highlightTarget`/`clearHighlight` をコードブロック内にインラインで定義して使う。テスト証跡モードとは独立した実行なので、この節だけで完結するコードブロックを組む）、**画面ごとに `try/catch` で囲み、1画面の失敗が後続画面の撮影を止めないようにする**:
+   各画面について（`playwright-sf-screen-ops.md`「DOM 本文取得（getPageText）」「DOM テキストの直接保存（saveText）」「高速待機（networkidle 禁止）」で定義済みの `getPageText`/`saveText`/`ERROR_SIGNATURES`/`waitSfReady` と、本ファイル Step 2B の「`highlightTarget` — 確認対象要素への赤枠注入」の `highlightTarget`/`clearHighlight` をコードブロック内にインラインで定義して使う。テスト証跡モードとは独立した実行なので、この節だけで完結するコードブロックを組む）、**画面ごとに `try/catch` で囲み、1画面の失敗が後続画面の撮影を止めないようにする**:
    - **1件目かつ手順2で `--path` を指定した場合**: 手順2のログインで既に対象画面に到達しているため、追加のアプリ内遷移は行わず `waitSfReady(page)` で表示完了を待つのみとする。
    - **上記以外（1件目で `--path` 未指定、または2件目以降）**: `nav_hint` に従って遷移する（ログインは手順2で済んでいる）。`getByText` / `getByRole` / URL 直指定で遷移し、`waitSfReady(page)` で表示完了を待つ。
    - 遷移パスが特定できない・遷移後に画面が一致しない場合は**スキップ**し「遷移パス特定不可（{name}）」を返却テキストに記録する（ユーザー依頼はしない）。
