@@ -831,6 +831,8 @@ class Index:
                 self.add(st, name, p, text, "emailSimple", "send_email", "action", "メール（メール送信アクション）")
             elif at in ("externalService", "outboundMessage"):
                 self.add(st, name, p, text, at, "callout", "action", "外部呼び出し（フローの外部サービス・送信メッセージ）")
+            elif at and (at.startswith("slack") or at == "sendNotification"):
+                self.add(st, name, p, text, at, "callout", "action", "外部呼び出し（フローの Slack アクション・通知）")
             elif at == "quickAction" and an:
                 self.add(st, name, p, text, an, "call", "component", f"QuickAction:{an}")
             elif at == "flow" and an:

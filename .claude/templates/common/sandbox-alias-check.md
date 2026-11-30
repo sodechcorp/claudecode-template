@@ -105,9 +105,10 @@ Sandbox の接続先（URL・認証情報）は本番からコピーされたま
 | 種類 | 検出パターン |
 |---|---|
 | Apex | `HttpRequest` / `WebServiceCallout` / `ExternalService.`（非同期処理の中も含む） |
-| フロー | `*.flow-meta.xml` の `<actionType>externalService</actionType>`（HTTP コールアウト・外部サービス） |
+| フロー | `*.flow-meta.xml` の `<actionType>externalService</actionType>`（HTTP コールアウト・外部サービス）/ `<actionType>slack` で始まるもの（`slackPostMessage` 等の Slack アクション）/ `<actionType>sendNotification</actionType>`（Slack への通知） |
+| Slack に届くカスタム通知 | フローの `<actionType>customNotificationAction</actionType>`・Apex の `Messaging.CustomNotification` のうち、通知種別が Slack に届くもの（Sandbox の `SELECT DeveloperName FROM CustomNotificationType WHERE IsSlack = true`。使う種別を特定できれば `DeveloperName` で絞る。0件なら該当なし、問い合わせが失敗したら該当） |
 
-組織の地図があれば、メール到達安全確認の Step 1 で引いた `save` の出力の ⇄（外部呼び出し・プラットフォームイベントの発行。Apex の HttpRequest・WebServiceCallout・callout=true・ExternalService・EventBus.publish、フローの外部サービス・送信メッセージのアクション、ワークフローのルールの送信メッセージを、呼ぶクラス・フローの分も含めて拾う）を候補に足す。管理パッケージの送信メッセージは地図に出ないので、下の Sandbox への問い合わせで確かめる。地図に ⇄ が無くても上の表の Grep は省かない（[option-lineage-map.md](../backlog/options/option-lineage-map.md)）
+組織の地図があれば、メール到達安全確認の Step 1 で引いた `save` の出力の ⇄（外部呼び出し・プラットフォームイベントの発行。Apex の HttpRequest・WebServiceCallout・callout=true・ExternalService・EventBus.publish、フローの外部サービス・送信メッセージ・Slack のアクション・Slack への通知、ワークフローのルールの送信メッセージを、呼ぶクラス・フローの分も含めて拾う）を候補に足す。管理パッケージの送信メッセージは地図に出ないので、下の Sandbox への問い合わせで確かめる。地図に ⇄ が無くても上の表の Grep は省かない（[option-lineage-map.md](../backlog/options/option-lineage-map.md)）
 
 送信メッセージ（ワークフロー・フローから送るもの。管理パッケージのものを含む）は force-app ではなく Sandbox に問い合わせる: Tooling API の `SELECT Id, Name, EntityDefinitionId FROM WorkflowOutboundMessage` のうち、今回の操作で作成・更新されるオブジェクトのもの（EntityDefinitionId が Id なら `SELECT QualifiedApiName FROM EntityDefinition WHERE DurableId = '{Id}'` で名前にする）を該当とする。起動条件（その送信メッセージを使うワークフロールールとフロー）が今回の操作に該当しないと force-app で確かめられたものは除く。
 
@@ -122,13 +123,14 @@ Sandbox の接続先（URL・認証情報）は本番からコピーされたま
 |---|---|
 | 指定ログイン情報（`callout:{名前}`） | `SELECT DeveloperName, Endpoint FROM NamedCredential WHERE DeveloperName = '{名前}'` |
 | フローの外部サービス | Tooling API の `SELECT DeveloperName, NamedCredential FROM ExternalServiceRegistration` で指定ログイン情報を引き、上と同じ |
+| フローの Slack アクション・Slack への通知・Slack に届くカスタム通知 | 本番とは比べず「特定できない」とする（Slack のワークスペースは本番の別のフローの送り先と共有されていることがあり、違うと確かめきれない）。許可と照らすのは Slack アクションの入力の `slackWorkspaceIdForToken`（Slack のワークスペース ID）の Sandbox の値: Tooling API の `SELECT Id FROM Flow WHERE Definition.DeveloperName = '{フロー名}' AND Status = 'Active'` の Id で `SELECT Metadata FROM Flow WHERE Id = '{Id}'`、値が `$Label.{名前}` なら Tooling API の `SELECT Value FROM ExternalString WHERE Name = '{名前}' AND NamespacePrefix = null`（どちらも Sandbox で）。1つのフローに複数あれば全部の値が許可に書かれているときだけ進む。有効なバージョンが無い・値が固定値でも `$Label` でもない・ExternalString が引けない・ワークスペース ID の入力が無い（Slack への通知・カスタム通知。許可に書いても進まない）ものは、許可に書かれていないときと同じく止める |
 | コードに書かれた URL | 本番と同じとする（環境で切り替えるコードは、それぞれの環境で選ばれる URL） |
 | カスタム設定・カスタムメタデータから読む URL | その値を SOQL で |
 | 送信メッセージ | Sandbox は Step 1 の Id、本番は同じオブジェクト・同じ Name のものの Id で、Tooling API の `SELECT Metadata FROM WorkflowOutboundMessage WHERE Id = '{Id}'`（1件ずつ）の `endpointUrl` |
 | 応答で返る URL（リダイレクト先等） | その応答を返した呼び出しと同じ扱い |
 
 - **本番と違う** → 「Sandbox 用の接続先」と記録し、確認なしで進む
-- **本番と同じ・特定できない** → 接続先のホストがプロジェクトの `CLAUDE.md` に「Sandbox から呼んでよい接続先: xxx.com」の形で書かれていれば、その旨を記録し、確認なしで進む。書かれていなければ、その操作を止めて担当者に確認する
+- **本番と同じ・特定できない** → 接続先のホスト（Slack はワークスペース ID）がプロジェクトの `CLAUDE.md` に「Sandbox から呼んでよい接続先: xxx.com」の形で書かれていれば、その旨を記録し、確認なしで進む。書かれていなければ、その操作を止めて担当者に確認する
 
 確認では「どの処理が・どの接続先へ・何を送るか」と推奨（例: その TC だけ呼び出しの手前までで確認する／Sandbox の接続先を試験用に付け替える〔組織設定の変更は Claude が行わず担当者が実施〕／いつも呼んでよい接続先ならプロジェクトの `CLAUDE.md` に書く）を示す。担当者の判断はメール到達安全確認の Step 4 と同じく `{log_dir}/.email-safety.json` に記録し（書く主体も同じ）、同じ課題で呼び出し・接続先が変わらない再実行では再確認しない。
 
