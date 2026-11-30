@@ -6,12 +6,14 @@ restore_H{N}.json に記録し、検証の後に原値に戻す。
 Usage:
     # 5-1: 更新・作成の前に、既存レコードごとに原値を記録する（同じファイルに追記。同じ Id は項目を足す）
     python restore_originals.py record --target-org <sandbox-alias> --file {証跡保存先}/logs/restore_H{N}.json \\
-      --sobject <SObject> --id <RecordId> [--fields A,B] [--auto-fields C,D]
+      --sobject <SObject> --id <RecordId> [--fields A,B] [--auto-fields C,D] \\
+      [--realtime fields|auto|both --realtime-name "<処理名>（予定のずらし幅）"]
 
     # 6-2: 原値に戻す
     python restore_originals.py restore --target-org <sandbox-alias> --file {証跡保存先}/logs/restore_H{N}.json \\
       --label H{N} --cleanup {証跡保存先}/logs/cleanup.txt --fields-sure 0|1 --auto-sure 0|1 \\
-      [--async-writes fields|auto|both] [--unsure-on-save fields|auto|both] [--prior-settled]
+      [--async-writes fields|auto|both] [--unsure-on-save fields|auto|both] [--prior-settled] \\
+      [--realtime fields|auto|both --realtime-name "<処理名>（予定のずらし幅）"]
 
 restore_H{N}.json:
     {"recorded_at": "...", "records": [{"SObject": "...", "Id": "...", "fields": {...}, "auto_fields": {...}}]}
@@ -19,6 +21,8 @@ restore_H{N}.json:
     auto_fields: この H の保存・戻す保存で動く処理が書き込む項目（書き戻しを1回試し、戻らなければ cleanup.txt に残す）
     値は REST の問い合わせの結果のまま（型を変えない）。旧形式 {"SObject", "Id", "fields"} も1レコードとして読む。
     unsure: restore が書く印。戻した保存で動く処理（--unsure-on-save）の完了を確かめられなかった側で、次の実行も引き継ぐ（--prior-settled で外す）
+    realtime: restore が書く印。実時刻の到来を待つ処理（--realtime）が書き込む側・処理名・最後の保存の後の時刻。印があればファイルを残し、
+              --prior-settled でも外さない（担当者が予定時刻の後に照らして戻し、ファイルを消す）
 
 restore の手順: 全レコードの fields の違う項目だけを戻す → （--async-writes があれば）非同期処理を待つ →
       全レコードの auto_fields の違う項目だけを fields とは別の更新で戻す → 待つ → 全レコードを照合し直す。
@@ -187,6 +191,18 @@ def load(path):
     return d, recs
 
 
+KEYS_OF = {"fields": ("fields",), "auto": ("auto_fields",), "both": ("fields", "auto_fields")}
+
+
+def merge_rt(old, side, name):
+    """実時刻の到来を待つ処理の印（側・処理名・since）に、今回渡された分を足す"""
+    if not side:
+        return dict(old)
+    names = list(old.get("names", [])) + [name]
+    return {"keys": sorted(set(old.get("keys", [])) | set(KEYS_OF[side])), "names": list(dict.fromkeys(names)),
+            "since": old.get("since", "")}
+
+
 def cmd_record(a):
     names = {"fields": [f for f in (a.fields or "").split(",") if f.strip()],
              "auto_fields": [f for f in (a.auto_fields or "").split(",") if f.strip()]}
@@ -243,6 +259,8 @@ def cmd_record(a):
                 rec["fields"].setdefault(k, rec["auto_fields"].pop(k))
             else:
                 rec[key].setdefault(k, v)
+    if a.realtime:  # H の保存より前に印を書く（途中で止まっても、次の実行が印なしで消さない）
+        d["realtime"] = merge_rt(d.get("realtime") or {}, a.realtime, a.realtime_name)
     os.makedirs(os.path.dirname(os.path.abspath(a.file)), exist_ok=True)
     write_text(a.file, json.dumps(d, ensure_ascii=False, indent=1))
     print(f"記録: {a.sobject} {rec['Id']} fields {len(rec['fields'])} 項目・auto_fields {len(rec['auto_fields'])} 項目")
@@ -280,7 +298,24 @@ def restore(a, s, base, d, recs, warn):
     carried = [] if a.prior_settled else [k for k in d.get("unsure", []) if k in ("fields", "auto_fields")]
     sure = {"fields": a.fields_sure == "1" and "fields" not in carried, "auto_fields": a.auto_sure == "1" and "auto_fields" not in carried}
     marked = set(carried)
-    keys_of = {"fields": ("fields",), "auto": ("auto_fields",), "both": ("fields", "auto_fields")}
+    keys_of = KEYS_OF
+    # 実時刻の到来を待つ処理（realtime）があれば、どちらの側でもファイルを残す（原値はファイルにある）。
+    # 印は --prior-settled でも外さない（担当者が予定時刻の後に records の全項目を照らして戻し、ファイルを消す）。
+    # since は最後の保存の後の時刻（下で決める）
+    old_rt = d.get("realtime") or {}
+    rt = merge_rt(old_rt, a.realtime, a.realtime_name)
+    def put_marker():
+        nonlocal d, old_rt
+        d = {k: v for k, v in d.items() if k not in ("SObject", "Id", "fields", "auto_fields", "realtime")}
+        d.update({"records": recs, "realtime": rt})
+        write_text(a.file, json.dumps(d, ensure_ascii=False, indent=1))
+        old_rt = dict(rt)
+
+    if rt != old_rt:  # 戻す保存より前に印を書く（途中で止まっても印なしで残らない）
+        put_marker()
+    for k in rt.get("keys", []):
+        sure[k] = False
+    saved = False
     lowered = keys_of.get(a.async_writes, ())
     unsure_on_save = keys_of.get(a.unsure_on_save, ())
     since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -293,11 +328,15 @@ def restore(a, s, base, d, recs, warn):
         for x in recs:
             diff = differ(snap, x, key)
             if diff:
+                if rt.get("since"):  # 保存の前に since を空にして書く（保存の後に止まっても、次の実行が自分の時刻を入れる）
+                    rt["since"] = ""
+                    put_marker()
                 errs = patch(s, base, x, {k: x[key][k] for k in diff})
                 for k, e in errs.items():
                     failed[(x["Id"][:15], k)] = e
                 # 1項目でも保存できた（かもしれない）なら、その保存で動く処理がある
                 changed = changed or len(errs) < len(diff) or any(e.startswith("?") for e in errs.values())
+        saved = saved or changed
         if changed:
             for k in unsure_on_save:
                 sure[k] = False
@@ -308,8 +347,12 @@ def restore(a, s, base, d, recs, warn):
                 sure[k] = False
             print("後から動く処理（future・Queueable・Batch）が待ちの間に終わらなかった")
 
+    if rt.get("keys") and (saved or not rt.get("since")):  # 保存した（試みた）回と印を付けた最初の回だけ、最後の保存の後の時刻に進める（分は切り上げ）
+        n = datetime.datetime.now()
+        n = n.replace(second=0, microsecond=0) + datetime.timedelta(minutes=1) if (n.second or n.microsecond) else n
+        rt["since"] = n.strftime("%Y-%m-%d %H:%M")
     snap_f, snap_a = snapshot(s, base, recs, "fields"), snapshot(s, base, recs, "auto_fields")
-    ok = sure["fields"] or not any(x["fields"] for x in recs)
+    ok = (sure["fields"] or not any(x["fields"] for x in recs)) and not rt.get("keys")
     tag = f"{a.label} [{recorded_at or '-'}]"
     lines = []
     for x in recs:
@@ -331,9 +374,11 @@ def restore(a, s, base, d, recs, warn):
     if os.path.exists(a.cleanup):
         prev = [l for l in read_text(a.cleanup, "surrogateescape").splitlines()
                 if not l.startswith((f"戻せない項目: {tag} ", f"戻せたか確かめられない項目: {tag} "))]
-    if not ok and sorted(marked) != sorted(d.get("unsure", [])):
-        d = {k: v for k, v in d.items() if k not in ("SObject", "Id", "fields", "auto_fields")}
+    if not ok and (sorted(marked) != sorted(d.get("unsure", [])) or rt != old_rt):
+        d = {k: v for k, v in d.items() if k not in ("SObject", "Id", "fields", "auto_fields", "realtime")}
         d.update({"records": recs, "unsure": sorted(marked)})
+        if rt.get("keys"):
+            d["realtime"] = rt
         write_text(a.file, json.dumps(d, ensure_ascii=False, indent=1))
     write_text(a.cleanup, "".join(l + "\n" for l in prev + lines))
     removed = False
@@ -349,7 +394,14 @@ def restore(a, s, base, d, recs, warn):
             print(f"原値復元: {a.label} {len(recs)} 件（{os.path.basename(a.file)} を削除。cleanup.txt に書けず: {type(e).__name__}）")
             return 0
     if not ok:
-        print(warn + ("" if sure["fields"] else ": 後から動く処理が fields を書き換えうる"))
+        if rt.get("keys"):
+            print(f"{warn}: 実時刻の到来を待つ処理（{'・'.join(rt.get('names', [])) or '名前なし'}）が、予定時刻（保存からのずらし幅なら {rt['since']} から、"
+                  f"項目基準ならその項目の値から）と遅れ（時間ベースワークフロー・プロセスビルダーは最大1時間、スケジュール済みパスは数分、そのほかは処理ごと）を過ぎるまで書き換えうる。"
+                  f"担当者が要手動確認（エージェントは待たない・消さない）: その後に records の全項目（fields・auto_fields）を Sandbox の値と照らし、"
+                  f"違えば戻して（戻した保存で同じ処理がまた予約されるなら、その予定も過ぎてから照らし直す）、一致したらこのファイルと"
+                  f" cleanup.txt の「{tag}」の行を消す")
+        else:
+            print(warn + ("" if sure["fields"] else ": 後から動く処理が fields を書き換えうる"))
     elif not removed:
         print(f"[WARN] {os.path.basename(a.file)} を削除できませんでした")
     else:
@@ -369,6 +421,8 @@ def main():
     r.add_argument("--id", required=True)
     r.add_argument("--fields")
     r.add_argument("--auto-fields")
+    r.add_argument("--realtime", choices=["fields", "auto", "both"])
+    r.add_argument("--realtime-name")
     t = sub.add_parser("restore")
     t.add_argument("--target-org", required=True)
     t.add_argument("--file", required=True)
@@ -379,7 +433,11 @@ def main():
     t.add_argument("--async-writes", choices=["fields", "auto", "both"])
     t.add_argument("--unsure-on-save", choices=["fields", "auto", "both"])
     t.add_argument("--prior-settled", action="store_true")
+    t.add_argument("--realtime", choices=["fields", "auto", "both"])
+    t.add_argument("--realtime-name")
     a = ap.parse_args()
+    if bool(a.realtime) != bool(a.realtime_name):
+        ap.error("--realtime と --realtime-name は一緒に渡す")
     return cmd_record(a) if a.cmd == "record" else cmd_restore(a)
 
 
