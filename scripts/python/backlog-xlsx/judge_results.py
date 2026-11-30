@@ -455,7 +455,8 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
     if evidence_path.lower().endswith(".png"):
         size = os.path.getsize(evidence_path)
         if size < 1000:
-            return {"ok": False, "actual": f"スクショあり ({size}B・小さすぎる)", "reason": "PNG が不正に小さい"}
+            return {"ok": False, "actual": f"スクショあり ({size}B・小さすぎる)", "reason": "PNG が不正に小さい",
+                    "ng_type": "証跡不正"}
         png_valid, png_note = _validate_png(evidence_path)
         if not png_valid:
             return {"ok": False, "actual": f"PNG不正（{png_note}）",
@@ -502,7 +503,8 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
                         if not anchor_present:
                             return {"ok": False,
                                     "actual": "画面表示NG（DOM照合済）— アンカー未検出のため非表示確認は判定不能",
-                                    "reason": f"画面描画確認NG: アンカー「{anchor[:30]}」が DOM に見つからず、画面が未描画/空白の疑い"}
+                                    "reason": f"画面描画確認NG: アンカー「{anchor[:30]}」が DOM に見つからず、画面が未描画/空白の疑い",
+                                    "ng_type": "未実行"}
                         ok = target_str.lower() not in search_scope.lower() if target_str else True
                         actual_str = f"画面表示{'OK' if ok else 'NG'}（DOM照合済・アンカー確認済）— 「{target_str[:20]}」{'なし(OK)' if ok else 'あり(NG)'}"
                         reason = "" if ok else f"「{target_str[:30]}」が DOM に残存（非表示のはずが表示されている）"
@@ -685,7 +687,8 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
             if hits is not None:
                 if anchor and anchor.lower() not in search_scope.lower():
                     return {"ok": False, "actual": "アンカー未検出のため非表示確認は判定不能",
-                            "reason": f"アンカー「{anchor[:30]}」が証跡に見つからず、結果が採れていない疑い"}
+                            "reason": f"アンカー「{anchor[:30]}」が証跡に見つからず、結果が採れていない疑い",
+                            "ng_type": "未実行"}
                 if not table[1] and not anchor:
                     return _ai_pending("SOQL 結果が0件のため「含まない」が自明に成立しています。"
                                        "クエリ条件・前提データが正しく、0件が期待どおりかを判定してください",
@@ -696,7 +699,8 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
         if anchor:
             if anchor.lower() not in search_scope.lower():
                 return {"ok": False, "actual": "アンカー未検出のため非表示確認は判定不能",
-                        "reason": f"アンカー「{anchor[:30]}」が証跡に見つからず、結果が採れていない疑い"}
+                        "reason": f"アンカー「{anchor[:30]}」が証跡に見つからず、結果が採れていない疑い",
+                        "ng_type": "未実行"}
             ok = not _scope_contains(target_str, content, search_scope) if target_str else True
             actual_str = f"（アンカー確認済）「{target_str[:30]}」{'あり（NG）' if not ok else 'なし（OK）'}"
             return {"ok": ok, "actual": actual_str,
@@ -869,11 +873,14 @@ def _judge_transition(tc: dict, after_txts: list, evidence_dir: str) -> dict:
     actual_parts = [p for p in [before_actual, after_actual] if p]
     actual = " / ".join(actual_parts) if actual_parts else "証跡不足"
     reason = ""
-    if not after_ok:
+    if not after_txts:
+        reason = "after の .txt の証跡がありません（状態遷移が未確認）"
+    elif not after_ok:
         reason = f"after に「{exp_after[:30]}」が見つかりません（状態遷移が未確認）"
     elif not before_ok:
         reason = f"before に「{exp_before[:30]}」が見つかりません（初期状態が未確認）"
-    return {"ok": ok, "actual": actual, "reason": reason}
+    # after の .txt が無い（照らす証跡が無い）のは証跡の側の不備で、実装の NG（ng_type 空）にしない
+    return {"ok": ok, "actual": actual, "reason": reason, "ng_type": "" if after_txts else "未実行"}
 
 
 def _add_other_ngs(result: dict, ngs: list) -> dict:
@@ -888,7 +895,8 @@ def _add_other_ngs(result: dict, ngs: list) -> dict:
 
 
 def _allows_before(tc: dict) -> bool:
-    """before/ の証跡で判定してよい TC（前後比較・Phase3 Before 参照）か。"""
+    """after/ に証跡が無いとき before/ の証跡を拾う TC（前後比較・Phase3 Before 参照）か
+    （前後比較は、拾った before/ の .txt を after の証跡にはしない）。"""
     return "前後比較" in tc.get("判定方法", "") or "Before参照" in tc.get("証跡取得", "")
 
 
@@ -953,7 +961,10 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
     if unconfirmed and "前後比較" in judge_method:
         return unconfirmed_ng
     if "前後比較" in judge_method and evidence_dir:
-        after_txts = [f for f in all_files if f.lower().endswith(".txt")]
+        # after/ に証跡が無く before/ から拾った .txt（find_evidence_files の allow_before）は after の証跡にしない
+        before_dir = os.path.normcase(os.path.join(os.path.dirname(os.path.abspath(evidence_dir)), "before"))
+        after_txts = [f for f in all_files if f.lower().endswith(".txt")
+                      and os.path.normcase(os.path.dirname(os.path.abspath(f))) != before_dir]
         # 匿名 Apex の実行失敗の証跡（anon_apex_runner.py の「成功    : False」。auto-evidence-runner が前提の匿名 Apex の
         # 失敗を写したものを含む）があれば、その証跡で判定する（前後比較は after のどれかの一致で OK にするため、
         # 変更が取り消されて値が変わらない TC を OK にしないよう、一致を見る前に返す）
@@ -1010,7 +1021,7 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
         return _add_other_ngs(unconfirmed_ng, [r for r in results if r.get("ok") is False])
 
     if not results:
-        return {"ok": False, "actual": "", "reason": f"判定可能な証跡ファイルがありません (No: {no})"}
+        return {"ok": False, "actual": "", "reason": f"判定可能な証跡ファイルがありません (No: {no})", "ng_type": "未実行"}
 
     # AND 評価: 全分岐 OK で OK（NG > SKIP > OK の優先順位）
     ng_results   = [r for r in results if r.get("ok") is False]
