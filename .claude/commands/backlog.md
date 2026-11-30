@@ -154,6 +154,14 @@ sf org display --json
 
 ユーザーが確認の返答をするまで次に進まない。確認が得られたら、その alias を本会話内で保持し、以降の同一セッション内スキップ判定に使う。
 
+**終わった課題の作業場の片付け**（毎回・確認なし・止めない）: 完了から決まった日数（既定 90 日）たった課題の作業場 `docs/logs/{課題キー}/` を消す。作業場は Git に入らない途中のファイル・証跡・本番データの CSV で、記録は `docs/knowledge/cases/{課題キー}.md`、証跡は共有フォルダにある。
+
+```bash
+python scripts/python/logs-cleanup/cleanup_logs.py --exclude {issueID}
+```
+
+出力の1行（`[WARN]` の行があればそれも）をそのまま伝えて次へ進む（終了コードが 1 でも止めない）。消すのは、完了の印（cases の `完了の仕上げ:`〔/close〕か release-log.md の `リリース終了:`〔/release の終わり〕）から日数がたち、その間どのファイルも変わっていず、cases の「## 対応履歴」に行があり、cases に書いていない対応の控えが無い課題だけ。本番のリリースの途中・本番の差し戻しの途中・今の課題は消さない（条件の全体はスクリプトの冒頭）。日数は各自の `docs/.backlog_config.yml` の `logs_keep_days`（0 で片付けない）。
+
 ```powershell
 New-Item -ItemType Directory -Force -Path "docs/logs/{issueID}" | Out-Null
 ```
@@ -552,6 +560,7 @@ project_dir: {プロジェクトルートパス}
 `backlog-releaser` エージェントを起動する:
 
 ```
+issueID: {issueID}
 実装計画: docs/logs/{issueID}/implementation-plan.md
 種別: {issue_type}
 project_dir: {プロジェクトルートパス}

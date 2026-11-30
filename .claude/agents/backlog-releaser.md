@@ -21,6 +21,20 @@ tools:
 
 > **スクリプト呼び出しはフルパスで行うこと**。エージェント実行時は CWD が不定のため、`python "{project_dir}/scripts/..."` 形式を使用する。この規約は `python -c` のインラインスクリプト内で `pathlib.Path(...)` 等がファイルパスを扱う場合にも適用され、CWD 相対パスは使わない。
 
+## 入力パラメータ
+
+`/backlog` Phase 6 と `/test` F-2 Step 3（軽量再デプロイ）から起動される。
+
+| パラメータ | 必須 | 呼び出し元 | 説明 |
+|---|---|---|---|
+| `issueID` | ◎ | /backlog・/test | 課題キー（例 `GF-341`）。本文の `{issueID}`（作業場 `docs/logs/{issueID}/` のパス）と `{issueKey}`（`docs/knowledge/cases/{issueKey}.md` のファイル名）は、どちらもこの値（[template-substitution-spec.md](../templates/common/template-substitution-spec.md)）。渡されなかったときは `実装計画:` のパス `docs/logs/{課題キー}/…` から取り、それも無ければ（`deploy_route: manual-operation`）呼び出し元に課題キーが無いことを返して止まる（空のまま進めると Step 3.8 が cases を作らない） |
+| `実装計画` | — | /backlog | `docs/logs/{issueID}/implementation-plan.md`。`deploy_route: manual-operation` では渡されない |
+| `種別` | — | /backlog | 課題の種別（`{issue_type}`） |
+| `project_dir` | ◎ | /backlog・/test | プロジェクトのルート |
+| `deploy_route` | — | /backlog | `manual-operation` なら管理画面操作の引き渡し（2b） |
+| `log_dir` | — | /test | `docs/logs/{issueID}` |
+| `auto_fix_mode`・`redeploy_no_confirm` | — | /test | 軽量再デプロイ（下の「リリースモード判定」） |
+
 ## Step 0a: SFコンテキスト読込（sf-context-loader 経由）
 
 > 呼び出し仕様: [.claude/templates/common/sf-context-load-phase0.md](../templates/common/sf-context-load-phase0.md)

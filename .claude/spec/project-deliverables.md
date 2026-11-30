@@ -11,6 +11,7 @@
 | `docs/catalog/` | オブジェクト・項目定義書（Markdown・Claude記憶形成用） | `/sf-memory` |
 | `docs/data/` | マスタデータ・テンプレート・統計・品質 | `/sf-memory` |
 | `docs/logs/changelog.md` | 変更履歴 | `/backlog`（backlog-implementer が自動追記、backlog-releaser がフォールバック追記）・アドホック実装は担当（メインスレッド／assistant）が1行追記・`/sf-memory` は sf-org-analyst Phase 7.5 で1セッション1行に集約追記（各カテゴリ単体では追記しない） |
+| `docs/logs/{issueID}/` | 課題ごとの作業場（途中のファイル・証跡・本番データの CSV・PC ごとの状態。Git に入らない）。完了から決まった日数（既定 90 日・各自の `docs/.backlog_config.yml` の `logs_keep_days`）たったら消す | `/backlog`・`/test`・`/release` が作る。`/backlog` の開始時（Phase 0）に `scripts/python/logs-cleanup/cleanup_logs.py` が消す |
 | `docs/knowledge/effort-calibration.md` | 工数温度感（Backlog実績から生成） | `/sf-memory`（Q2でcat6選択） |
 | `docs/decisions.md` | 対応履歴・判断記録 | `/backlog`（Phase5未到達時）または開発タスク経由で追記 |
 | `docs/knowledge/sf-standard.md` | Salesforce 標準仕様（ガバナ制限・API制限・トリガ順序等） | `/sf-memory`（Q3でcat8選択） |
