@@ -217,11 +217,12 @@ def _ai_pending(reason: str, actual: str = "AI判定待ち") -> dict:
 
 # SOQL 期待値の「項目=値」表記（例: IsLease__c=false）。soql_evidence.py の証跡は
 # 「列名 | 値」の表形式のため、逐語の部分一致では照合できない。
-_FIELD_PAIR_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_.]*)\s*[=＝]\s*([^\s,、;；/]+)")
+# 空白・カンマを含む値は '…' か「…」で囲む（例: valueName='Life card business'）
+_FIELD_PAIR_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_.]*)\s*[=＝]\s*('[^']*'|「[^」]*」|[^\s,、;；/]+)")
 
 
 def _field_pairs(kiki: str) -> list:
-    return [(f, _unquote(v)) for f, v in _FIELD_PAIR_RE.findall(kiki or "")]
+    return [(f, _unquote(v[1:-1] if len(v) >= 2 and v[0] == v[-1] == "'" else v)) for f, v in _FIELD_PAIR_RE.findall(kiki or "")]
 
 
 def _parse_soql_table(scope: str):

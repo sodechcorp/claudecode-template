@@ -26,6 +26,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlencode
 
 from simple_salesforce import Salesforce
 from simple_salesforce.exceptions import SalesforceError
@@ -133,7 +134,7 @@ def assert_sandbox(alias: str, cache_path: str = "") -> tuple:
 
 # ── SOQL 実行 ────────────────────────────────────────────────────────────────
 
-def run_soql(access_token: str, instance_url: str, api_version: str, query: str) -> dict:
+def run_soql(access_token: str, instance_url: str, api_version: str, query: str, tooling: bool = False) -> dict:
     """SOQL を REST API 経由（simple_salesforce）で実行して JSON 結果を返す。
     sf CLI を都度起動する旧実装（クエリ1件ごとに sf プロセス1個・Node.js起動
     オーバーヘッドが件数分累積）を廃止し、assert_sandbox で1回だけ取得した
@@ -153,7 +154,8 @@ def run_soql(access_token: str, instance_url: str, api_version: str, query: str)
     try:
         sf = Salesforce(**kwargs)
         # query_all は totalSize を取れたレコードの数で返し、COUNT() の件数が常に 0 になるため、1ページ目の totalSize を使う
-        result = sf.query(query)
+        # tooling: CustomField・GlobalValueSet 等の Tooling API にしか無いオブジェクト（_TOOLING_RE）は /tooling/query で引く
+        result = sf.toolingexecute("query/?" + urlencode({"q": query})) if tooling else sf.query(query)
         total, records = result.get("totalSize"), list(result.get("records", []))
         while not result.get("done", True):
             result = sf.query_more(result["nextRecordsUrl"], identifier_is_url=True)
@@ -190,6 +192,7 @@ def to_text_evidence(data: dict, out_path: str, query: str, label: str = "", no:
     # 偶然一致するだけで誤 OK になり得るため、レコード結果の直前に必ず置く。
     lines.append("実際の値:")
 
+    records = _expand_value_set(records)
     if records:
         # ヘッダー行
         keys = [k for k in records[0].keys() if k != "attributes"]
@@ -255,6 +258,31 @@ _SOQL_CONT_RE = re.compile(r"(?<![A-Za-z0-9_])(?:AND|OR|WHERE|ORDER\s+BY|GROUP\s
 _PLACEHOLDER_RE = re.compile(r"\{[^{}]+\}")
 
 
+# Tooling API でしか引けないオブジェクト（通常の /query では INVALID_TYPE）。実行アクションに --use-tooling-api があるときも Tooling で引く
+_TOOLING_RE = re.compile(r"\bFROM\s+(?:CustomField|CustomObject|GlobalValueSet|StandardValueSet|ValidationRule|FlowDefinition|Flow|Layout)\b", re.IGNORECASE)
+
+
+def _expand_value_set(records: list) -> list:
+    """Tooling API の Metadata 列（入れ子の dict）に選択リストの値の配列があるレコードは、値ごとの行
+    （valueName・label・isActive。ほかの列はそのまま）に展開する（含む・完全一致・項目=値で照合できるように）。"""
+    out = []
+    for rec in records:
+        md = rec.get("Metadata")
+        values = None
+        if isinstance(md, dict):
+            vsd = ((md.get("valueSet") or {}).get("valueSetDefinition") or {})
+            values = vsd.get("value") or md.get("customValue") or md.get("standardValue")
+        if not isinstance(values, list):
+            out.append(rec)
+            continue
+        base = {k: v for k, v in rec.items() if k != "Metadata"}
+        for v in values:
+            v = v or {}
+            out.append({**base, "valueName": v.get("valueName") or v.get("fullName"), "label": v.get("label"),
+                        "isActive": v.get("isActive")})
+    return out
+
+
 def _extract_soql(action: str) -> str:
     """実行アクションのセルから SOQL を1文取り出す。SELECT から、文字列リテラル（'…'）の外で最初に出る
     ` " と ASCII 以外の文字（「を実行」等の文・全角の括弧）の手前までを SOQL とする（バッククォートで囲んだ形・
@@ -309,6 +337,7 @@ def parse_queries_from_spec(spec_path: str) -> list:
             "no": row.get("No", "").strip(),
             "label": row.get("観点", row.get("確認観点", "")).strip(),
             "query": query,
+            "tooling": bool(re.search(r"(?:^|\s)(?:--use-tooling-api|-t)(?=\s|$)", action)) or bool(_TOOLING_RE.search(query)),
             "auto": row.get("自動化可否", "自動").strip(),
         })
     return queries
@@ -326,7 +355,7 @@ def run_one_soql_case(access_token: str, instance_url: str, api_version: str,
     try:
         if _PLACEHOLDER_RE.search(q["query"]):  # テキスト項目の '{…}' は実行が通って0件になるため、実行しない
             raise SystemExit(f"[FATAL] SOQL 実行失敗: クエリに差し込み値（{_PLACEHOLDER_RE.search(q['query']).group(0)}）が残っている")
-        data = run_soql(access_token, instance_url, api_version, q["query"])
+        data = run_soql(access_token, instance_url, api_version, q["query"], q.get("tooling", False))
         total = to_text_evidence(data, out_path, q["query"], q["label"], q["no"])
         return {"no": q["no"], "label": q["label"], "ok": True,
                 "count": total, "out": out_path, "error": ""}
@@ -449,7 +478,7 @@ def main():
         if not args.out:
             print("[ERROR] --out が必要です。")
             sys.exit(1)
-        data = run_soql(access_token, instance_url, api_version, args.query)
+        data = run_soql(access_token, instance_url, api_version, args.query, bool(_TOOLING_RE.search(args.query)))
         to_text_evidence(data, args.out, args.query, args.label, args.tc_no)
 
 

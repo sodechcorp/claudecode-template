@@ -108,6 +108,7 @@ Apex テストクラスの回帰確認・カバレッジは `/backlog` Phase 5 �
 > - `SELECT Metadata FROM CustomField WHERE EntityDefinition.QualifiedApiName = '{オブジェクト}' AND DeveloperName = '{名前空間と __c を除いた項目名}' AND NamespacePrefix = '{名前空間}'`（名前空間が無ければ `NamespacePrefix = null`）の `valueSet.valueSetDefinition.value` を見る（Metadata 列は1件に絞らないとエラー。カスタムオブジェクトの `TableEnumOrId` は Id で、名前で引くと0件）
 > - 同じ結果の `valueSet.valueSetName` が null でない項目（グローバル値セットを使う選択リスト）は `valueSetDefinition` が null なので、`SELECT Metadata FROM GlobalValueSet WHERE DeveloperName = '{valueSetName}'` の `customValue` を見る
 > - どちらも値の API 名は `valueName` で、`isActive` が `false` の値が無効（有効な値の `isActive` は null）。標準項目は CustomField に行が無い（標準値セットは `SELECT Metadata FROM StandardValueSet WHERE MasterLabel = '{標準値セット名}'` の `standardValue` だが、無効の値が返るかは未確認）
+> - 種別 `SOQL` の TC では、FROM がこれらのオブジェクト（と CustomObject・ValidationRule・FlowDefinition・Flow・Layout）か実行アクションに `--use-tooling-api` があれば、`soql_evidence.py` が Tooling API で引き、Metadata 列の値を1値1行（`valueName`・`label`・`isActive`）にして証跡に出す。期待結果は `valueName=…, isActive=false` の形で書き（空白・カンマを含む値は `valueName='Life card business'` と囲む。有効な値は `isActive=null`）、判定方法は `含む`／`含まない` にする。件数（N件）は書かない（見出しの件数はレコード数で、値の行の数ではない）
 
 ### ポジティブアンカー（空撮り・偽陽性の防止・必須）
 
