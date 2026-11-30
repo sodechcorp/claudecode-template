@@ -4,7 +4,8 @@
 // 6つの保護レイヤを提供する:
 //
 // (1) 本番組織へのコマンド: ハードブロック（permissionDecision: deny、Bash・PowerShell）
-//     sf project deploy / data ops / apex run・api request の executeAnonymous / package / org delete を
+//     sf project deploy・delete / data ops / apex run・api request の executeAnonymous と書き込み / package /
+//     org のユーザー・Sandbox・権限・設定 / agent・community 等の組織を変えるコマンド（Check 1 の isDangerous）を
 //     *prod* / *production* / .prod-aliases の org に向けて実行しようとするとブロック。
 //     org 指定が無いコマンドは既定の接続先（SF_TARGET_ORG・.sf/config.json 等）で判定する。
 //     PowerShell はこの hook だけで止める。settings.json の deny に PowerShell(...) を足すと、
@@ -64,18 +65,25 @@ const isProdOrg = (org, customProdAliases) => /prod|production/i.test(org) || cu
 
 // 区切り（&& || ; | 改行）で文に分ける。引用符の中・$( ) や ( ) の中（nest が false なら数えない。Bash はバッククォートの中も）と
 // 行継続（esc: Bash は \、PowerShell は ` の直後の改行）では分けない。
+// 二重引用符の中の $( ) は、中を新しい引用の文脈として読み（中の引用符で外側の引用符を閉じない）、閉じたら二重引用符に戻る（nest に関係なく分けない）。
 // 行継続は空白にし、コメント（行頭・空白等の後の # から行末）は捨てる（コメントの中の ' で引用符を取り違えないため）
 function splitStatements(command, esc, nest = true) {
   const segs = [];
   let cur = '';
   let quote = '';
   let depth = 0;
+  const subs = []; // 二重引用符の中の $( ) ごとの括弧の深さ
   for (let i = 0; i < command.length; i++) {
     const c = command[i];
     if (c === esc && quote !== "'") {
       const nl = command.startsWith('\r\n', i + 1) ? 2 : command[i + 1] === '\n' ? 1 : 0;
       cur += nl ? ' ' : command.slice(i, i + 2);
       i += nl || 1;
+    } else if (quote === '"' && c === '$' && command[i + 1] === '(') {
+      subs.push(1);
+      quote = '';
+      cur += '$(';
+      i++;
     } else if (quote) {
       if (c === quote) quote = '';
       cur += c;
@@ -86,13 +94,21 @@ function splitStatements(command, esc, nest = true) {
       const j = command.indexOf('\n', i);
       cur += ' ';
       i = (j < 0 ? command.length : j) - 1;
-    } else if (depth === 0 && (c === ';' || c === '\n' || c === '|' || (c === '&' && command[i + 1] === '&'))) {
+    } else if (!subs.length && depth === 0 && (c === ';' || c === '\n' || c === '|' || (c === '&' && command[i + 1] === '&'))) {
       segs.push(cur);
       cur = '';
       if (command[i + 1] === c) i++;
     } else {
-      if (nest && c === '(') depth++;
-      if (nest && c === ')' && depth > 0) depth--;
+      if (subs.length) {
+        if (c === '(') subs[subs.length - 1]++;
+        if (c === ')' && --subs[subs.length - 1] === 0) {
+          subs.pop();
+          quote = '"';
+        }
+      } else {
+        if (nest && c === '(') depth++;
+        if (nest && c === ')' && depth > 0) depth--;
+      }
       cur += c;
     }
   }
@@ -279,19 +295,41 @@ function onInput(buf) {
     // 書き込み・変更を伴う sf サブコマンド（sf の後の単語の組み合わせで判定。単語の順番・コロン区切り・別名を問わない）
     // data resume: 非同期 bulk DML の再開も本番では危険なため対象に含める（data export bulk 等の読み取りは除く）
     // metadata deploy・deploy metadata: sf project deploy の旧来型・別名
-    // apex execute: apex run の別名（force:apex:execute）
-    // api request の executeAnonymous: REST（GET でも）で匿名 Apex を実行する（URL の中の語なので cmd を見る）
-    // org assign/enable/disable: 本番の権限・機能設定変更。env delete: org delete の別名
+    // project delete source: 組織から資材を消す（force:source:delete）
+    // apex execute: apex run の別名（force:apex:execute）。apex tail log は組織に TraceFlag・DebugLevel を作る。logic run test は apex run test と同じ
+    // api request の executeAnonymous: REST（GET でも）で匿名 Apex を実行する（URL の中の語なので cmd を見る）。
+    // rest は --method・-X が GET・HEAD・OPTIONS 以外か、--file（中に method を書ける）で書き込み。graphql は本文（--body の値）に mutation があるか、本文がファイル・標準入力（{ が無い）なら書き込みとみなす。
+    // project delete tracking・org create scratch（Dev Hub に作る。target-org を取らない）は除く
+    // org assign/enable/disable: 本番の権限・機能設定変更。org create/refresh/generate: ユーザー・Sandbox の作成・更新、パスワードの生成。env は org の別名。
+    // force:user:create・force:user:permset:assign・force:user:password:generate は org create user 等の旧名。agent・community は組織の状態を変える・エージェントを動かす操作
     // sf は区切りの直後に限らない（CI=true sf・$(sf …)・PowerShell の & sf・if ($?) { sf … }・"…\sf.cmd"・
     // Start-Process sf -ArgumentList '…' / @('…','…')）。
     // 引用符の中の言及（git commit -m・grep のパターン等）でも止まる（安全側）
+    const restWrite = cmd => {
+      const m = cmd.match(/(?:^|[\s"',])(?:--method|-X)(?:=|[\s"',]+|(?=[^\s"',=-]))["']?([^\s"',;|&()]+)/);
+      return m ? !['GET', 'HEAD', 'OPTIONS'].includes(m[1].toUpperCase()) : /(?:^|[\s"',])(?:--file|-f)(?:=|[\s"',]|$)/.test(cmd);
+    };
+    // graphql の本文（--body の値）。引用符で囲まれていればその中、無ければ次の空白まで
+    const graphqlWrite = cmd => {
+      const m = cmd.match(/(?:^|[\s"',])--body(?:=|\s+)(["']?)([\s\S]*)/);
+      if (!m) return true;
+      const end = m[1] ? m[2].indexOf(m[1]) : m[2].search(/\s/);
+      const body = end < 0 ? m[2] : m[2].slice(0, end);
+      return /mutation/i.test(body) || !body.includes('{');
+    };
     const isDangerous = (w, cmd) => (w.has('deploy') && (w.has('project') || w.has('metadata'))) ||
+      (w.has('delete') && (w.has('project') || w.has('source')) && !w.has('tracking')) ||
       (w.has('data') && ['upsert', 'delete', 'update', 'create', 'import', 'bulk', 'resume'].some(x => w.has(x)) && !['export', 'query', 'get', 'search'].some(x => w.has(x))) ||
-      (w.has('apex') && (w.has('run') || w.has('execute'))) ||
-      (w.has('api') && w.has('request') && /executeanonymous/i.test(cmd)) ||
+      (w.has('apex') && ['run', 'execute', 'tail'].some(x => w.has(x))) ||
+      (w.has('logic') && w.has('run')) ||
+      (w.has('api') && w.has('request') && (/executeanonymous/i.test(cmd) || (w.has('rest') && restWrite(cmd)) ||
+        (w.has('graphql') && graphqlWrite(cmd)))) ||
       (w.has('package') && (w.has('install') || w.has('uninstall'))) ||
-      (w.has('org') && ['delete', 'assign', 'enable', 'disable'].some(x => w.has(x))) ||
-      (w.has('env') && w.has('delete'));
+      ((w.has('org') || w.has('env')) && ['delete', 'assign', 'enable', 'disable', 'refresh', 'generate'].some(x => w.has(x))) ||
+      ((w.has('org') || w.has('env')) && w.has('create') && !w.has('scratch')) ||
+      (w.has('user') && ['create', 'assign', 'generate'].some(x => w.has(x))) ||
+      (w.has('agent') && ['activate', 'deactivate', 'create', 'publish', 'preview', 'run', 'run-eval'].some(x => w.has(x))) ||
+      (w.has('community') && (w.has('publish') || w.has('create')));
     let customProdAliases;
 
     let prodOrgs = [];

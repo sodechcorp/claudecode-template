@@ -12,11 +12,11 @@ hook（`pre-operation.js`）が起動できない・失敗した・30秒で終�
 
 `sf org display` で `isSandbox: false` の場合は以下を **絶対に実行しない**（ユーザー指示があっても解除不可）。DML / デプロイ / force-app 書き込みの直前に `sf org display` でライブ確認する（毎メッセージではなく操作直前の1回）:
 
-- DML 操作（`sf data create/update/delete/upsert/import/bulk/resume`・Apex 匿名 DML）
-- Apex 匿名実行（`sf apex run`・`sf api request rest` の Tooling API `executeAnonymous`）
-- デプロイ（`sf project deploy start`・`sf metadata deploy`（旧コマンドも同様にブロック））
+- DML 操作（`sf data create/update/delete/upsert/import/bulk/resume`・Apex 匿名 DML・`sf api request rest` の GET 以外・`sf api request graphql` の mutation）
+- Apex 匿名実行（`sf apex run`・`sf api request rest` の Tooling API `executeAnonymous`）・テストの実行（`sf apex run test`・`sf logic run test`）・`sf apex tail log`（TraceFlag を作る）
+- デプロイ・資材の削除（`sf project deploy start`・`sf metadata deploy`（旧コマンドも同様にブロック）・`sf project delete source`）
 - パッケージ操作（`sf package install/uninstall`）
-- org 設定変更（`sf org assign/enable/disable/delete`）
+- org 設定変更（`sf org assign/enable/disable/delete/create/refresh/generate`。ユーザー・Sandbox の作成・更新、パスワードの生成）・エージェント・サイトの操作（`sf agent activate/deactivate/create/publish/preview`・`sf agent test run`・`sf community publish/create`）
 - メタデータ変更・force-app への書き込み
 
 **許可**: SOQL SELECT・`sf project retrieve`・ファイル読み取り・docs/ への書き込み・画面確認（Playwright での閲覧・スクリーンショット・Login As・新規／編集画面での入力まで。保存等の確定操作は禁止。範囲と禁止事項: [prod-readonly-check.md](../templates/common/prod-readonly-check.md)「本番 UI 確認（read-only）」）

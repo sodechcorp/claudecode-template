@@ -68,7 +68,7 @@ sf api request rest --target-org <sandbox-alias> \
   "/services/data/v62.0/tooling/executeAnonymous/?anonymousBody=$(python -c "import sys, urllib.parse; print(urllib.parse.quote(open(sys.argv[1], encoding='utf-8-sig').read(), safe=''))" {tmp_dir}/reproduce_bug.apex)"
 ```
 
-Tooling API の executeAnonymous で実行する（`sf apex run` はログのレベルを `APEX_CODE,DEBUG;APEX_PROFILING,INFO` に固定して送るため Step 2 の DebugLevel が効かず、`SOQL_EXECUTE_BEGIN`・`DML_BEGIN`・`VALIDATION_FAIL` がログに出ない。`--target-org` は URL より前に置く〔本番に向けたときに hook が止めるため〕）。応答の `compiled`・`compileProblem` でコンパイルエラー（`Unexpected token '<EOF>'` なら本文が空＝ファイルの読み込みの失敗）、`success`・`exceptionMessage` で未処理の例外を見る。`sf api request rest`（sf CLI では beta）が使えない（コマンドが無い・本文が長すぎて失敗する等）ときは `sf apex run --file {tmp_dir}/reproduce_bug.apex --target-org <sandbox-alias> --json` で実行し、Step 4 ではこの3つのイベントが出ないものとして読む（出ていないことを「実行されなかった」「0件」と読まない）。
+Tooling API の executeAnonymous で実行する（`sf apex run` はログのレベルを `APEX_CODE,DEBUG;APEX_PROFILING,INFO` に固定して送るため Step 2 の DebugLevel が効かず、`SOQL_EXECUTE_BEGIN`・`DML_BEGIN`・`VALIDATION_FAIL` がログに出ない）。応答の `compiled`・`compileProblem` でコンパイルエラー（`Unexpected token '<EOF>'` なら本文が空＝ファイルの読み込みの失敗）、`success`・`exceptionMessage` で未処理の例外を見る。`sf api request rest`（sf CLI では beta）が使えない（コマンドが無い・本文が長すぎて失敗する等）ときは `sf apex run --file {tmp_dir}/reproduce_bug.apex --target-org <sandbox-alias> --json` で実行し、Step 4 ではこの3つのイベントが出ないものとして読む（出ていないことを「実行されなかった」「0件」と読まない）。
 
 再現後、すぐに Step 4 へ進む（TraceFlag の有効期限内に取得）。
 

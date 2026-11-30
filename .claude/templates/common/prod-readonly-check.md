@@ -12,12 +12,15 @@
 - `sf data query`（SELECT のみ）
 - Playwright による画面の閲覧と、新規・編集画面での入力（保存しない）（frontdoor 認証・Login As を含む。下記「本番 UI 確認」の範囲のみ）
 
-**このガードを通過しても以下は絶対に行わない**（一覧の sf のコマンドは hook / settings.json のハードブロック対象と同一。本番かどうかは接続先のエイリアス名〔`*prod*`・`*production*`・`.prod-aliases`〕で判定する。`force-app/` への書き込みと、一覧に無いコマンド・操作による変更〔`sf project delete source`・`sf api request` の書き込み・画面の保存等〕は hook の対象外で、この指示だけが止める。ガード通過を理由に実行を試みないこと）:
-- `sf project deploy`（`--dry-run` 含む）
+**このガードを通過しても以下は絶対に行わない**（一覧の sf のコマンドは hook のハードブロック対象と同一で、settings.json の deny はそのうち主なもの。本番かどうかは接続先のエイリアス名〔`*prod*`・`*production*`・`.prod-aliases`〕で判定する。`force-app/` への書き込みと、一覧に無いコマンド・操作による変更〔画面の保存等〕は hook の対象外で、この指示だけが止める。ガード通過を理由に実行を試みないこと）:
+- `sf project deploy`（`--dry-run` 含む）・`sf project delete source`
 - `sf data upsert / delete / update / create / import / bulk / resume`
 - `sf apex run`・`sf api request rest` の Tooling API `executeAnonymous`（GET でも匿名 Apex を実行する。hook が止めるのはコマンドに `executeAnonymous` の語がそのまま書かれているときだけ）
+- `sf api request rest` の GET・HEAD・OPTIONS 以外（`--method`・`-X`、method を書ける `--file`）・`sf api request graphql` の mutation（本文がファイルなら読み書きを見分けられないので止まる）
+- `sf apex tail log`（TraceFlag を作る）・`sf logic run test`
 - `sf package install / uninstall`
-- `sf org delete / assign / enable / disable`
+- `sf org delete / assign / enable / disable / create / refresh / generate`（ユーザー・Sandbox の作成・更新、パスワードの生成。旧名 `force:user:*` も）
+- `sf agent activate / deactivate / create / publish / preview`・`sf agent test run`・`sf community publish / create`
 - `force-app/` への書き込み・DML 全般
 
 ## 接続先確認
