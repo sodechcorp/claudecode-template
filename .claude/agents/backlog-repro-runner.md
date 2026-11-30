@@ -129,7 +129,7 @@ Step 5 の検証（実データへの DML・匿名Apex 実行、および UI 上
 Step 2「再入判定」で特定した**検証対象の仮説のみ**（初回実行時は H1〜Hn 全件、再入時は検証対象H番号のみ）を**独立した状態**で順次検証する。**検証順序は investigation.md 記載の事前尤度が高い仮説から着手する**（Phase 2 の対応方針検討を早期に開始できるようにするため。investigation.md 側でも「尤度の高い仮説から検証する順序を決める」原則を採用している）。**この尤度順は最初に着手する仮説を決めるためのものであり、複数仮説の操作ユーザが同じ場合は playwright-sf-screen-ops.md「Login As」のバッチ化の原則に従い、Login As したまま連続してそれらを検証してよい（間で logout しない）**。ただし本エージェントは仮説ごとに 5-4（現象観察ログ）・5-5（判定と記録の Edit）を挟むため、playwright-sf-screen-ops.md の例のように複数仮説の画面操作を 1 コードブロックにまとめる必要はない（仮説ごとに `browser_run_code_unsafe` を分けてよい）。まとめるのは Login As セッション（ログイン状態を維持し、そのユーザーの全対象仮説の検証が終わってから 5-2 のプロキシ解除を行う）であり、5-1〜5-6 の各ステップ自体は仮説ごとに独立して実行する。**ただし、順序は着手順のみを決めるものであり、尤度が低いことを理由に検証を打ち切ってはならない**（下記 5-5 の「Sandbox にないから飛ばす＝確定扱いは禁止」と同じ原則で、尤度による打ち切りも同様に禁止。検証対象H番号は全件、独立した状態で順次検証する）。仮説間で状態が持ち越されないよう、以下の原則を守る:
 
 - **既存レコードは read-only 原則**: 既存レコードへの状態変更はできる限り避け、状態変更を伴う再現は REPRO_ 新規レコードで行う。
-- **やむを得ず既存レコードを更新する場合**: Step 5-1 で更新前の原値を記録し、5-6 で（次の H に進む前に）原値に戻す。
+- **やむを得ず既存レコードを更新する場合（この H の保存・原値に戻す保存で動く処理が既存レコードに書き込む場合も）**: Step 5-1 で更新前の原値を記録し、5-6 で（次の H に進む前に）原値に戻す。
 
 ### 5-0. ループ開始前の準備（中断耐性）
 
@@ -144,7 +144,7 @@ Step 5-5 の判定直後に仮説ごと随時記録していくため、ルー�
 
 再現条件の「前提データ」に従い Sandbox を準備する（準備の前にこの H の `{T}` を控える。5-0 参照。5-3 の 1. で待つ処理の目印〔`playwright-sf-screen-ops.md`「後から動く処理の結果を待つ」2.〕が、既にあるレコードの項目か、ここで新しく作るレコードの Id で絞れない件数なら、比べる元の値としてその値も準備の前に SOQL で控える）。作る・更新するオブジェクトは、組織の地図があれば先に `python scripts/python/sf-lineage/lineage.py save <SObjectAPI名>` で保存で動くものを把握する（[option-lineage-map.md](../templates/backlog/options/option-lineage-map.md)）: 入力規則・重複ルールは作成する値を決めるのに使い、保存後のトリガー・フローと別オブジェクトへの波及は 5-3 で待つ処理の候補にする（⏱ の印は非同期〔future・Queueable・バッチ・スケジュール済みパス〕で、後から動く。印が無くても後から動くかはファイルで確かめる）。✉（メール送信）・⇄（外部呼び出し・イベント発行）の印が付いた処理が Step 4.5 で確かめた範囲に入っていなければ、Step 4.5 に戻って確かめてから準備する（誤送信を防ぐ）:
 
-1. **既存レコードは read-only 優先**: 名指しレコード（ID付き）があれば SOQL で存在確認してから使う。**状態変更を伴う再現はできる限り REPRO_ 新規レコードで行う**。やむを得ず既存レコードを更新する場合は、まず 5-0・5-6 で戻せずに残っている `restore_H*.json` を確認し、この H の分か、この H が更新するレコードと同じ Id のものがあれば、この H は前提データ準備困難として ⚠️ 検証不可とする（原値を取り直すと変更後の値を原値として記録・上書きしてしまうため）。無ければ更新前に対象フィールドの原値を SOQL で取得し `{証跡保存先}/logs/restore_H{N}.json` に JSON で記録する（Key=Value のテキスト形式は原値に `=` や改行を含む場合に壊れるため使わない。書式は Step 6-2 参照。5-6 で原値に戻す）。**既存レコードを確認・使用した場合（更新の有無を問わず）も、Step 5-5 の目視確認ハンドオフ対象にするため `{証跡保存先}/logs/created_records.txt` に `{SObjectAPI名}|{Id}|{Name}|H{仮説番号}` を Bash の `>>` で追記する**（新規作成分と同一フォーマット。[visual-confirmation-handoff.md](../templates/common/visual-confirmation-handoff.md) §5 参照）。
+1. **既存レコードは read-only 優先**: 名指しレコード（ID付き）があれば SOQL で存在確認してから使う。**状態変更を伴う再現はできる限り REPRO_ 新規レコードで行う**。やむを得ず既存レコードを更新する場合と、この H の保存（5-1 の作成・更新と 5-3 の操作）や 6-2 で原値に戻す保存で動く処理（上の lineage の save と force-app で把握したトリガー・フロー・ワークフローの項目自動更新・承認プロセス・後から動く処理）が既存レコードに書き込む場合は、まず 5-0・5-6 で戻せずに残っている `restore_H*.json` を確認し、この H の分か、それらの既存レコードと同じ Id のもの（`records` の Id）があれば、この H は前提データ準備困難として ⚠️ 検証不可とする（原値を取り直すと変更後の値を原値として記録・上書きしてしまうため）。`cleanup.txt` の「戻せない項目」「戻せたか確かめられない項目」の行にそれらの既存レコードの項目があり、この H の再現がその項目の値に依る場合も同じく ⚠️ とする。無ければ作成・更新の前に、H が更新する項目（`fields`）と、その処理が書き込む項目（`auto_fields`。H が更新しないレコードは `auto_fields` だけ。書き込まれるレコードは SOQL で特定する）の原値を、既存レコードごとに `python scripts/python/backlog-xlsx/restore_originals.py record --target-org "$SF_ALIAS" --file "{証跡保存先}/logs/restore_H{N}.json" --sobject {SObjectAPI名} --id {RecordId} --fields {項目,…} --auto-fields {項目,…}` で記録する（問い合わせた値を型を変えずに書く。最終更新日などの監査項目は入れない。書式は Step 6-2 参照。5-6 で原値に戻す。最後の行が `記録:` でなければ作成・更新・操作に進まず、項目名・Id を直して記録し直すか、この H を前提データ準備困難として ⚠️ 検証不可とする）。**既存レコードを確認・使用した場合（更新の有無を問わず）も、Step 5-5 の目視確認ハンドオフ対象にするため `{証跡保存先}/logs/created_records.txt` に `{SObjectAPI名}|{Id}|{Name}|H{仮説番号}` を Bash の `>>` で追記する**（新規作成分と同一フォーマット。[visual-confirmation-handoff.md](../templates/common/visual-confirmation-handoff.md) §5 参照）。
 2. **新規作成が必要な場合**:
    - Sandbox 限定
    - `REPRO_{issueID}_H{仮説番号}_` プレフィックスを付与する（付ける先は `Name`、`Name` が無いか書けない〔自動採番・取引先責任者等の複合名〕オブジェクトは件名〔`Subject`〕・姓〔`LastName`〕等の文字列項目）
@@ -227,50 +227,28 @@ Step 5-1 で作成した REPRO_ プレフィックスの新規レコードは削
 
 ### 6-2. 既存レコードの原値復元（restore_H*.json がある場合のみ）
 
-`{証跡保存先}/logs/restore_H{N}.json` の `fields` を同じ Id の今の値と SOQL で照合し、一致しなければ原値を `sf data update record` で戻して、**戻した後に同じ Id を SOQL で再取得して `fields` の各値と一致するか検証する**。Step 5-0 では前回実行の残り全件を、5-6 ではその H の分を、本 Step と Step 7（中断時）では残っている `restore_H*.json` 全件を対象にする。ファイルが存在しない場合はこのステップをスキップする。
+`{証跡保存先}/logs/restore_H{N}.json` の原値に `scripts/python/backlog-xlsx/restore_originals.py restore` で戻す（レコードごとに今の値と照合し、違う項目だけを戻して照合し直す。値の変わらない update でもトリガー・フロー・後から動く処理が動くため、原値のままの項目は更新しない）。Step 5-0 では前回実行の残り全件を、5-6 ではその H の分を、本 Step と Step 7（中断時）では残っている `restore_H*.json` 全件を対象にする。ファイルが存在しない場合はこのステップをスキップする。
 
-`restore_H{N}.json` の形式:
+`restore_H{N}.json` の形式（5-1 の `record` が書く。値は問い合わせの結果のまま）:
 ```json
-{"SObject": "{SObjectAPI名}", "Id": "{RecordId}", "fields": {"{FieldAPIName}": "{OriginalValue}"}}
+{"recorded_at": "{記録した時刻}", "records": [{"SObject": "{SObjectAPI名}", "Id": "{RecordId}", "fields": {"{FieldAPIName}": {OriginalValue}}, "auto_fields": {"{FieldAPIName}": {OriginalValue}}}]}
 ```
+- `fields`: H が更新する項目。全レコードで原値に戻り、後から書き換わらないと確かめられたときだけファイルを消す（残っているファイル＝未復元として Step 5-0・5-1・6-2・7 が扱う）
+- `auto_fields`: この H の保存・原値に戻す保存で動く処理が書き込む項目。全レコードの `fields` を戻した後に、`fields` とは別の update で1回書き戻し（`fields` の項目を含めると、その変更をきっかけに動く処理がまた動くため）、戻らなければ `cleanup.txt` に「戻せない項目」として残す（ファイルを消す条件にはしない）
+
+この H の保存（5-1 の前提データの更新と操作。Step 6-2・Step 7 で残ったファイルを戻し直すときは、その前に戻した保存も）で動いた後から動く処理が `fields`・`auto_fields` の項目を書き込む場合は、先に別の Bash 呼び出しで `playwright-sf-screen-ops.md`「後から動く処理の結果を待つ」で待つ（終わる前に照合・update すると、その処理が後から値を書き換えるため。5-0 の前回の残りは待たない）。その後、ファイルごとに1回の Bash 呼び出し（timeout 600000）で実行する:
 
 ```bash
-# この H の保存（5-1 の前提データの更新と操作。Step 6-2・Step 7 で残ったファイルを戻し直すときは、その前に戻した保存も）で動いた後から動く処理が fields の項目を書き込む場合は、最初の照合の前に、このブロックとは別の Bash 呼び出しで playwright-sf-screen-ops.md「後から動く処理の結果を待つ」で待つ（終わる前に照合・update すると、その処理が後から値を書き換えるため。5-0 の前回の残りは待たない）。このブロックは1回の Bash 呼び出し（timeout 600000）で実行する
-# WAIT_OK: 上の待ちで完了を確かめられなかった（打ち切り・確かめる手段が無い・Step 6-2・Step 7 の戻し直しで、前に戻した保存が動かす 2. の処理が fields を書き込む）ら 0、それ以外（待つ処理が無い・5-0 の前回の残り）は 1
-WAIT_OK={0 または 1}
-# 同じ Id を SOQL で取得し、fields の各値と一致するか照合する（update の前と、update した場合はその後）
-export RESTORE_FILE="{証跡保存先}/logs/restore_H{N}.json"
-FIELDS=$(python -c "import json, os; print(', '.join(json.load(open(os.environ['RESTORE_FILE'], encoding='utf-8'))['fields']))")
-check_restored() {
-  sf data query --query "SELECT $FIELDS FROM {SObjectAPI名} WHERE Id = '{RecordId}'" --target-org "$SF_ALIAS" --json | python -c "import sys, json, os; d = json.load(open(os.environ['RESTORE_FILE'], encoding='utf-8')); r = {k.lower(): v for k, v in json.load(sys.stdin)['result']['records'][0].items()}; n = lambda v: '' if v is None else str(v); print('OK' if all(n(r.get(k.lower())) == n(v) for k, v in d['fields'].items()) else 'NG')"
-}
-MATCH=$(check_restored)
-# 既に原値のまま（操作が保存されなかった等）なら update しない（値の変わらない update でもトリガー・フロー・後から動く処理が動くため）
-if [ "$MATCH" != "OK" ]; then
-  # restore_H{N}.json の fields を sf CLI --values 形式に変換する
-  # （値をダブルクォートで囲みスペース混入に対応、null は空文字列に変換して誤って文字列"None"をセットしないようにする）
-  RESTORE_VALUES=$(python -c "import json; d = json.load(open(r'{証跡保存先}/logs/restore_H{N}.json', encoding='utf-8')); esc = lambda v: ('' if v is None else str(v)).replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)); print(' '.join(f'{k}=\"{esc(v)}\"' for k, v in d['fields'].items()))")
-  sf data update record --sobject {SObjectAPI名} --record-id {RecordId} \
-    --values "$RESTORE_VALUES" --target-org "$SF_ALIAS" --json
-  N=0
-  # 戻した保存で同節 1. の処理が動いて fields の項目を書き込む場合は、ここに同節 1. の待ちのループを入れる（0 件にならない・数えられない〔問い合わせに失敗して N が空〕ときは次の行で WAIT_OK=0 になる）
-  [ "$N" = "0" ] || WAIT_OK=0
-  # NO_ASYNC2: 戻した保存で同節 2. の処理が fields の項目を書き込まないと確かめたら 1、それ以外は 0（2. の処理は、戻した保存そのものが fields を変えるため完了を確かめられない）
-  NO_ASYNC2={1 または 0}
-  [ "$NO_ASYNC2" = "1" ] || WAIT_OK=0
-  MATCH=$(check_restored)
-fi
-# 一致し、待ちを打ち切っていなければ restore_H{N}.json を削除し、消えたことまで確認する（残っているファイル＝未復元として Step 5-0・5-1・6-2・7 が扱うため）
-# 不一致・待ちを打ち切ったときは削除しない（照合の後に後から動く処理が値を書き換えうるため。Step 6-2 の終了時点で残っているファイルは、Step 8 の hypothesis-verification.md「テストデータ」に [WARN] 原値未復元 として明記する）
-if [ "$MATCH" = "OK" ] && [ "$WAIT_OK" = "1" ]; then
-  echo "原値復元: H{N} {件数} 件" >> "{証跡保存先}/logs/cleanup.txt"
-  rm "$RESTORE_FILE" && [ ! -e "$RESTORE_FILE" ] || echo "[WARN] restore_H{N}.json を削除できませんでした"
-else
-  echo "[WARN] 原値未復元: H{N}（restore_H{N}.json は残す）"
-fi
+python scripts/python/backlog-xlsx/restore_originals.py restore --target-org "$SF_ALIAS" \
+  --file "{証跡保存先}/logs/restore_H{N}.json" --label H{N} --cleanup "{証跡保存先}/logs/cleanup.txt" \
+  --fields-sure {1 または 0} --auto-sure {1 または 0} {必要なときだけ: --async-writes {fields|auto|both} --unsure-on-save {fields|auto|both}} {5-0 の前回の残りだけ: --prior-settled}
 ```
 
-`cleanup.txt` は Bash の `>>` で追記する（Write ツールでの上書きは前の H 番号の記録を消すため使わない）。
+- `--fields-sure`: `fields` の項目を書き込む後から動く処理の完了を上の待ちで確かめた・その処理が無い（5-0 の前回の残りを含む）なら 1、待ちを打ち切った・確かめる手段が無いなら 0。0 なら（`fields` のあるファイルは）ファイルは残る
+- `--auto-sure`: `auto_fields` について同じ。0 なら、照合で戻っていた項目も「戻せたか確かめられない項目」として `cleanup.txt` に残る
+- `--async-writes`: 原値に戻す保存・書き戻す保存で同節 1. の処理（future・Queueable・Batch）が動いて書き込む項目が `fields` か `auto` か `both` かを渡す（無ければ付けない）。スクリプトは最初の更新の前に控えた時刻以降の未完了のジョブが0件になるまで更新のたびに待ち（合計7分で打ち切り）、打ち切ったら渡した側を確かめられないとして扱う
+- `--unsure-on-save`: 原値に戻す保存・書き戻す保存で同節 2. の処理が動いて書き込む項目を同じく渡す（その保存そのものが項目を変えるため完了を確かめられない）。スクリプトは実際に更新したときだけ渡した側を確かめられないとして扱い、ファイルに印を残す（ファイルの `unsure`。Step 6-2・Step 7 の戻し直しでも確かめられないままにする。5-0 の前回の残りを戻すときだけ `--prior-settled` で印を外す）
+- 最後の行が `原値復元: H{N} {件数} 件` なら戻った（`cleanup.txt` にも同じ行が入る）。`[WARN] 原値未復元`・`[WARN] … を削除できませんでした` ならファイルは残る（Step 6-2 の終了時点で残っているファイルは、Step 8 の hypothesis-verification.md「テストデータ」に [WARN] 原値未復元 として明記する）。`[FATAL]`（Sandbox と確かめられない・接続できない）なら何も更新していない。`cleanup.txt` の同じファイルの「戻せない項目」「戻せたか確かめられない項目」の行は、実行のたびに今回の結果で置き換わる
 
 ### 6-3. 前提知見の還流（write-after・§1/§4 のみ）
 
@@ -286,7 +264,7 @@ fi
 
 ## Step 7: ブラウザセッションの終了
 
-**Step 5〜6 のいずれかで想定外のエラー・タイムアウト等により処理を中断する場合は、ユーザーへの中断報告の前に、残っている `{証跡保存先}/logs/restore_H*.json` を Step 6-2 の手順で原値に戻してから本 Step を実行する**（変更後の既存レコード・ブラウザセッション・Login As プロキシを残したまま報告しない）。戻せずに残った `restore_H*.json` があれば、その件数と各ファイルのパス・SObject・Id を中断報告に含める。5-2 で置いた TraceFlag を片付ける前に中断した場合は、option-apex-debug-log.md Step 5 で片付ける。Login As 中に中断した場合は、`browser_close` の前に `playwright-sf-screen-ops.md`「Login As」の手順に従い `/secur/logout.jsp` でプロキシ解除する。
+**Step 5〜6 のいずれかで想定外のエラー・タイムアウト等により処理を中断する場合は、ユーザーへの中断報告の前に、残っている `{証跡保存先}/logs/restore_H*.json` を Step 6-2 の手順で原値に戻してから本 Step を実行する**（変更後の既存レコード・ブラウザセッション・Login As プロキシを残したまま報告しない）。戻せずに残った `restore_H*.json` があれば、その件数と各ファイルのパス・`records` の SObject・Id を、`cleanup.txt` に「戻せない項目」「戻せたか確かめられない項目」の行があればその行も、中断報告に含める。5-2 で置いた TraceFlag を片付ける前に中断した場合は、option-apex-debug-log.md Step 5 で片付ける。Login As 中に中断した場合は、`browser_close` の前に `playwright-sf-screen-ops.md`「Login As」の手順に従い `/secur/logout.jsp` でプロキシ解除する。
 
 ```tool
 mcp__playwright__browser_close
@@ -304,7 +282,7 @@ ls "{証跡保存先}/before/" "{証跡保存先}/after/" "{証跡保存先}/log
 ```
 一覧に現れないファイルは、Step 5-5 で「検証手順と結果」に記録済みの「証跡」欄に実在しないパスが残っていないか確認し、残っていれば `[未取得]` に Edit で修正する（存在しないファイルへのリンクを証跡として提示しない）。
 
-`{出力先}` の「結論」「テストデータ」を確定する（上記の証跡欄修正を除き、他セクションは Step 5-0・5-5 で確定済みのため触れない）。「検証サマリー」表（Step 5-0 から今回までの**全H番号**を累計で含む）を読み直して**結論**を全H番号ベースで再集計し、**テストデータ**は今回までの累計（作成レコード件数・原値復元件数・[WARN] 原値未復元）を Step 5・6 の結果と合わせて反映する（/backlog Phase 2（本体）が「検証サマリー」の ✅ の仮説のみを原因として扱うのに、全H番号を含む集計が必須）:
+`{出力先}` の「結論」「テストデータ」を確定する（上記の証跡欄修正を除き、他セクションは Step 5-0・5-5 で確定済みのため触れない）。「検証サマリー」表（Step 5-0 から今回までの**全H番号**を累計で含む）を読み直して**結論**を全H番号ベースで再集計し、**テストデータ**は今回までの累計（作成レコード件数・原値復元件数・[WARN] 原値未復元・戻せない項目）を Step 5・6 の結果と合わせて反映する（/backlog Phase 2（本体）が「検証サマリー」の ✅ の仮説のみを原因として扱うのに、全H番号を含む集計が必須）:
 - `## 結論` 見出しが既にある場合（過去セッションの Step 8 で作成済み）: 「テストデータ」、「結論」の順に内容を Edit で置換する（結論を最後に書く。/backlog の再開は結論が `集計前` でないことで集計の終わりを見分ける）
 - `## 結論` 見出しがまだ無い場合（今回のセッションで初めて Step 8 に到達）: 「結論」「テストデータ」をこの順に並べ、1回の Edit で挿入する。挿入位置は `## 🔎 目視確認のご案内` 見出しが存在すればその直前、無ければ（確認対象レコードが1件もない）ファイル末尾とする
 
@@ -362,7 +340,8 @@ Step 5-0・5-5・8 を経て `{出力先}` が最終的に持つべき形式は�
 ## テストデータ
 - 作成レコード: {件数} 件（プレフィックス: REPRO_{issueID}_、削除せず Sandbox に保持）
 {cleanup.txt に原値復元の記録がある場合のみ: - 既存レコードの原値復元: {件数} 件}
-{Step 6-2 の終了時点で restore_H*.json が残っている場合のみ: - [WARN] 原値未復元: {件数} 件（要手動確認）}
+{Step 6-2 の終了時点で restore_H*.json が残っている場合のみ: - [WARN] 原値未復元: {件数} 件（要手動確認。残ったファイルの records の {SObject} {Id} をレコードごとに。件数はレコードで数える）}
+{cleanup.txt に「戻せない項目」「戻せたか確かめられない項目」がある場合のみ: - 戻せない項目（自動処理が書き込み、書き戻しても戻らなかった・戻ったか確かめられない項目）: {SObject} {Id} {項目}（行ごと）}
 
 ## 🔎 目視確認のご案内
 
@@ -382,6 +361,6 @@ Sandbox（{SF_ALIAS}）に未ログインの場合は、リンククリック後
 `hypothesis-verification.md` を保存後、本体（/backlog）に以下を返す（担当者への説明は本体が Phase 2 の提示でまとめて行う。本体は原値未復元・検証できなかった仮説を Phase 2 の提示に1行で添える）:
 
 1. 検証結果の 2〜3 行サマリー（再現仮説 N 件・除外仮説 N 件・検証不可 N 件とその理由）
-2. 確認事項（検証不可の仮説の「用意すれば検証できるもの」〔「結論」〕が「なし」以外ならそれを明記〔本体は Phase 1.6 の後で止まらず、✅ が0件のとき Phase 2 Step 1 で添える〕。hypothesis-verification.md の「テストデータ」に [WARN] 原値未復元がある場合はその件数を明記。いずれもなければ「特に確認事項はありません」）
+2. 確認事項（検証不可の仮説の「用意すれば検証できるもの」〔「結論」〕が「なし」以外ならそれを明記〔本体は Phase 1.6 の後で止まらず、✅ が0件のとき Phase 2 Step 1 で添える〕。hypothesis-verification.md の「テストデータ」に [WARN] 原値未復元・戻せない項目がある場合はその件数を明記。いずれもなければ「特に確認事項はありません」）
 3. 証跡保存先のパスを 1 行で通知する
 4. Step 6-3 で前提知見の還流を実施した場合のみ「前提知見還流: § 1 に {N} 行・§ 4 に {M} 行追記/更新」を 1 行添える（実行条件を満たさずスキップした場合はこの項目自体を出さない）
