@@ -104,7 +104,7 @@ sf data query -q "SELECT DeveloperName FROM AuraDefinitionBundle WHERE Namespace
 
 対象（cat4-common.md「Phase 1.5 前提」）の各コンポーネントのソースを **全文読み込む**（大きいファイルは 200 行ずつ分割）:
 - LWC: `force-app/main/default/lwc/{name}/{name}.js` + `{name}.html` + `{name}.js-meta.xml`
-- VF: `force-app/main/default/pages/{Name}.page` + 対応する `*Controller.cls`
+- VF: `force-app/main/default/pages/{Name}.page` + `<apex:page>` の `controller`・`extensions` のクラスの `.cls`
 - Aura: `force-app/main/default/aura/{name}/{name}.cmp` + `{name}Controller.js`
 
 **配置先・親子関係（組織の地図があれば）**: 設計書の「表示場所」と「どのコンポーネントからこのLWCが使われるか」の候補を、プロジェクトのルートで `python scripts/python/sf-lineage/lineage.py who LWC:{name}`（Aura も `LWC:` で書く）で引く。「画面・帳票」区分に置いている Lightning ページ・タブ・レイアウト（アクション経由）、「処理」区分に埋め込む親の LWC・Aura・フロー（画面フロー）・それを呼ぶアクションが出る。子の部品・呼ぶ Apex は `uses LWC:{name}`（Aura は `uses Aura:{name}`）。VF ページは `who VF:{Name}` で、開くボタン・リンク・タブ・アクション・サイトと、`Page.名前` で使う Apex が出る。地図は候補なので、`.js-meta.xml` の `<targets>` と出た部品のソースで確かめてから書く（[option-lineage-map.md](../templates/backlog/options/option-lineage-map.md)）。

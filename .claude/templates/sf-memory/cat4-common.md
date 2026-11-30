@@ -98,11 +98,13 @@ import hashlib, json, pathlib, sys
 proj = pathlib.Path(r'{project_dir}')
 sys.path.insert(0, str(proj / 'scripts' / 'python' / 'sf-doc-mcp'))
 from atomic_io import read_text  # 他の cat4 エージェントが差し替え中でも読めるまで待つ
+from source_hash_checker import vf_controllers
 cache_path = proj / 'docs' / '.sf' / 'cat4_hash_cache.json'
 cache = json.loads(read_text(cache_path)) if cache_path.exists() else {}
 api_name = '{api_name}'
 kind = '{flow|apex|lwc}'
-src_paths = {source_file_paths}
+src_paths = [str(p) for p in {source_file_paths}]
+src_paths += vf_controllers(src_paths)  # Visualforce のページは <apex:page> の controller / extensions のクラスも入れる（設計書はコントローラを読んで書く）
 
 def has_design_doc():  # この API 名の担当種別の機能IDが全部、担当フォルダの設計書にあるか（verify_cat4_completeness.py と同じ数え方）
     from scan_features import _KIND_DESIGN_DIRS, _TYPE_TO_DESIGN_FOLDER, design_doc_ids
