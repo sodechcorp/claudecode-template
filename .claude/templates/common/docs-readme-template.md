@@ -32,8 +32,8 @@ sf-org-analyst の Phase 7.5 で生成する（cat1 完了後・横断補完時�
 | レポート・ダッシュボード一覧 | data/reports-dashboards.md | — |
 | データ統計（件数・分布） | data/data-statistics.md | — |
 | データ品質（空欄率・重複兆候） | data/data-quality.md | — |
-| 過去の判断・採用方針（why） | decisions.md | — |
-| 案件履歴・症状×対策の索引 | knowledge/case-index.md | knowledge/cases/{issueKey}.md / logs/{issueID}/ |
+| 過去の判断・採用方針（why） | knowledge/cases/{issueKey}.md（課題ごと）・decisions.md（課題に紐づかないもの） | — |
+| 案件履歴・症状×対策の索引 | knowledge/case-index.md（cases から自動で作る） | knowledge/cases/{issueKey}.md / logs/{issueID}/ |
 | Salesforce 標準仕様の照合表 | knowledge/sf-standard.md | — |
 | プロジェクト固有のハマりポイント | knowledge/pitfalls.md | knowledge/global-pitfalls.md（全プロジェクト横断） |
 | テスト前提（ログイン手順・テストデータ・証跡の置き場・テストで踏む落とし穴） | knowledge/test-prerequisites.md | — |

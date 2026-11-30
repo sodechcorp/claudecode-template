@@ -5,7 +5,9 @@
 
 **課題の正式な記録**: 1課題1ファイルで、Git に入る（`docs/logs/` は作業場で Git に入らず、完了から決まった日数〔既定 90 日〕たつと /backlog の開始時に消える〔[backlog.md](../../commands/backlog.md) Phase 0「終わった課題の作業場の片付け」〕。あとで要る内容は作業場でなくここに書く）。最初の対応で作り、2回目以降の対応（再デプロイ・追加の対応・本番のリリース）でも**書き足す・書き直す**（「既にあればスキップ」はしない）。対応のたびに「## 対応履歴」に行を足し、ほかの節は最新の内容に書き直す（前の対応で分かったことは「## 調査・検討の経緯」と「## 対応履歴」に残す）。
 
-> **参照方法**: backlog-releaser Step 3.8（/backlog）・sf-analyst-cat6 Step 5（/sf-memory）・`/close` §2（完了の仕上げ）がこのスキーマを基準として生成する。抽出元データや経路固有フィールドは各エージェントが追加指定する。
+**課題の判断・経緯はここだけに書く**: `docs/decisions.md` には課題ごとのエントリを書かない（課題に紐づかない判断だけ。[knowledge-reflux-formats.md](./knowledge-reflux-formats.md) §decisions.md）。索引 `docs/knowledge/case-index.md` は下の §見出し部分 から `scripts/python/effort/cases_index.py build` が作る（人もエージェントも索引を直接書かない。`docs_sync.py` が送る前に作り直す）。見込み工数も見出し部分に書く（`docs/logs/effort-log.md` は廃止）。
+
+> **参照方法**: backlog-releaser Step 3.8（/backlog）・sf-analyst-cat6 Step 3・Step 5（/sf-memory）・`/close` §2（完了の仕上げ）がこのスキーマを基準として生成する。抽出元データや経路固有フィールドは各エージェントが追加指定する。
 
 ---
 
@@ -18,16 +20,29 @@
 - `<案件キー>` は Backlog の課題キー（issueKey、例: GF-123）
 - `<件名>` は Backlog 上の summary / 件名（短縮不可・原文ママ）
 
-## ヘッダ行
+## ヘッダ行（見出し部分）
+
+タイトル行の下から最初の `## ` の前までを**見出し部分**と呼ぶ。索引（case-index.md）の1行はここから作られる。
 
 ```
 生成日: {YYYY-MM-DD} / 更新日: {YYYY-MM-DD} / データソース: <経路固有の値>
-種別: <issueType>
+種別: <issueType> / 作業の型: {型} / 見込み工数: {N}h / 実績工数: {actualHours}h
+症状: {全角60字以内}
+根本原因: {全角60字以内。バグ以外・不明は -}
+採用方針: {全角40字以内}
+教訓: {全角40字以内。無ければ -}
+対象: {対象コンポーネントの API 名。最大3個を「, 」で。無ければ -}
+用語: {関連用語。最大3個を「, 」で}
 ```
 
+- 1行に1項目（`項目: 値`）。2行目の短い項目は ` / ` で区切って1行に並べてよい（別の行でもよい）。`症状`〜`用語` は1行に1つ（値に ` / ` を書いてよい）。値に `|` を書かない（索引の表が崩れる）
 - `データソース` と `種別` の値は呼び出し側エージェントが指定する
 - `更新日` は書き足す・書き直すたびにその日にする（無い古いファイルは足す）。`生成日` は変えない
-- cat6（Backlog 由来）では追加で `実績工数: {actualHours}h` 行を挿入してよい
+- `作業の型`: [sf-effort-estimator.md](../../agents/sf-effort-estimator.md) Step 2 の「作業の型」の表の10個のどれか1つ（名前は表のとおり。主な型の決め方も同じ表のすぐ下）。見積の時点の判定ではなく、実際にやった作業で決める。判定できないときは `-`。見積担当が、索引のこの列で同じ型の過去の課題を集める
+- `見込み工数`: 見積担当（sf-effort-estimator）の値（approach-plan.md の `## 工数見積`。担当者が別の値に決めても見積担当の値。計上済みを引いた見積では課題全体の値）。見積が無ければ書かない。sf-analyst-cat6 Step 7.5 が Backlog の実績と比べる
+- `実績工数`: 課題の実績（Backlog・ポータルの `actualHours`）。`/close` と sf-analyst-cat6 が書く。/backlog の途中では書かない（索引の工数の列は `-`）
+- 値の取り方は経路ごとに決める（backlog-releaser Step 3.8・sf-analyst-cat6 Step 3・`/close` §2）。分からない項目は `-`（行ごと省かない）
+- 既にあるファイルの値だけを書き換えるとき（実績工数・作業の型など）は、ファイルを書き直さず `python scripts/python/effort/cases_index.py set` に `{課題キー: {項目: 値}}` の JSON を渡す（見出し部分のその項目だけを書く）
 - 空行をはさんでから `## TL;DR` に進む
 
 ## セクション定義（順序固定）
@@ -62,8 +77,9 @@
   3. `docs/knowledge/cases/{課題キー}.md` の「## 対応履歴」の表の末尾に足す（節が無い古いファイルは「## 関連リンク」の直前に節を作る。ファイルが無いときは `backlog-releaser` §3.8 の手順で作ってから足す）。ヘッダの `更新日` を今日にする
   4. `python scripts/python/effort/effort_drafts.py mark-sent {課題キー} --to cases {id}...` で印を付ける
   5. 最後に（足す行が0件でも）案件の記録を Git に送る: `python scripts/python/docs-sync/docs_sync.py "{コマンド名} {課題キー} の記録"`（コマンド名の先頭に `/` を付けない。Git Bash がパスに書き換えるため。例 `backlog GF-12 の記録`）。結果の1行をそのまま伝える。終了コードが 3（競合・手元の未保存の変更とぶつかった）・4（送り先が無い・docs 以外のまだ送っていないコミットがある・送信に失敗）のときは、やり直さず・force もせず、その1行と「記録はコミット済みです」を伝えて先へ進む（止めない）
+- **記録だけの行**（作業のまとまりではない・時間は `-`）: 本番リリースの記録は `release-preparer` Phase 7 の 7-4 が足す（`| {デプロイ日} | 本番リリース（{デプロイ日時}・{実施者}） | 完了 | - |`。一部失敗・差異ありは結果の欄に `一部失敗` / `差異あり（ロールバック: {状況}。詳細は prod-release-issue.md）`。そのあとのロールバックの判断も同じ形の行で足す）。ほかの課題の本番リリースを確かめる所（release-preparer Phase 3 など）は、この「本番リリース（」の行と、移行で移した記録の「本番リリース完了:」を見る
 - 本番のデータ（個人名・メールアドレス・取引の値）・お客さんの社外秘を書かない
 
 ---
 
-*このテンプレートを参照するエージェント・コマンド: `backlog-releaser` Step 3.8（/backlog）・`sf-analyst-cat6` Step 5（/sf-memory）・`/close` §2（完了の仕上げ）・`/backlog`・`/test`・`/release` のメインの会話（「## 対応履歴」の足し方）*
+*このテンプレートを参照するエージェント・コマンド: `backlog-releaser` Step 3.8（/backlog）・`sf-analyst-cat6` Step 3・Step 5（/sf-memory）・`/close` §2（完了の仕上げ）・`/backlog`・`/test`・`/release` のメインの会話（「## 対応履歴」の足し方）・`release-preparer` Phase 7（本番リリースの記録）・`scripts/python/effort/cases_index.py`（見出し部分から索引を作る）*

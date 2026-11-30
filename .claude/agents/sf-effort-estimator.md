@@ -53,7 +53,7 @@ tools: Read, Glob, Grep, Bash, mcp__backlog__get_issue, mcp__backlog__get_issues
 
 **projectId**（Step 3 の Backlog 検索で使う）: 呼ぶ側から渡されていればそれ。無ければ `{project_dir}/CLAUDE.md` の `projectId`、対象課題の `get_issue` 結果の `projectId`、Step 3 で取得した課題の `projectId` の順（対象課題のプロジェクトを優先する）。どれでも取れなければ、Step 3 の「Backlog から足す」を飛ばす。
 
-`{project_dir}/docs/decisions.md` の先頭 5 件を Read する（降順管理のため最新が先頭。存在する場合のみ）。過去対応の採用方針・コンポーネント規模感を把握し、似た課題の選定前に文脈を形成する。存在しない場合はスキップ。
+`{project_dir}/docs/knowledge/case-index.md` の表の先頭 5 行を Read する（新しい順。存在する場合のみ）。過去対応の採用方針・対象コンポーネントの規模感を把握し、似た課題の選定前に文脈を形成する。存在しない場合はスキップ（課題ごとの判断は `docs/knowledge/cases/{課題ID}.md`。`docs/decisions.md` は課題に紐づかない判断だけなので読まない）。
 
 `{project_dir}/docs/knowledge/global-calibration.md` を Read する（存在する場合のみ）。
 - 「## コンポーネント種別別の工数帯」の種別ごとの工数中央値を、Step 2 の主な型の決め方と、Step 3 で似た課題が足りないときのベース値に使う（Step 2 の表の「global の種別」列で対応させる）
@@ -96,7 +96,7 @@ tools: Read, Glob, Grep, Bash, mcp__backlog__get_issue, mcp__backlog__get_issues
 
 > global-calibration.md の種別は sf-analyst-cat6-global が別の基準（キーワードとバグの実績時間）で分けたもので、この表とは一対一ではない。global は似た課題が足りないときのベース値にだけ、上の対応で使う。
 >
-> この表の名前は、case-index.md の「作業の型」の列（cat6・backlog-releaser が書く）と `scripts/python/effort/similar_cases.py` の `TYPES` でも使う。名前や順番を変えるときは、3つをそろえる（既存の索引の値も直す）。
+> この表の名前は、case-index.md の「作業の型」の列（cases の見出し部分の `作業の型` から作る。cat6・backlog-releaser・/close が書く）と `scripts/python/effort/similar_cases.py` の `TYPES` でも使う。名前や順番を変えるときは、3つをそろえる（既存の索引の値も直す）。
 
 **主な型の決め方**（上から順に当てはめ、最初に当たったものにする。対象課題にも、Step 3 の候補にも、索引に型を書くとき〔cat6・backlog-releaser〕にも同じ決め方を使う）:
 1. 2つ以上の型にまたがって新しく作るなら「新しい仕組み」
@@ -156,7 +156,7 @@ EOF
 
 - 索引の工数と Backlog の実績が違うときは Backlog の値を使い、根拠に「索引 {x}h → 実績 {y}h」と書く（索引が `-` のときは「索引 - → 実績 {y}h」）
 - 完了でない・`actualHours` が無い・Backlog の課題キーでない（`PLN-` 等）候補は使わない
-- approach-plan.md・effort-log.md・discussion-log.md 等に書かれた見積値・担当者が決めた値は、実績として使わない
+- approach-plan.md・cases の見出し部分の `見込み工数`・discussion-log.md 等に書かれた見積値・担当者が決めた値は、実績として使わない
 - Backlog MCP が使えないときは索引の工数（`-` でない値）を使い、根拠に「実績未確認（索引の値）」と書く（信頼度は Step 5 で「中」を上限にする）
 
 ### 採用が 3 件未満のとき: Backlog から足す

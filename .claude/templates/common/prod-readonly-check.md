@@ -86,7 +86,7 @@ sf org login web --alias <alias> --instance-url https://<instance>.salesforce.co
 - 副作用の有無を確認できていない Setup URL への直接遷移（`playwright-sf-screen-ops.md`「未検証 URL への navigate 前チェック」を厳守。「Confirm」に見える URL でも遷移時点で実行される実績がある）
 - `browser_run_code_unsafe` で、上記の許可以外のコードを書くこと。書いてよいのは閲覧・スクリーンショット・DOM 取得・Login As と、新規・編集画面の中の入力（`.fill`・`.selectOption`・`.check`）、新規・編集・キャンセルのクリック。書かないもの: 確定操作のボタンの `click`、`.press('Enter')`、`setInputFiles`、`fetch` 等による API 呼び出し。なお Playwright の操作を機械的にブロックする hook は無く、この禁止は指示による制約である
 
-**証跡の扱い**: 本番画面には実顧客の個人情報・機密が写る。スクリーンショット・DOM テキストは `docs/logs/{issueID}/` 配下に保存し、個人情報が写っていないことを確認するまでチャット・Backlog・共有ドライブ・git コミットへ載せない（写っている場合はマスクするか、個人情報のない画面・レコードに選び直す）。**Playwright MCP が自動保存するファイル（プロジェクト直下の `.playwright-mcp/` のページスナップショット・コンソールログ・ダウンロードの複製）も同じく個人情報を含む**ため、本番の画面確認の終了時に開始時刻以降のファイルを削除する（`prod-ui-verifier` Step 4）。git コミットする文書（`decisions.md` 等）には、レコードの値・氏名を書かず、V 番号・画面名・差の種類だけを書く。
+**証跡の扱い**: 本番画面には実顧客の個人情報・機密が写る。スクリーンショット・DOM テキストは `docs/logs/{issueID}/` 配下に保存し、個人情報が写っていないことを確認するまでチャット・Backlog・共有ドライブ・git コミットへ載せない（写っている場合はマスクするか、個人情報のない画面・レコードに選び直す）。**Playwright MCP が自動保存するファイル（プロジェクト直下の `.playwright-mcp/` のページスナップショット・コンソールログ・ダウンロードの複製）も同じく個人情報を含む**ため、本番の画面確認の終了時に開始時刻以降のファイルを削除する（`prod-ui-verifier` Step 4）。git コミットする文書（課題の記録 `docs/knowledge/cases/` 等）には、レコードの値・氏名を書かず、V 番号・画面名・差の種類だけを書く。
 
 > Claude Code の自動モード（分類器）が本番の読み取り・画面確認をブロックする場合は、メンバー個人設定（`~/.claude/settings.json` の `autoMode`）が必要。プロジェクト共有の settings.json では効かない。手順: [security-and-permissions.md](../../spec/security-and-permissions.md)「自動モードの分類器設定」。
 

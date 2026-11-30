@@ -72,7 +72,7 @@ focus_hints: ["{investigation.md 関連コンポーネント一覧から抽出�
 - `docs/logs/{issueID}/approach-plan.md`
 - `docs/logs/{issueID}/implementation-plan.md`
 - `docs/logs/{issueID}/test-report.md`
-- `docs/decisions.md`（当課題のエントリのみ Grep）
+- `docs/knowledge/cases/{issueID}.md`（当課題の正式な記録。`## 採用方針`・`## 対応履歴` の節のみ Grep）
 
 **`{deploy_route}` = `manual-operation` の場合（最優先の分岐）**: Phase 3〜5（コード変更・Sandbox デプロイ）自体が実施されないため、`test-report.md` は仕様上常に不在となる。以下の3分岐判定・AskUserQuestion は行わず、Sandbox テスト完了相当とみなしてそのまま Phase 1 へ進む（警告は表示しない）。`{deploy_route}` = `normal`、または investigation.md 不在等で `{deploy_route}` が未確定の場合は以下の判定に従う。
 
@@ -121,7 +121,7 @@ focus_hints: ["{investigation.md 関連コンポーネント一覧から抽出�
      - **`.gitignore` 対象でない場合（`force-app/` を Git 管理対象に含めるようカスタマイズした非標準プロジェクトでのみ発生する例外経路）**: AskUserQuestion で確認する（question: 「対象差分が見つかりませんでした。デプロイ範囲をどうしますか？」/ header: 「デプロイ範囲」/ options: 「中断する」〔release-plan.md を生成せず終了〕・「指定して続行」〔選択時は Other 欄に対象コンポーネントを Type:Name 形式で直接記入してもらう〕。前回の手順書〔1a-2 と同じ〕があれば、その資材マニフェスト〔前回のリリースが「リリース終了:」まで済んでいればその旨も〕を question に添える）。Glob 全量フォールバックは行わない
 1a. **【1. で `.gitignore` 対象により差分が取得できなかった場合のみ実施】資材マニフェストを環境間実体差分と変更記録から再構築する**（`git diff` が使えない環境向けの代替ソース。人間の記憶と implementation-plan.md だけに依存しない）:
    1. [unreleased-component-scan.md](../templates/backlog/_partials/unreleased-component-scan.md) の手順で暫定候補リストを抽出し、`docs/logs/{issueID}/implementation-summary.md`「変更を加えた資材一覧」（資材名の括弧内の API 名）・`implementation-plan.md`「関連コンポーネント一覧（変更対象ファイル）」の資材を加えて 1a-2 の比較対象にする
-   2. `sandbox-alias-check.md`（Sandbox/UAT 接続・`{Sandbox/UATエイリアス}`）と `prod-readonly-check.md`（本番接続・`{本番エイリアス}`）の両方を確認したうえで、[option-org-drift-check.md](../templates/backlog/options/option-org-drift-check.md) Tier 0 を本 Phase の時点で前倒し実行し、1a-1 の比較対象と、そのうちの LWC と参照し合う LWC（Tier 0 手順1 の2.）と、そのうちの Apex クラスを使う Aura・LWC・Visualforce（Tier 0 手順1 の4.）について UAT/本番の Tooling API 実体比較を行う（**いずれかの組織に接続できない場合はこの前倒し実行を諦め、通常どおり Phase 1 の1.（`.gitignore` 対象でない場合）と同じ AskUserQuestion でデプロイ範囲を確認する**〔question に、1a-1 で加えた変更記録の資材も添える〕＝1a 全体のフォールバック）。資材マニフェストには、1a-1 で加えた変更記録のうち Salesforce のメタデータの資材（設計書などのドキュメントと、4. の管理画面だけの操作・値の入力や、レコードの作成・更新・削除などデータの操作だけで資材のほかの変更が無い行〔管理画面だけの操作と値の入力は 4. で管理画面手動操作、データの操作は Phase 4 の7. にする〕は除く。implementation-summary.md と implementation-plan.md で食い違えば implementation-summary.md に従う。Type:Name は force-app の該当ファイルの場所、削除は本番の一覧で決める。記録の名前がデコードした形〔`(`・`（` 等〕でも、ファイル名・一覧の `%28`・`%EF%BC%88` 等と同じ資材として照合する）を次のとおり採用する。変更記録に無い候補（decisions.md・cases・参照し合う LWC から挙がったもの）は採用せず、Tier 0 の判定のまま残す:
+   2. `sandbox-alias-check.md`（Sandbox/UAT 接続・`{Sandbox/UATエイリアス}`）と `prod-readonly-check.md`（本番接続・`{本番エイリアス}`）の両方を確認したうえで、[option-org-drift-check.md](../templates/backlog/options/option-org-drift-check.md) Tier 0 を本 Phase の時点で前倒し実行し、1a-1 の比較対象と、そのうちの LWC と参照し合う LWC（Tier 0 手順1 の2.）と、そのうちの Apex クラスを使う Aura・LWC・Visualforce（Tier 0 手順1 の4.）について UAT/本番の Tooling API 実体比較を行う（**いずれかの組織に接続できない場合はこの前倒し実行を諦め、通常どおり Phase 1 の1.（`.gitignore` 対象でない場合）と同じ AskUserQuestion でデプロイ範囲を確認する**〔question に、1a-1 で加えた変更記録の資材も添える〕＝1a 全体のフォールバック）。資材マニフェストには、1a-1 で加えた変更記録のうち Salesforce のメタデータの資材（設計書などのドキュメントと、4. の管理画面だけの操作・値の入力や、レコードの作成・更新・削除などデータの操作だけで資材のほかの変更が無い行〔管理画面だけの操作と値の入力は 4. で管理画面手動操作、データの操作は Phase 4 の7. にする〕は除く。implementation-summary.md と implementation-plan.md で食い違えば implementation-summary.md に従う。Type:Name は force-app の該当ファイルの場所、削除は本番の一覧で決める。記録の名前がデコードした形〔`(`・`（` 等〕でも、ファイル名・一覧の `%28`・`%EF%BC%88` 等と同じ資材として照合する）を次のとおり採用する。変更記録に無い候補（cases・参照し合う LWC から挙がったもの）は採用せず、Tier 0 の判定のまま残す:
       - 変更種別が削除以外の LWC / Aura / Apex クラス / Apex トリガー / Visualforce（Tier 0 で比べられる5種）: 比較結果が「UAT のみ存在」（新規）・「内容相違」（変更）のもの。本番変更の記録（定義は Phase 4 冒頭）がある場合と、起動時に「取り直す前の照合」の対象が渡された場合は、前回の手順書（release-plan.md。無ければ release-plan.R*.md の最大回次）の資材マニフェストにあるものを「一致」でも前回の変更種別で採用する（既に本番へ入った資材を、他の種別と同じくリリース対象と Phase 7 の確認に残すため）
       - 変更種別が削除以外のそれ以外の種別: 変更記録の変更種別のとおり（新規追加は新規。本番との突き合わせは Phase 4 の3.・6. で行う）
       - 変更種別が削除のもの（全種別）: 本番に在り force-app に無いもの（本番は `sf org list metadata` で確かめる。フォルダ型は `--folder` を付ける）
@@ -195,7 +195,7 @@ Phase 1 で確定した資材マニフェスト（API名一覧。URL エンコ�
 2. **部品単位での照合（常時実行）**: 課題本文に部品名が書かれていない競合も拾うため、ローカルの作業ログで照合する
    - `docs/logs/*/implementation-plan.md` の見出しに「関連コンポーネント一覧」を含む節・`docs/logs/*/implementation-summary.md` の見出しに「変更を加えた資材一覧」を含む節・`docs/logs/*/manual-operation-steps.md` の見出しに「操作対象」を含む節（節は下位の見出しを含む。いずれも自課題を除く。その見出しが無いファイル〔旧形式・手書きの作業ログ〕はファイル全体）を Grep し、資材マニフェストと同じ資材を変更している他課題を列挙する（「変更しない」と書いた行や説明に部品名が出るだけの行でも当たるため、当たった行〔ファイル:行〕を候補の記録に添える）
    - 列挙した課題の Backlog の状態を `mcp__backlog__get_issues` で確認し、完了済みの課題は除外する（課題の読み先が保守ポータル〔`docs/logs/{issueID}/investigation.md` の頭書き `issue_source: portal`〕の課題は、ポータルの `mcp__support_desk__get_issues`〔`customer`＝課題キーの頭・`scope`＝`OPEN`〕で未完了の課題を見る。読み替えは [issue-source.md](../templates/common/issue-source.md) §2）
-   - 残った課題は「部品単位の競合候補」として記録する。`docs/decisions.md` の「リリース予定日 / 担当」欄に本番リリースの記録（Phase 7 の 7-4 が書く「本番リリース完了:」）があれば、候補の記録に「本番リリース記録あり（{日付}）」と添える（除外はしない。再対応で作業中に戻った課題にも前回の記録が残るため）。**重大度は Phase 4 の6.（差分の帰属確認）で確定する**: その課題の変更が手元の資材に混入している疑いがあれば「高」、混入が無ければ「情報」。6. を実施できない場合（本番未接続・管理画面操作版・4. で取得できなかった資材）は「未確定（高として扱う）」
+   - 残った課題は「部品単位の競合候補」として記録する。その課題の `docs/knowledge/cases/{課題キー}.md` に本番リリースの記録（Phase 7 の 7-4 が「## 対応履歴」に足す「本番リリース（」の行で結果が「完了」のもの、または移行で移した記録の「本番リリース完了:」）があれば、候補の記録に「本番リリース記録あり（{日付}）」と添える（除外はしない。再対応で作業中に戻った課題にも前回の記録が残るため）。**重大度は Phase 4 の6.（差分の帰属確認）で確定する**: その課題の変更が手元の資材に混入している疑いがあれば「高」、混入が無ければ「情報」。6. を実施できない場合（本番未接続・管理画面操作版・4. で取得できなかった資材）は「未確定（高として扱う）」
    - `force-app/` が Git 管理対象の場合は、資材マニフェストのファイルを自課題以外のコミットが変更していないかも `git log` で確認する
    - **照合範囲の限界を記録する**: `docs/logs/` は git 管理対象外のため、照合できるのは自分の端末で扱った課題だけ（他メンバーが扱った課題は見えない）。他メンバーの並行作業は Phase 4 の Tier 1（本番の最終更新者）と 6.（本番にだけある変更）で拾う
 
@@ -207,7 +207,7 @@ Phase 1 で確定した資材マニフェスト（API名一覧。URL エンコ�
 
 **`manual_operation_mode: true` の場合**: 1.（本番接続の確認）と 7.（データのバックアップ）・9.（最重要警告）のみ実施し、2〜6・8 は実施しない（force-app のローカル実体との比較を前提とするが、manual-operation issue にはコードとしての実体が無いため）。release-plan.md「## 本番環境ドリフト確認」には「対象外（manual-operation。Setup 画面操作前に対象コンポーネントの現状を目視確認してください）」と明記する。
 
-**本番変更の記録**（`release.md` Step 2b も同じ定義）: `release-log.md` に、通常経路の Step 3（本番デプロイ。分けた場合は Step 3-1 等のそれぞれ）の成功（成否不明の報告を含む）・データ更新ステップ（7. の一括更新・データ移行）や管理画面での操作（manual-operation の操作ステップ・通常経路の管理画面手動操作〔Step 2 の前・デプロイの間の操作を含む〕）の実施（途中で失敗したものを含む）、本番デプロイ完了の報告（`release.md` Step 2b・Step 5 で記録したもの）があり、最後のそれ以降にロールバックの全ステップ（ロールバック手順 1b のデータの復元を含む）を完了した記録（`release-log.md`・`prod-release-issue.md`・`docs/decisions.md` の「ロールバック状況」）が無いもの。dry-run と、本番が変わらない失敗（Step 3 の失敗、通常経路で全体が失敗したという本番デプロイ完了の報告）は含めない。最後の「リリース終了:」（`release.md` Step 5 が ③ の担当者確認を終えて書く）より前の記録も含めない（追加対応で `/release` をやり直すとき、終えたリリースを本番変更として扱わない）。記録の Step 番号は記録した時の手順書のもので、今の手順書のステップとは Step 番号ではなく操作の内容で照らす（手順書・警告には今の手順書の Step 番号で書き、今の手順書に無い操作は「前回の手順書の Step N」と書く）。
+**本番変更の記録**（`release.md` Step 2b も同じ定義）: `release-log.md` に、通常経路の Step 3（本番デプロイ。分けた場合は Step 3-1 等のそれぞれ）の成功（成否不明の報告を含む）・データ更新ステップ（7. の一括更新・データ移行）や管理画面での操作（manual-operation の操作ステップ・通常経路の管理画面手動操作〔Step 2 の前・デプロイの間の操作を含む〕）の実施（途中で失敗したものを含む）、本番デプロイ完了の報告（`release.md` Step 2b・Step 5 で記録したもの）があり、最後のそれ以降にロールバックの全ステップ（ロールバック手順 1b のデータの復元を含む）を完了した記録（`release-log.md`・`prod-release-issue.md`・`docs/knowledge/cases/{issueID}.md` の「## 対応履歴」の本番リリースのロールバックの行）が無いもの。dry-run と、本番が変わらない失敗（Step 3 の失敗、通常経路で全体が失敗したという本番デプロイ完了の報告）は含めない。最後の「リリース終了:」（`release.md` Step 5 が ③ の担当者確認を終えて書く）より前の記録も含めない（追加対応で `/release` をやり直すとき、終えたリリースを本番変更として扱わない）。記録の Step 番号は記録した時の手順書のもので、今の手順書のステップとは Step 番号ではなく操作の内容で照らす（手順書・警告には今の手順書の Step 番号で書き、今の手順書に無い操作は「前回の手順書の Step N」と書く）。
 
 **通常起動での記録先**: Step 0b〜Phase 4（そこで実施する option の「release-plan.md に反映・追記」を含む）で「release-plan.md に記録する」値は控えておき、Phase 5 で新しい手順書に書く（既存の release-plan.md は編集しない。再生成で旧手順書の事前記録を先に書き換えると、止まったときに引き渡しの最新確認が本番の変更を見逃す）。
 
@@ -516,7 +516,7 @@ release_plan_generated: true
 - {manual_operation_mode: false の場合}本番デプロイは人間が手順書の CLI コマンドを実行してください。{true の場合}本番への管理画面操作は人間が手順書の操作ステップに従って実行してください。このエージェントは本番へ read-only 操作のみ行い、デプロイ・書き込みは一切行っていません
 - リリース後チェック（③）は、Claude が read-only で確認できるもの（資材の一致・削除の反映・SOQL で確認できる状態は Phase 7、本番の画面の閲覧・Login As での見え方・新規／編集画面での入力〔保存しない〕は `prod-ui-verifier`）を先に確認し、保存・代表操作を伴うものだけを担当者に1つずつ渡します
 - {競合・ドリフトの警告があればここに再掲}
-- 引き渡しの中で本番デプロイの結果を伝えてもらえれば、そのまま Claude がリリース後確認（read-only）を行い、decisions.md・changelog.md に記録します（Phase 7）。途中で止めて後でデプロイした場合や手順書の外でデプロイした場合は、本セッションの継続でも `/release {issueID}` の再起動でも構わないので「デプロイ完了しました」と教えてください（手順書の残りの手順があれば、続けて渡してからリリース後確認を行います）
+- 引き渡しの中で本番デプロイの結果を伝えてもらえれば、そのまま Claude がリリース後確認（read-only）を行い、課題の記録（cases）・changelog.md に記録します（Phase 7）。途中で止めて後でデプロイした場合や手順書の外でデプロイした場合は、本セッションの継続でも `/release {issueID}` の再起動でも構わないので「デプロイ完了しました」と教えてください（手順書の残りの手順があれば、続けて渡してからリリース後確認を行います）
 {Phase 1 2a で最重要警告にした候補、または Tier 0 で未リリース積み残し（その疑い）が検出された場合}- **要確認**: {検出コンポーネント名} をリリース対象に含めるべきですか？含める場合は、引き渡しの最重要警告の確認でそう答えてください（`/release {issueID}` の再実行で資材マニフェストに加え、release-plan.md を再生成します）
 ```
 
@@ -546,7 +546,7 @@ cd "{project_dir}" && TMP_DIR="{tmp_dir}" python -c "import os, sys; t = os.envi
 
 ## Phase 7: リリース後確認と記録（デプロイ完了報告を受けて実施）
 
-> **read-only 原則の適用範囲（重要）**: 本エージェントの read-only 原則は**本番組織に対する操作**にのみ適用される（`sf project deploy` 等）。プロジェクトドキュメント（`docs/decisions.md` / `docs/logs/changelog.md` / `docs/logs/{issueID}/release-log.md` / 7-2 の本番エイリアスの書き戻しの `release-plan.md`）への書き込みは対象外であり、本 Phase で通常どおり Write/Edit する。
+> **read-only 原則の適用範囲（重要）**: 本エージェントの read-only 原則は**本番組織に対する操作**にのみ適用される（`sf project deploy` 等）。プロジェクトドキュメント（`docs/knowledge/cases/{issueID}.md` / `docs/logs/changelog.md` / `docs/logs/{issueID}/release-log.md` / 7-2 の本番エイリアスの書き戻しの `release-plan.md`）への書き込みは対象外であり、本 Phase で通常どおり Write/Edit する。
 
 Phase 6 の完了報告後、ユーザーから本番デプロイ完了の報告（本セッションの継続、または `/release {issueID}` の再起動のいずれでも）を受けたら、次の順で実施する。
 
@@ -575,13 +575,13 @@ Phase 6 の完了報告後、ユーザーから本番デプロイ完了の報告
 ### 7-4. 記録
 
 - **「成功」の報告かつ 7-3 が OK または担当者作業待ちの場合のみ**:
-  1. `docs/decisions.md` の当該課題エントリ（存在しなければ [knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §decisions.md エントリの書式で新規追記）の「リリース予定日 / 担当」欄の末尾に「本番リリース完了: {デプロイ日時}（{実施者}）」を追記する（同じデプロイ日時〔7-2 の値〕の「本番リリース完了:」があれば追記しない。7-1 で「別のデプロイ」と答えた場合は追記する。`/backlog` 段階の記述と前回の記録は消さない）
+  1. `docs/knowledge/cases/{issueID}.md`（課題の正式な記録。[cases-format.md](../templates/common/cases-format.md)）の「## 対応履歴」の表の末尾に、記録だけの行 `| {デプロイ日} | 本番リリース（{デプロイ日時}・{実施者}） | 完了 | - |` を足し、ヘッダの `更新日` を今日にする（同じデプロイ日時〔7-2 の値〕の「本番リリース（」の行があれば足さない。7-1 で「別のデプロイ」と答えた場合は足す。前の行は消さない。ファイルが無ければ `backlog-releaser` §3.8 の手順で作ってから足す。`docs/decisions.md` には書かない）
   2. `docs/logs/changelog.md` のいちばん上の記録の行の直前（新しい行が上。記録が無ければ見出し・説明・コメント行の下）に「{デプロイ日時} / 本番リリース: 変更内容 / 関連課題ID」の1行を入れる（同じデプロイ日時の `{issueID}` の本番リリースの行〔「本番リリース」と `{issueID}` を両方含む行〕があれば追記しない。7-1 で「別のデプロイ」と答えた場合は追記する。changelog.md が無ければ `# Changelog` ヘッダー＋空行を作成してから追記。`/backlog` 側が書いた実装時の行とは別に、本番反映を1行で残す）
   3. 担当者作業待ちがある場合は、その内容を release-log.md に残し、完了報告で ③ の担当者の確認として伝える
   4. 最後に release-log.md に「Phase 7 記録: 完了（デプロイ日時: {7-2 の値}）」を1行追記する（7-1 と `release.md` Step 2b の再開の判定に使う）
-- **それ以外（一部失敗・失敗・7-3 で差異あり）**: decisions.md・changelog.md へは「リリース済み」の体裁で記録しない（実態と乖離した完了記録を残さない）。代わりに:
+- **それ以外（一部失敗・失敗・7-3 で差異あり）**: cases・changelog.md へは「リリース済み」の体裁で記録しない（実態と乖離した完了記録を残さない）。代わりに:
   - 既存の `docs/logs/{issueID}/prod-release-issue.md` があり、そのデプロイ日時が今回（7-2 の値）と違えば `prod-release-issue.R{N}.md`（N = 既存の `prod-release-issue.R*.md` の最大回次 + 1）へリネームして退避してから、今回の内容（デプロイ日時・結果・リリース後確認の差異・ロールバック状況）を `docs/logs/{issueID}/prod-release-issue.md` に記録する（同じなら同じデプロイの記録なので退避せず追記する）
-  - decisions.md の当該課題エントリには「本番リリース: {一部失敗 / リリース後確認で差異あり}（{日時}）。ロールバック状況: {内容}。詳細は prod-release-issue.md 参照」と追記する（「リリース予定日 / 担当」欄は更新しない＝未完了のため）。7-4 では、ロールバック状況を両ファイルとも「要否は担当者が判断（release.md Step 5）」と書く
+  - `docs/knowledge/cases/{issueID}.md` の「## 対応履歴」の末尾に `| {デプロイ日} | 本番リリース（{デプロイ日時}・{実施者}） | {一部失敗 / 差異あり}（ロールバック: {内容}。詳細は prod-release-issue.md） | - |` を足す（結果を「完了」と書かない＝未完了のため）。7-4 では、ロールバック状況を両ファイルとも「要否は担当者が判断（release.md Step 5）」と書く
   - 最後に release-log.md に「Phase 7 記録: {一部失敗 / 失敗 / 差異あり}（デプロイ日時: {7-2 の値}）」を1行追記する（`release.md` Step 2b の再開の判定に使う。「完了」とは書かない＝7-1 で止めず、同じデプロイの訂正の報告では記録し直す）
 - **7-3 が未実施の場合**: 記録せず、担当者の再認証後に Phase 7 をやり直す
 
@@ -597,8 +597,8 @@ Phase 6 の完了報告後、ユーザーから本番デプロイ完了の報告
 - 結果: {成功 / 一部失敗等}
 - リリース後確認: {OK / 担当者作業待ち（{内容}） / 差異あり（{内容}） / 未実施（本番未接続）}
 
-{成功かつリリース後確認が OK・担当者作業待ちの場合}decisions.md「リリース予定日 / 担当」欄・changelog.md に記録しました。
-{それ以外の場合}decisions.md に状況を追記しました（リリース予定日/担当欄・changelog.md は未更新）。詳細: docs/logs/{issueID}/prod-release-issue.md
+{成功かつリリース後確認が OK・担当者作業待ちの場合}課題の記録（cases の対応履歴）・changelog.md に記録しました。
+{それ以外の場合}課題の記録（cases の対応履歴）に状況を足しました（「完了」とは書いていません。changelog.md は未更新）。詳細: docs/logs/{issueID}/prod-release-issue.md
 {未実施の場合}本番に接続できないため記録していません。認証後に「デプロイ完了しました」ともう一度伝えてください。
 ```
 ---

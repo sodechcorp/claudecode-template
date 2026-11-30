@@ -81,8 +81,8 @@ Sandbox から呼んでよい接続先: {Sandbox 用の接続先ホスト}
 | sf-architect が作る設計書・資料（機能設計書・非機能要件・データ移行・外部システム連携など） | `docs/design/` 直下 | sf-architect | 設計時・依頼時 | 機能単位の設計書と、どのコマンドも作らない資料 |
 | データ統計・マスタ | `docs/data/` | `/sf-memory` | プロジェクト開始時・変更時 | マスタデータ・テンプレート・統計・品質 |
 | 変更履歴 | `docs/logs/changelog.md` | 自動 | `/backlog`・`/sf-memory` 実行時に自動追記（アドホック実装は担当が1行追記） | `/backlog`（backlog-implementer が自動追記・backlog-releaser がフォールバック追記）・`/sf-memory`（sf-org-analyst Phase 7.5 で1セッション1行に集約追記）・アドホック実装は担当（メインスレッド／assistant）が1行追記 |
-| 工数ログ | `docs/logs/effort-log.md` | `/backlog` | `/backlog` 実行時に自動追記 | 見込み工数。`/backlog` 実行時に自動追記。実績は `/sf-memory` の保守履歴（cat6）が Backlog から埋める |
-| 対応履歴・判断記録 | `docs/decisions.md` | 自動 | `/backlog` 完了時に自動追記 | 保守・開発の判断根拠。`/backlog` 完了時に自動追記 |
+| 課題の記録（1課題1ファイル） | `docs/knowledge/cases/{課題キー}.md` | 自動 | `/backlog`・`/test`・`/release`・`/close`・`/sf-memory`（cat6） | 課題の判断・経緯・対応履歴・見込み工数と実績。Git に入る。索引 `docs/knowledge/case-index.md` はここから自動で作る |
+| 判断記録（課題に紐づかないもの） | `docs/decisions.md` | 担当 | 案件全体の決めごとをしたとき | 課題番号の無い判断の根拠（課題の判断は cases） |
 | Salesforceメタデータ | `force-app/main/default/` | SFDX | `/sf-retrieve` 実行後（初回・定期同期） | Apexクラス・LWC・フロー等（`/sf-retrieve` 実行後に生成） |
 | package.xml | `manifest/package.xml` | `/sf-retrieve` | `/sf-retrieve` 実行後 | 全量（推奨） / 個別指定の2モード（旧 standard は all に統合済み） |
 | エビデンス.xlsx / test-report.md | `docs/logs/{issueID}/` ほか（エビデンス.xlsx と `evidence/before/` は `/test` Phase G が共有フォルダにもコピー） | `/test` | 実装後テスト実行時（`/backlog` Phase 5 PASS 後） | テスト証跡・スクショ・OK/NG 判定・テスト結果サマリー |

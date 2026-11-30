@@ -55,7 +55,7 @@ tools:
    - `docs/knowledge/case-index.md` → 症状/要件・関連用語の列を、タスクの対象（オブジェクト・機能・症状）を表す語で Grep する（存在する場合）。一致した語を含む語が別のオブジェクト・機能を指す行（取引先 → 取引先責任者・外部取引先、請求 → 資料請求通知）を除いた行（同じ対象を指す語〔請求 → 請求書・請求指示〕の行は残す）だけを使い（ほかの行は一致なしと扱う）、課題ID（列2）を抽出し、`docs/knowledge/cases/{issueKey}.md` が存在すれば最大2件 Read（`## TL;DR` / `## 採用方針` / `## 教訓・再発防止` セクションのみ抽出。ファイルが存在しない課題はスキップし、case-index 行のみ使用）
    - `docs/knowledge/pitfalls.md` → 本文を Grep でマッチング（存在する場合）
    - `docs/knowledge/sf-standard.md` → `^## ` の見出し一覧を Grep で取り、タスクの内容に意味で当たる節を取る（存在する場合。見出しの字面はキーワードと違う。下記の、常に読込対象に追加する sf-standard.md と同じ読み方）
-   - `docs/decisions.md` → 先頭 200 行 Read（降順管理のため最新が先頭）、またはキーワード Grep（存在する場合）
+   - `docs/decisions.md`（課題に紐づかない判断。課題ごとの判断は上の cases）→ 先頭 200 行 Read（降順管理のため最新が先頭）、またはキーワード Grep（存在する場合）
    - `docs/knowledge/domain/*.md` → 存在するファイル全てに対してキーワード Grep（存在する場合のみ）。Revenue Cloud・Account Engagement 等のドメイン固有仕様・SF サポート回答・ハマりポイントを記録したファイル群。マッチした内容は最大2ファイル Read（「## 判明した仕様」「## ハマりポイント」「## 注意事項」セクションのみ抽出）
 
 4. マッチあり → 該当箇所のみを Phase 4 の「過去の判断・採用方針」「注意事項・落とし穴」「Salesforce 標準仕様」セクションのみで返す（最大 1000 字）
@@ -85,8 +85,8 @@ tools:
 | キーワード（マスタ系） | マスタ, ピックリスト, 選択リスト, 商品 | `docs/data/master-data.md` |
 | キーワード（権限系） | 権限, プロファイル, 権限セット, FLS, FieldSecurity, 共有, 見えない, 参照できない, アクセス | `docs/overview/org-profile.md` の権限に当たる節（下記の常時読込と同じファイルなので1件と数える） + `docs/knowledge/sf-standard.md` の共有・FLS・権限評価に当たる節（同上） + `docs/knowledge/pitfalls.md`（先頭150行 Read） |
 | キーワード（工数系） | 工数, effort, 見積, 何時間, calibration | `docs/knowledge/effort-calibration.md`（先頭150行 Read） + `docs/knowledge/global-calibration.md`（先頭100行 Read・存在する場合のみ） + `docs/knowledge/case-index.md`（工数列 Grep） |
-| `[A-Z][A-Z0-9_]+-\d+`（issueID。1文字のキーは手順番号〔`B-1` 等〕と区別できないため拾わない。`docs/logs/*/investigation.md` の Glob で出るフォルダ名・`docs/knowledge/case-index.md` の課題ID列・`docs/decisions.md` の `^## ` の直後（`###` の行は含めない）のどれかにある課題IDと、プロジェクトキー〔`-` より前〕が同じものだけを課題IDとして扱う。課題ID以外の採番〔`FR-036`・`TC-005`・`SA-004` 等〕や `UC-`・`CMP-`・`BR-` は形では区別できないため） | GF-341, LINK-139, SNM-12, INTERNALTASK-674 | `docs/logs/{issueID}/investigation.md`（`^## 課題サマリー` セクションのみ Grep） + `docs/decisions.md`（該当 issueID 行 + 前後20行を Grep） + `docs/logs/{issueID}/approach-plan.md`（`^## 原因・現状`・`^## 対応方針（結論）` セクションのみ Grep。バグの原因は「原因・現状」を正とする）。それぞれの見出しが無いファイル（旧形式のログ）は[方式A](../CLAUDE.md#中間成果物の分割読込全下流エージェント共通)（冒頭+末尾読み）で読む。**自課題 ID は読込対象から除外**（→ 下記の自課題除外ルール参照） |
-| キーワード（過去判断・類似課題） | 過去に, 以前, 前回, 同様の, 類似, またか, 再発, よく似た, 決まっている | `docs/decisions.md`（直近10件: 先頭200行を Read・降順管理のため最新が先頭） + `docs/knowledge/case-index.md`（症状/要件・関連用語の列をタスクの対象（オブジェクト・機能・症状）を表す語で Grep）→ 一致した語を含む語が別のオブジェクト・機能を指す行（取引先 → 取引先責任者・外部取引先、請求 → 資料請求通知）を除いた行（同じ対象を指す語〔請求 → 請求書・請求指示〕の行は残す）だけの課題ID から `docs/knowledge/cases/{issueKey}.md`（存在すれば最大2件 Read・`## TL;DR` / `## 採用方針` / `## 教訓・再発防止` セクション抽出） |
+| `[A-Z][A-Z0-9_]+-\d+`（issueID。1文字のキーは手順番号〔`B-1` 等〕と区別できないため拾わない。`docs/logs/*/investigation.md` の Glob で出るフォルダ名・`docs/knowledge/case-index.md` の課題ID列・`docs/knowledge/cases/` のファイル名（`{課題ID}.md`）のどれかにある課題IDと、プロジェクトキー〔`-` より前〕が同じものだけを課題IDとして扱う。課題ID以外の採番〔`FR-036`・`TC-005`・`SA-004` 等〕や `UC-`・`CMP-`・`BR-` は形では区別できないため） | GF-341, LINK-139, SNM-12, INTERNALTASK-674 | `docs/logs/{issueID}/investigation.md`（`^## 課題サマリー` セクションのみ Grep） + `docs/knowledge/cases/{issueID}.md`（課題の正式な記録。`## TL;DR`・`## 採用方針`・`## 教訓・再発防止` セクションのみ。無ければ飛ばす） + `docs/logs/{issueID}/approach-plan.md`（`^## 原因・現状`・`^## 対応方針（結論）` セクションのみ Grep。バグの原因は「原因・現状」を正とする）。それぞれの見出しが無いファイル（旧形式のログ）は[方式A](../CLAUDE.md#中間成果物の分割読込全下流エージェント共通)（冒頭+末尾読み）で読む。**自課題 ID は読込対象から除外**（→ 下記の自課題除外ルール参照） |
+| キーワード（過去判断・類似課題） | 過去に, 以前, 前回, 同様の, 類似, またか, 再発, よく似た, 決まっている | `docs/decisions.md`（課題に紐づかない判断。先頭200行を Read・降順管理のため最新が先頭） + `docs/knowledge/case-index.md`（症状/要件・関連用語の列をタスクの対象（オブジェクト・機能・症状）を表す語で Grep）→ 一致した語を含む語が別のオブジェクト・機能を指す行（取引先 → 取引先責任者・外部取引先、請求 → 資料請求通知）を除いた行（同じ対象を指す語〔請求 → 請求書・請求指示〕の行は残す）だけの課題ID から `docs/knowledge/cases/{issueKey}.md`（存在すれば最大2件 Read・`## TL;DR` / `## 採用方針` / `## 教訓・再発防止` セクション抽出） |
 | キーワード（変更履歴系） | 変更履歴, changelog, 最近の変更, デプロイ, リリース | `docs/logs/changelog.md`（先頭30行 Read。先頭挿入運用のため直近分が先頭） |
 | キーワード（落とし穴・注意） | 落とし穴, ハマる, ハマった, 気を付ける, 気をつけて, 注意, 地雷, 壊れる, 想定外, 罠 | `docs/knowledge/pitfalls.md`（先頭150行 Read）+ `docs/knowledge/global-pitfalls.md`（先頭100行 Read・存在する場合のみ） |
 | キーワード（レポート/ダッシュボード系） | レポート, ダッシュボード, report, dashboard | `docs/data/reports-dashboards.md` |
@@ -149,9 +149,9 @@ tools:
 
 **内訳ガード**（合計7ファイルの内訳上限）:
 - F-ID・オブジェクト関連: 最大4ファイル（同優先度内は F-ID 番号昇順・オブジェクトは `_index.md` 出現順）
-- logs/{issueID}/ 関連: 最大2ファイル（investigation.md / approach-plan.md）
+- 課題ID 関連: 最大3ファイル（logs/{issueID}/ の investigation.md・approach-plan.md と cases/{issueID}.md）
 - effort 関連: 最大3ファイル（effort-calibration.md は先頭150行・global-calibration.md は先頭100行（存在時のみ）・case-index.md は工数列 Grep のみ）
-- decisions.md: 1ファイル（issueID 関連は該当行+前後20行を Grep、過去判断関連は先頭200行 Read。全文 Read はしない）
+- decisions.md: 1ファイル（過去判断関連のとき先頭200行 Read。全文 Read はしない）
 - changelog.md: 1ファイル（先頭30行 Read のみ）
 - case-index.md: 1ファイル（Grep による症状/要件・関連用語の列のマッチのみ）+ 上の表の過去判断の行と同じ選び方で残した行の課題ID から `docs/knowledge/cases/{issueKey}.md` を最大2ファイル Read（存在時のみ・`## TL;DR` / `## 採用方針` / `## 教訓・再発防止` セクション抽出。cases ファイルの2件は合計7の内数。残さなかった行の cases は読込対象に数えない）
 - org-profile.md: 1ファイル（マッチ件数に関わらず常時読込対象・存在する場合のみ。用語集の一致行と対応禁止事項・過去のトラブル史の節のみ。権限系の節もこの1件に含む）
@@ -162,7 +162,7 @@ tools:
 - `_README.md` フォールバック由来: 最大 2 ファイル（Phase 2.5 経由のみ）
 → 読み込むファイルの合計が7を超えた場合、以下の優先順位（数字が小さいほど優先・優先度の低いファイルから打ち切る。打ち切ったファイルは Phase 4 の未参照ファイルに挙げる）で調整する:
   1. F-ID・オブジェクト関連
-  2. logs/{issueID}/ 関連
+  2. 課題ID 関連（logs/{issueID}/・cases/{issueID}.md）
   3. decisions.md
   4. case-index.md（+ cases/{issueKey}.md）
   5. effort 関連

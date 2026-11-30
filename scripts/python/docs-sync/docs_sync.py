@@ -5,11 +5,13 @@
     python scripts/python/docs-sync/docs_sync.py --dry-run "{…}"   # 何をするかだけ出す（コミット・取り込み・送信をしない）
 
 すること（force は使わない）:
+    0. 索引（docs/knowledge/case-index.md）を cases から作り直す（scripts/python/effort/cases_index.py build。送り先が無くても行う）
     1. 対象（下の TARGETS。/git-sync が同期していた範囲と同じで、増やさない。docs/logs/・docs/.sf/・docs/.backlog_config.yml などの
        個人・作業場のファイルは入れない）だけを add・commit する。ほかのファイルは触らない。送り先が無ければコミットもしない
     2. 送り先（今のブランチの upstream）から取り込む（git fetch → git merge。本物の3者マージ）。
        行を積み上げる表（decisions.md・case-index.md・pitfalls.md など）は merge=union で、両方の行を残す
-       （.git/info/attributes に書く。リポジトリのファイルは増やさない）
+       （.git/info/attributes に書く。リポジトリのファイルは増やさない）。取り込んだら索引を作り直し、変わればコミットする
+       （ほかの人の cases が入るため。union で残った同じ課題の行もここで1行になる）
     3. 送る（git push）。ほかの人が先に送って断られたら、もう一度だけ 2 から
 止まるとき（勝手に上書きしない。終了コードと1行の理由を出す）:
     0 … 送った／送るものがない
@@ -55,6 +57,8 @@ UNION_FILES = [
     "docs/knowledge/archive/*.md",
 ]
 MARK = "# docs_sync.py: 行を積み上げる表は両方の行を残す"
+INDEX_FILE = "docs/knowledge/case-index.md"
+INDEX_SCRIPT = Path(__file__).resolve().parent.parent / "effort" / "cases_index.py"
 
 
 def git(*args: str, check: bool = False) -> subprocess.CompletedProcess:
@@ -78,6 +82,19 @@ def ensure_union_attributes() -> None:
     lines = [MARK] + [f"{f} merge=union" for f in UNION_FILES]
     sep = "" if not text or text.endswith("\n") else "\n"
     attrs.write_text(text + sep + "\n".join(lines) + "\n", encoding="utf-8")
+
+
+def rebuild_index() -> None:
+    """索引を cases から作り直す（cases_index.py が無い古い版・失敗しても、送るのは止めない）。"""
+    if not INDEX_SCRIPT.exists() or not Path("docs/knowledge/cases").is_dir():
+        return
+    p = subprocess.run([sys.executable, str(INDEX_SCRIPT), "build"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode != 0:
+        print(f"[docs_sync] 索引を作り直せませんでした（{(p.stderr or p.stdout).strip()[:200]}）。そのまま続けます")
+        return
+    for line in p.stdout.splitlines():
+        if line.startswith("notice:"):
+            print(f"[docs_sync] {line}")
 
 
 def merge_upstream(upstream: str) -> tuple[int, str]:
@@ -125,6 +142,8 @@ def main(argv: list[str]) -> int:
         print("[docs_sync] detached HEAD のため送りません（ブランチに切り替えてから: git checkout main など）")
         return 4
 
+    if not dry:
+        rebuild_index()
     existing = [t for t in TARGETS if (top / t).exists()]
     changed = [l[3:] for l in git("status", "--porcelain", "--", *existing).stdout.splitlines() if l.strip()] if existing else []
     up = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
@@ -161,6 +180,10 @@ def main(argv: list[str]) -> int:
         if code != 0:
             print(f"[docs_sync] {note}")
             return code
+        rebuild_index()
+        if git("status", "--porcelain", "--", INDEX_FILE).stdout.strip():
+            git("add", "--", INDEX_FILE, check=True)
+            git("commit", "-q", "-m", "docs: 索引を cases から作り直す（自動の同期）", check=True)
         ahead = [l for l in git("log", "--no-merges", "--format=", "--name-only", f"{upstream}..HEAD").stdout.splitlines() if l.strip()]
         if not ahead:
             print("[docs_sync] 送るものはありません" + (f"。{'。'.join(notes)}" if notes else ""))

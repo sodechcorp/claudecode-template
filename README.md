@@ -95,7 +95,8 @@ clone 後の初期化順（正本: `/sf-setup` 実行後の案内）: `/sf-setup
 ### テンプレートの更新・Git 同期
 
 - テンプレート更新: `/upgrade`（`.claude/` / `scripts/` のみ更新。プロジェクト固有ファイルは保護される）
-- プロジェクト同期: 自動（`/backlog`・`/test`・`/release`・`/sf-memory`・`/sf-design` の終わりに `scripts/python/docs-sync/docs_sync.py` が `docs/`（設計書・知見・cases など。`logs/`・個人の設定は入れない）・`CLAUDE.md` を取り込んでから送る。手で送るときも同じスクリプトを実行する。`/git-sync` は廃止）
+- プロジェクト同期: 自動（`/backlog`・`/test`・`/release`・`/sf-memory`・`/sf-design` の終わりに `scripts/python/docs-sync/docs_sync.py` が `docs/`（設計書・知見・cases など。`logs/`・個人の設定は入れない）・`CLAUDE.md` を取り込んでから送る。索引 `docs/knowledge/case-index.md` は送る前に cases から作り直す〔`scripts/python/effort/cases_index.py`〕。手で送るときも同じスクリプトを実行する。`/git-sync` は廃止）
+- 記録の形の移行: 課題の記録を1課題1ファイル（cases）にまとめる前の案件は、`/upgrade` のあとに `scripts/python/docs-sync/migrate_records.py` が1回だけ、decisions.md の課題のエントリと effort-log.md の見込みを cases に移し、索引を作り直す（控えを取り、差分を見せてから送る）
 
 > セットアップ詳細・前提ツール一覧・トラブルシュートは社内テンプレートガイド（wiki）を参照。
 

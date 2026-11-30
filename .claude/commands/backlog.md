@@ -197,7 +197,8 @@ investigation.md を Read した際はフロントマター（`---` で囲まれ
 **分割読込ルール**: investigation.md・hypothesis-verification.md・approach-plan.md・implementation-plan.md・validation-report.md・test-report.md は、**冒頭 80 行 + 末尾 30 行**を読めば十分（ファイルが 110 行未満の場合は全文）。フルが必要なフェーズ（実装フェーズなど）はエージェント側で個別に全文 Read すること（[共通ルール参照](../CLAUDE.md#中間成果物の分割読込全下流エージェント共通)）。
 
 横断ファイル（フォルダが空・新規対応の場合も必ず Read する）:
-- `docs/decisions.md` 冒頭 20 件（降順記録のため冒頭が直近。存在し、かつ雛形のみ・実エントリ 0 件でなければ）
+- `docs/knowledge/cases/{issueID}.md`（当課題の正式な記録。あれば: `## TL;DR`・`## 採用方針`・`## 調査・検討の経緯`・`## 対応履歴`。前の対応で決めたこと・却下した方針）
+- `docs/decisions.md` 冒頭 20 件（課題に紐づかない判断。降順記録のため冒頭が直近。存在し、かつ雛形のみ・実エントリ 0 件でなければ）
 - `docs/logs/changelog.md` 見出しの下の冒頭 20 件（新しい行が上。末尾の記録の日付が冒頭 20 件のいちばん古い日付より新しければ（以前の書き方で末尾に足された行がある）末尾の 20 件も読み、日付の新しいものを優先する）
 
 **読み込みの目的**: 同じ調査・同じ質問・同じ却下済み方針を繰り返さない。読み込み後、ユーザーへ以下をテキストで簡潔に報告する:
@@ -612,7 +613,7 @@ esac
 
 > **管理画面操作手順書（2b）がある場合**: `{deploy_route}` = `manual-operation` の場合（backlog-releaser が `docs/logs/{issueID}/manual-operation-steps.md` を作る）、完了報告に続けて、まず [sandbox-alias-check.md](../templates/common/sandbox-alias-check.md) の「エイリアス取得」「Sandbox 判定」で接続先を確かめる。Sandbox と確かめられなければ（本番・接続先の取得失敗）引き渡さず「管理画面操作は Sandbox で行います。`sf config set target-org <Sandbox の alias>` で切り替えて（認証切れなら `sf org login web --alias <alias> --instance-url <Sandbox のログイン URL>` で入り直して）から続けてください」と伝えて待つ。切り替えた・入り直したと言われたら「エイリアス取得」からやり直し、Sandbox では操作しないと言われたら全ステップを飛ばした扱いで（今は本番で操作せず `/release` の手順書で行うよう一言伝え）下の「続けて（全ステップを飛ばした場合も）」へ進み、中止と言われたら手順を保留して終える。Sandbox なら、先頭のステップに「操作する組織: {alias}（{INSTANCE_URL}）」を添えて、[manual-steps-todo-handoff.md](../templates/common/manual-steps-todo-handoff.md) の仕様に従い引き渡しを行う（**手順書全文を一度に貼らない**）。同ファイルを Read し、「操作ステップ」内の番号付き各項目を TodoWrite でタスク化し、先頭の未完了ステップのみ内容を提示して「実行結果を教えてください」と添える。ユーザーの実行報告を受けたら該当 Todo を completed にし次のステップへ進む。エラー・質問ならその場で回答し Todo は進めない。Sandbox では行えない・行う意味がないと報告されたステップは completed にして飛ばし、今は本番で操作せず `/release` の手順書で行うよう一言伝える。全 Todo 完了後（ステップが1件のみ・まとめて提示した場合は実行報告を受けた後）、Sandbox で操作したステップがあれば「確認事項」セクションを一度に提示する（飛ばしたステップだけに関わる項目は除く）。続けて（全ステップを飛ばした場合も）「本番反映が必要なら `/release {issueID}` を起動してください」と案内し、「以上で Phase 6（最終フェーズ）の対応は完了です。追加のご確認・ご質問はありますか？（無ければ『完了』とお伝えください）」で締める。その後のやり取り（上記）に加え、backlog-releaser.md Step 6 のドキュメント更新通知（操作対象は manual-operation-steps.md の「操作対象」）もここで行う（管理画面操作の場合、backlog-releaser は Step 6 を行わない）。
 
-> **📋 本番リリース TODO**: 本フローは Sandbox リリースまで。**本番リリースは人間が手動で実施する**ため、本番デプロイの前に `/release {issueID}` で手順書とバックアップを作成し、デプロイ後に同じ `/release` でデプロイ完了を報告すること（バックアップはデプロイ前の本番から取る）。`/release` Phase 7 がリリース後確認（read-only）と decisions.md「リリース予定日 / 担当」欄・changelog.md への記録を行う。
+> **📋 本番リリース TODO**: 本フローは Sandbox リリースまで。**本番リリースは人間が手動で実施する**ため、本番デプロイの前に `/release {issueID}` で手順書とバックアップを作成し、デプロイ後に同じ `/release` でデプロイ完了を報告すること（バックアップはデプロイ前の本番から取る）。`/release` Phase 7 がリリース後確認（read-only）と、課題の記録（`docs/knowledge/cases/{issueID}.md` の「## 対応履歴」の本番リリースの行）・changelog.md への記録を行う。
 
 > **Phase 6 完了後の次アクション（テスト・証跡採取）**: `{deploy_route}` = `manual-operation` の場合、Phase 3〜5 スキップによりコード変更・Sandbox デプロイが発生していないため本アクション自体をスキップする（`/test` はデプロイ済み Sandbox 前提のため対象がない）。`{deploy_route}` = `normal` の場合のみ、完了報告の末尾に、次の1行を **`{issueID}` を実際の課題IDに展開した状態** でコードブロックとして提示し、そのままコピペで別セッションに貼れるようにする。併せて1行案内する:「上記を **別セッション（クリーンな会話）で起動** してください。網羅的テスト・証跡採取・エビデンス Excel 生成を実施します（`/test` はデプロイ済み Sandbox 前提。clean session 分離の設計意図により自動起動はしません）。」
 >
@@ -639,26 +640,21 @@ main スレッドが「この課題は Phase 6 に到達しない」と判断し
 
 ### 実行手順（deploy 系は一切行わない）
 
-> **作業のまとまり**: 下の 3. のあと、途中まで進めたまとまり（例: 実装の途中）を終える（[issue-source.md](../templates/common/issue-source.md) §5。時間はそこまでの分）。再開・compact のあとは `effort_drafts.py pending {issueID} --for portal`・`--for cases` で残りを確かめる。
+> **作業のまとまり**: 下の 2. のあと、途中まで進めたまとまり（例: 実装の途中）を終える（[issue-source.md](../templates/common/issue-source.md) §5。時間はそこまでの分）。再開・compact のあとは `effort_drafts.py pending {issueID} --for portal`・`--for cases` で残りを確かめる。
 
 > 各 Step の詳細手順は `backlog-releaser.md` の対応節を参照して実行する（ロジックのコピーではなく参照）。追記フォーマットの定義は [../templates/common/knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) に集約されている（単一ソース）。
 
-1. **decisions.md** — Phase 5 まで到達済みか確認する。`option-knowledge-extraction`（Phase 5 always-run）が実行済みなら `docs/decisions.md` に既にエントリがあるため**重複追記しない**。Phase 5 未到達の場合のみ `backlog-releaser.md` §ドキュメント更新 の手順で `docs/logs/{issueID}/approach-plan.md` / `implementation-plan.md` を読んで追記する（前工程ファイルなしフォールバック内蔵）。
-
-2. **pitfalls.md** — `backlog-releaser.md` §知見の自動還流 の手順で実行する:
+1. **pitfalls.md** — `backlog-releaser.md` §知見の自動還流 の手順で実行する:
    - `docs/logs/{issueID}/discussion-log.md` から落とし穴パターンを抽出
    - ユーザー確認後に `docs/knowledge/pitfalls.md` へ先頭挿入（類似度 dedup 適用）
    - discussion-log.md が存在しない場合はフォールバック（approach-plan.md + test-report.md を Grep）
 
-3. **cases/{issueKey}.md** — `backlog-releaser.md` §cases/{issueKey}.md 詳細ファイル生成 の手順で実行する:
+2. **cases/{issueKey}.md** — `backlog-releaser.md` §cases/{issueKey}.md 詳細ファイル生成 の手順で実行する（課題の判断・経緯はここに書く。`docs/decisions.md` には書かない）:
    - `docs/knowledge/cases/{issueKey}.md` が既存なら、§3.8 の「既にある場合」に従って更新する（2回目以降の対応も残す）
    - `docs/logs/{issueID}/` 内の現存ファイルから生成（前工程ファイルなしフォールバック内蔵）
+   - 見出し部分の `作業の型` は `-`（実際にやった作業で決める項目のため。再開して完了したときに §3.8 が書き直す）
 
-4. **case-index.md** — `backlog-releaser.md` §case-index.md への自動追記 の手順で実行する:
-   - パスは **`docs/knowledge/case-index.md`**（`cases/` 配下ではない）
-   - 工数列は `-` 固定で追記する
-   - 作業の型の列は `-` 固定で追記する（実際にやった作業で決める列のため。再開して完了したときに §4.5 のスキップ条件が型だけ書く）
-   - 既存行ありならスキップ（dup 防止）
+3. **索引（case-index.md）** — `backlog-releaser.md` §索引（case-index.md）を作り直す の手順で実行する（索引に直接書かない。2. の cases から作る）
 
 **実行しないもの**（節はいずれも `backlog-releaser.md` のもの）: deploy 系（§接続先確認・§Sandbox の場合・§管理画面直接操作の場合）・お客様確認サイン取得（§お客様確認サイン取得）・**全社共有ナレッジ登録（§全社共有ナレッジ登録。Phase 6 正常完了時限定のフックのため中断パスでは実行しない）**・完了報告（§完了報告）。
 
@@ -666,8 +662,8 @@ main スレッドが「この課題は Phase 6 に到達しない」と判断し
 
 以下を一言テキストで報告して終了する:
 ```
-中断時部分還流を実施しました（decisions / pitfalls / cases / case-index）。
-リリース再開時は Phase 6 で既存エントリを確認し重複追記しないこと。
+中断時部分還流を実施しました（pitfalls / cases / 索引の作り直し）。
+リリース再開時は Phase 6 の Step 3.8 が cases を書き直す（「既にある場合」）。
 ```
 
 ---

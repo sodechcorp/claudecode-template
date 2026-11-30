@@ -18,7 +18,7 @@
 | ユーザー指示 | 主に見る層 |
 |---|---|
 | 「Apex 仕様は？」「ガバナ制限は？」 | Layer 3（`docs/knowledge/sf-standard.md`） |
-| 「過去に似た不具合あった？」 | Layer 3（`docs/decisions.md` / `docs/knowledge/case-index.md`） |
+| 「過去に似た不具合あった？」 | Layer 3（`docs/knowledge/case-index.md` → `docs/knowledge/cases/{課題キー}.md`） |
 | 「Account に項目追加して」 | Layer 3（`docs/catalog/standard/Account.md`）+ Layer 1（命名規則） |
 | 「結論先頭で短く」「敬語不要」 | Layer 2（Auto Memory が自動再現） |
 | 「本番組織に DML 禁止」「共有フォルダ保護」 | Layer 1 |
@@ -99,7 +99,7 @@ Slack / メール / 外部サービスへのメッセージ送信・機密情報
 1. `docs/_README.md` を Read して情報所在を把握する（存在する場合のみ）
 2. 該当ファイルを Read して回答する
 3. 業務用語が出てきたら `docs/overview/org-profile.md`（存在する場合）の Glossary セクションで API 名対応を提示する
-4. 過去の判断・採用方針が関わる場合は `docs/decisions.md` を引用する
+4. 過去の判断・採用方針が関わる場合は、課題ごとの判断は `docs/knowledge/cases/{課題キー}.md`、課題に紐づかない判断は `docs/decisions.md` を引用する
 5. 同類の過去案件があれば `docs/knowledge/case-index.md` を引用する
 6. 既存資料に答えがない場合は「これは資料に記載がありません。〜さん（`docs/overview/org-profile.md` §キーパーソン一覧 参照）に確認することを推奨します」と明示する
 
@@ -120,15 +120,15 @@ Slack / メール / 外部サービスへのメッセージ送信・機密情報
 | 機能実装 | `docs/design/{種別}/` |
 | 要件確認 | `docs/requirements/requirements.md` |
 | マスタ参照 | `docs/data/master-data.md` |
-| 過去の判断確認 | `docs/decisions.md` |
+| 過去の判断確認 | `docs/knowledge/case-index.md` → `docs/knowledge/cases/{課題キー}.md`（課題ごと）・`docs/decisions.md`（課題に紐づかないもの） |
 
 指示パターン別の詳細手順: [docs-driven-behavior.md](.claude/spec/docs-driven-behavior.md) 参照
 
-**実装後**: `docs/catalog/` / `docs/design/` の該当ファイルを更新（存在する場合のみ・提案でなく実行）。`docs/logs/changelog.md` のいちばん上の記録の行の直前（新しい行が上。記録が無ければ見出し・説明・コメント行の下）に変更サマリを1行入れる（日付・変更内容・関連課題ID）。保守課題で方針確定したら `docs/decisions.md` に最上部追記（降順・書式は [knowledge-reflux-formats.md](.claude/templates/common/knowledge-reflux-formats.md) §decisions.md エントリ）。docs が存在しない場合: 「命名は SF 慣例に従います」と伝え、作業後に `/sf-memory` を提案。
+**実装後**: `docs/catalog/` / `docs/design/` の該当ファイルを更新（存在する場合のみ・提案でなく実行）。`docs/logs/changelog.md` のいちばん上の記録の行の直前（新しい行が上。記録が無ければ見出し・説明・コメント行の下）に変更サマリを1行入れる（日付・変更内容・関連課題ID）。保守課題で方針確定したら、課題の記録 `docs/knowledge/cases/{課題キー}.md`（書式は [cases-format.md](.claude/templates/common/cases-format.md)。無ければ作る）の「## 採用方針」「## 調査・検討の経緯」に書く。課題に紐づかない判断は `docs/decisions.md` に最上部追記（降順・書式は [knowledge-reflux-formats.md](.claude/templates/common/knowledge-reflux-formats.md) §decisions.md エントリ）。docs が存在しない場合: 「命名は SF 慣例に従います」と伝え、作業後に `/sf-memory` を提案。
 
 **`[要確認]` 解消**: 作業中に読んだ docs ファイルに `[要確認]` マーカーがあり、会話・実装・調査で答えが判明した場合は、その場でマーカーを解消して実値に書き換える。後回しにしない。
 
-**コード変更なしの知見**: `/backlog` 外・コード変更を伴わない会話/調査で判明した案件固有の新事実・落とし穴・判断も、`docs/knowledge/pitfalls.md`（落とし穴）または `docs/decisions.md`（方針判断。書式は「実装後」と同じで、課題番号が無いときは見出しを `## {件名}（{YYYY-MM-DD}）` にする）に追記する。実装を伴わないことを記録しない理由にしない。
+**コード変更なしの知見**: `/backlog` 外・コード変更を伴わない会話/調査で判明した案件固有の新事実・落とし穴・判断も、`docs/knowledge/pitfalls.md`（落とし穴）、課題に紐づく判断なら `docs/knowledge/cases/{課題キー}.md`、課題番号が無い判断なら `docs/decisions.md`（書式は「実装後」と同じ。見出しは `## {件名}（{YYYY-MM-DD}）`）に追記する。実装を伴わないことを記録しない理由にしない。
 
 ---
 

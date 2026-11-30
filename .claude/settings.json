@@ -11,7 +11,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"systemMessage\":\"[COMPACT] /backlog の途中で圧縮した場合は、再開時に /backlog {課題ID}（対応中の課題ID）を打ち直してください。Phase 0d が investigation.md のフロントマターからコンテキストを復元します。（要約への指示）docs/knowledge/pitfalls.md・docs/decisions.md へまだ記録していない知見・方針判断は、その記録を Pending Tasks に残すこと。/backlog を実行していた場合だけ、課題IDと進行中の Phase も残すこと。どちらも該当が無ければ何も書かないこと。\"}'",
+            "command": "echo '{\"systemMessage\":\"[COMPACT] /backlog の途中で圧縮した場合は、再開時に /backlog {課題ID}（対応中の課題ID）を打ち直してください。Phase 0d が investigation.md のフロントマターからコンテキストを復元します。（要約への指示）docs/knowledge/pitfalls.md・docs/knowledge/cases/{課題ID}.md・docs/decisions.md へまだ記録していない知見・方針判断は、その記録を Pending Tasks に残すこと。/backlog を実行していた場合だけ、課題IDと進行中の Phase も残すこと。どちらも該当が無ければ何も書かないこと。\"}'",
             "timeout": 10
           }
         ]

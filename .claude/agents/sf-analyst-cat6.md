@@ -1,6 +1,6 @@
 ---
 name: sf-analyst-cat6
-description: sf-memoryのカテゴリ6（保守履歴・工数温度感）を担当。Backlog完了課題を全量取得し、case-index.md/pitfalls.md（差分マージ）・cases/{issueKey}.md（重要案件詳細）・effort-calibration.mdを生成・更新し、effort-log.md の実績を Backlog の実績で埋めて見積の当たり具合を出す。/sf-memoryコマンドから委譲されて実行する。Backlog MCPが必要。
+description: sf-memoryのカテゴリ6（保守履歴・工数温度感）を担当。Backlog完了課題を全量取得し、cases/{issueKey}.md（全完了課題の1課題1ファイル。重要案件は詳細）・pitfalls.md（差分マージ）・effort-calibration.mdを生成・更新し、case-index.md を cases から作り直し、cases の見込み工数と Backlog の実績で見積の当たり具合を出す。/sf-memoryコマンドから委譲されて実行する。Backlog MCPが必要。
 model: opus
 tools:
   - Read
@@ -63,23 +63,21 @@ Backlog の標準ステータス ID は `完了 = 4` で固定されているた
 
 ---
 
-## Step 3: case-index.md 構築（差分マージ）
+## Step 3: 課題ごとの見出し部分をそろえる（索引は cases から作る）
 
-> **差分マージ**: 「既存ならスキップ」を廃止。既存ファイルがある場合は issueID Set を作成し、新規課題のみを追加する（既存行は上書きしない。例外は工数列と作業の型の列だけで、工数は Backlog の実績に合わせ、作業の型は空なら埋める）。
+索引 `docs/knowledge/case-index.md` は、課題のファイル `docs/knowledge/cases/{issueKey}.md` の見出し部分（[cases-format.md](../templates/common/cases-format.md) §ヘッダ行（見出し部分））から `scripts/python/effort/cases_index.py build` が作る。**このエージェントも索引に直接書かない**（Edit・Write しない。[knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §case-index.md）。Step 2 で取得した**全完了課題**について、cases の見出し部分の値をそろえ、cases が無い課題は Step 5 で作る。
 
-Step 2 で取得した**全完了課題**を LLM で構造化抽出し、`docs/knowledge/case-index.md` を生成・更新する。初回実行は件数分の LLM コストが発生するが、2 回目以降は差分マージにより新規案件分のみ処理する（下記スキップ条件参照）。
+**手順**:
 
-**差分マージ手順**:
+1. 今ある cases（`docs/knowledge/cases/*.md`。`_README.md` を除く）の課題キー、今の索引の行（cases ができる前に書いた古い行を含む）、`docs/knowledge/archive/case-index-archive.md` の行の第2列の課題キー（正規表現 `\b([A-Z][A-Z0-9_]*-\d+)\b`）を読む。**archive にある課題は対象外**（手でアーカイブした課題を作り直さない）
+2. 完了課題ごとに、見出し部分の値（`種別`・`症状`・`根本原因`・`採用方針`・`教訓`・`対象`・`用語`・`作業の型`）を決める:
+   - 今の索引にその課題の行があれば、その行の値を使う（LLM で抽出し直さない。2回目以降のコストを抑えるため）。作業の型のセルが無い・空・`-`・表に無い名前なら、下の「作業の型」の決め方で判定し直す（`-` の行は、前回判定できなかった行と /backlog の中断時の行なので毎回判定し直す）
+   - 無ければ、下の「各課題からの LLM 構造化抽出」で決める
+3. **cases がある課題**（/backlog・/close が作った正式な記録・前回の cat6 が作ったもの）: 見出し部分に**無い項目だけ**を足す（ある値は変えない。/backlog・/close が書いた値が正）。`作業の型` が `-`・表に無い名前なら 2. で判定した型で直す。`実績工数` は Step 2 の `actualHours`（> 0）に合わせる（無い・違うなら直す。見積値や担当者が決めた値が入っていても実績に直す。実績の正本は Backlog）。ファイルを書き直さず、プロジェクトのルートで `python scripts/python/effort/cases_index.py set --only-missing` に足す項目の `{課題キー: {項目: 値}}` を、`python scripts/python/effort/cases_index.py set` に直す項目（実績工数・作業の型）の JSON を、それぞれ標準入力で渡す（見出し部分のその項目だけを書く。日本語や本文を崩さないため）。出力の `written` の件数を最終報告に書く
+4. **cases が無い課題**: Step 5 で作る（2. の値を見出し部分に書く）
+5. Step 5 のあと、プロジェクトのルートで `python scripts/python/effort/cases_index.py build` を実行して索引を作り直す（cases の無い古い行は残る。`notice:` の行が出たら最終報告に付記する）
 
-1. `docs/knowledge/case-index.md` が存在する場合:
-   - Read して各行の第2列（課題ID）から issueID の Set を作成する（`docs/knowledge/archive/case-index-archive.md` があればその各行の第2列も含める。手動アーカイブした課題を作り直さないため）
-   - 今回取得した完了課題のうち、**Set に含まれない issueID のみを処理対象とする**（Set 内の issueID は LLM 構造化抽出をスキップする）
-   - 既存行は原則変更しない。**例外**: 既存行の「工数(h)」列（旧8列形式の行は8列目）が `-`・空、または Step 2 で取った当該 issueID の `actualHours`（> 0）と違う値の場合、工数列のみ `actualHours` で上書きする（backlog-releaser が `-` で先行追記した行を補完する。見積値や担当者が決めた値が入っている行も実績に直す〔2026-11 の突き合わせで索引 3h・実績 8.5h のような行が複数あった〕。sf-effort-estimator が似た課題の工数に使うため、実績の正本は Backlog）。直した件数を最終報告に書く
-   - 新規行をヘッダー直下に先頭挿入し、Write で全体を上書き保存する
-   - **例外（作業の型）**: 保存のあとで、作業の型のセルが無い・空・`-`・表に無い名前の既存の行を、Step 2 で取った当該課題の件名・本文（コメントを取った課題はコメントも）から下の「作業の型」の決め方で判定する（判定できなければ `-`。`-` の行は、前回判定できなかった行と /backlog の中断時の行なので毎回判定し直す）。判定した `{課題ID: 型}` をまとめて、プロジェクトのルートで `python scripts/python/effort/case_index_types.py --overwrite` に標準入力の JSON で渡して書く。行を手で書き換えない（全文の Write で日本語や詳細のリンクを崩さないため）。スクリプトは見出しが12列でなければ直し、セルが10以下の旧形式の行と、表の外の行には書かない。Step 2 に無い課題の行（未完了のまま /backlog から入った行など）は渡さない。型が入っている行は渡さない（`--overwrite` で上書きされるため）。全部の行を判定するのは列を足した初回だけで、2回目以降は空・`-` の行だけ。スクリプトが出す `written` の件数を最終報告に書く
-2. 存在しない場合: 全課題を対象に新規作成する
-
-**各課題からの LLM 構造化抽出**:
+**各課題からの LLM 構造化抽出**（今の索引に行が無い課題だけ）:
 
 **[全課題共通]** — description 全文から以下を LLM で抽出する:
 - **症状/要件（全角60字以内）**: 「何が起きたか / 何を依頼されたか」を事実として記述。description が空の場合は summary を使う
@@ -97,23 +95,6 @@ Step 2 で取得した**全完了課題**を LLM で構造化抽出し、`docs/k
 - **教訓（全角40字以内）**: 「次回に活かす知見・注意点」。読み取れない場合は `-`
 
 コメント取得対象外の課題は 根本原因 / 教訓 ともに `-`。
-
-**ファイルフォーマット**（backlog-releaser Step 4.5 と完全整合）:
-
-```markdown
-# 対応事例インデックス
-| 日付 | 課題ID | 種別 | 症状/要件（60字） | 根本原因（60字） | 採用方針（40字） | 教訓（40字） | 対象コンポーネント | 関連用語 | 工数(h) | 詳細 | 作業の型 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| YYYY-MM-DD | GF-XXX | バグ | （症状60字） | （根本原因60字） | （方針40字） | （教訓40字） | ObjectName__c | 用語1, 用語2 | 2.5 | [cases/GF-XXX.md](cases/GF-XXX.md) | 原因が分かっているバグ |
-```
-
-（列・追記行の正本は [knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §case-index.md 追記フォーマット）
-
-> **生成範囲（厳守）**: case-index.md は上記メイン索引テーブル**1枚のみ**を生成・更新する。「機能領域別インデックス」「オブジェクト・コンポーネント別逆引き」「タイプ別件数」等の派生集計表は**生成しない**（テンプレに生成手順が無く、空表・破損骨格の原因になるため）。逆引き用途は Step 8 が出力する `_cmp_case_index.json`（CMP→課題ID マップ）とメイン索引テーブルの「対象コンポーネント」列で担保する。
-
-> **既存行（旧8列形式）の扱い**: 差分マージ時、既存行は工数列と作業の型の列（上の例外）以外を変更しない。旧フォーマット行と新フォーマット行が混在するが、検索・閲覧用途では実用上問題ない。次回 cat6 再実行時も同様に既存行は保持する。
-
-> **差分マージの重複判定**: 「課題ID」列を一意キーとし、既存テーブルに存在する issueID の行は追記しない。既存テーブルの各行（と `docs/knowledge/archive/case-index-archive.md` の行）の第2列（課題ID）から正規表現 `\b([A-Z][A-Z0-9_]*-\d+)\b` で issueID Set を作成し、今回の完了課題のうち Set に含まれていないもののみ新規行としてヘッダー直下に先頭挿入する（上の差分マージ手順と同じ。既存行の上書き・更新は、上の工数列と作業の型の列の例外だけ）。
 
 `docs/knowledge/` フォルダが存在しない場合は作成してからファイルを書き出す。
 
@@ -177,18 +158,18 @@ Pass A・Pass B ともに 0 件の場合は、空ヘッダー行のみで新規�
 
 ---
 
-## Step 5: 重要案件の詳細ファイル生成（cases/{issueKey}.md）
+## Step 5: 課題のファイル（cases/{issueKey}.md）を作る
 
-以下の条件のいずれかを満たす課題について `docs/knowledge/cases/{issueKey}.md` を生成する。
+Step 2 の完了課題のうち、`docs/knowledge/cases/{issueKey}.md` が無い課題**全部**について作る（archive にある課題は除く。1課題1ファイル — [cases-format.md](../templates/common/cases-format.md)）。索引の1行はこのファイルの見出し部分から作られるので、作らない課題は索引にも載らない。
 
-**対象条件**（case-index.md に載った全案件が対象。既存ファイルはスキップ条件参照）:
+**詳しく作る課題**（重要案件。下のどれかに当たる）は8節を全部書く。**それ以外は短く作る**（下の「短く作る場合」）:
 - `actualHours >= 2`（実績2h以上）
 - Step 4 で pitfalls 検出された課題
 - description + コメント合計文字数が 1500 字以上
 
-**既にある場合**: 同名ファイル（`docs/knowledge/cases/{issueKey}.md`）が既に存在する場合（backlog-releaser が /backlog 経由で作った課題の正式な記録）は、上書きしない。無い節（[cases-format.md](../templates/common/cases-format.md) の8節のうち見出しが無いもの）と、ヘッダの `実績工数:` 行（無ければ）だけを足す。「## 対応履歴」が無ければ見出しと表の頭だけを足す（行は作らない。行は /backlog・/test・/release が足す）。
+**既にある場合**: 同名ファイル（`docs/knowledge/cases/{issueKey}.md`）が既に存在する場合（backlog-releaser が /backlog 経由で作った課題の正式な記録）は、上書きしない。無い節（[cases-format.md](../templates/common/cases-format.md) の8節のうち見出しが無いもの）だけを足す（見出し部分の値は Step 3 の 3. で足す）。「## 対応履歴」が無ければ見出しと表の頭だけを足す（行は作らない。行は /backlog・/test・/release が足す）。
 
-**コメント取得**: Step 3 でコメント取得済みの課題はその結果を再利用する。未取得の課題は `mcp__backlog__get_issue_comments` で取得する。
+**コメント取得**: Step 3 でコメント取得済みの課題はその結果を再利用する。詳しく作る課題で未取得のものは `mcp__backlog__get_issue_comments` で取得する（短く作る課題では取らない）。
 
 **ファイル生成手順**:
 
@@ -200,19 +181,21 @@ Pass A・Pass B ともに 0 件の場合は、空ヘッダー行のみで新規�
 
    **経路固有の指定**（スキーマに上書き・追加する /sf-memory cat6 専用の値）:
    - `データソース`: `Backlog`
-   - `実績工数` 行: ヘッダ行に `実績工数: {actualHours}h / 種別: {issueType}` を追加（種別行と統合）
-   - 各節の抽出元:
+   - 見出し部分: `種別: {issueType} / 作業の型: {Step 3 の型} / 実績工数: {actualHours}h`（実績が無い・0 なら実績工数は書かない）と、Step 3 で決めた `症状`・`根本原因`・`採用方針`・`教訓`・`対象`・`用語`（1行に1つ）
+   - 各節の抽出元（詳しく作る課題）:
      - `## TL;DR` — description + コメントから LLM が200字以内で1段落要約
      - `## 症状・要件` — description の事実部分を整形。箇条書き推奨
      - `## 調査・検討の経緯` — コメント時系列から「検討の流れ・確認事項・判断分岐」を抽出。コメントがない場合は description から推測し `[推定]` を付与
      - `## 採用方針` — 最終的に何を選んだか・選定理由
-     - `## 却下案・代替案` — コメントから読み取れる排除案・理由。確認できない場合は省略
+     - `## 却下案・代替案` — コメントから読み取れる排除案・理由。確認できない場合は「なし」
      - `## 教訓・再発防止` — Step 4 で抽出した pitfalls エントリがある場合はその内容と同期。ない場合は LLM が本文から推定し `[推定]` を付与
+     - `## 対応履歴` — 見出しと表の頭だけ（行は作らない）
      - `## 関連リンク` — `- Backlog: （issueKey で検索）` のみ記載
+   - **短く作る場合**: `## TL;DR` は description（空なら summary）から1〜2文、`## 症状・要件` は description の事実部分、`## 採用方針` は Step 3 の採用方針（`-` なら「なし（Backlog の本文から読み取れない）」）、`## 調査・検討の経緯`・`## 却下案・代替案`・`## 教訓・再発防止` は「なし（Backlog の本文だけから作った）」、`## 対応履歴`・`## 関連リンク` は上と同じ。推測で中身を足さない
 
 > `docs/knowledge/cases/_README.md` は `.claude/templates/docs-scaffold/knowledge/cases/_README.md` から upgrade 時に配置されるため、ここでは生成しない。
 
-**完了報告用カウント**: 新規生成件数・スキップ件数を最終報告に記載する。
+**完了報告用カウント**: 新規生成件数（うち短く作った件数）・既にあるファイルに節を足した件数を最終報告に記載する。
 
 ---
 
@@ -270,25 +253,17 @@ Pass A・Pass B ともに 0 件の場合は、空ヘッダー行のみで新規�
 
 ---
 
-## Step 7.5: effort-log.md の実績の記入と、見積の当たり具合
+## Step 7.5: 見積の当たり具合
 
-`{project_dir}/docs/logs/effort-log.md` が無いときはこの Step を飛ばし、effort-calibration.md の「## 見積の当たり具合」には「記録なし（effort-log.md なし）」と書く。
+sf-effort-estimator の見積が実績からどれだけずれたかを、案件ごとに記録する。見積担当は出力に参考として添えるだけで、値の補正には使わない。見積は cases の見出し部分の `見込み工数`（/backlog の Phase 6 が書く。cases は Git に入るので、チームの全員の見積が集まる）、実績は Step 2 の `actualHours`（Backlog）。`docs/logs/effort-log.md` は廃止（残っていても読まない。移行は `scripts/python/docs-sync/migrate_records.py`）。
 
-sf-effort-estimator の見積が実績からどれだけずれたかを、案件ごとに記録する。見積担当は出力に参考として添えるだけで、値の補正には使わない。
-
-1. **実績の記入**: effort-log.md を Read し、各データ行の課題IDについて、Step 2 で取った完了課題の `actualHours`（> 0）を「実績」列に書く。
-   - 列は見出しに「実績」を含む列（旧形式の「実績（CC）」も同じ）。見積は見出しが「見込み」で始まる最初の列
-   - 空欄・`-`・違う値なら上書きする（担当者が手で書いた値も Backlog に合わせる。実績の正本は Backlog）。完了課題に無い・`actualHours` が無い課題の行は変えない
-   - 同じ課題IDの行が複数あるときは、最後の行にだけ書き、ほかの行は変えない（実績は課題全体の値のため）
-   - セルの数が見出しと合わない行、課題ID の列が課題キーの形（`^[A-Z][A-Z0-9_]*-\d+$`）でない行（見出しだけ現行に直した旧形式の行など）は変えず、集計からも除く（件数を最終報告に書く）
-   - Edit で書き込む（ファイル全体の Write はしない。手で書いた行を壊さないため）
-2. **当たり具合の計算**: Bash（python）で計算する（暗算しない）。見込みが1行だけの課題について、見込み（範囲表記は中点。`-`・空・数字でないものは除く）と実績から「実績÷見込み」を出す。同じ課題IDの行が複数ある課題は集計から外す（再見積で重なった行か、別の対応の行かを区別できず、足すと二重になりうるため。件数を最終報告に書く）。中央値・件数・「実績が見込みの 1.5 倍以上」の件数・「見込みが実績の 1.5 倍以上」の件数を出す
-3. **書き出し**: 次の形で effort-calibration.md の「## 見積の当たり具合」に置く（Step 8 の Write に含める。毎回全体を計算し直し、差分マージしない）。件数が 5 件未満なら「データ不足（{n}件）」とだけ書く
+1. **計算**（暗算しない）: プロジェクトのルートで `python scripts/python/effort/cases_index.py accuracy` に、Step 2 の完了課題のうち `actualHours` > 0 の課題の `{課題キー: actualHours}` を標準入力の JSON で渡す。`n`（見込みと実績がそろう件数）・`median`（実績÷見込みの中央値。範囲表記の見込みは中点）・`actual_ge_1.5x_estimate`・`estimate_ge_1.5x_actual` が返る
+2. **書き出し**: 次の形で effort-calibration.md の「## 見積の当たり具合」に置く（Step 8 の Write に含める。毎回全体を計算し直し、差分マージしない）。件数が 5 件未満なら「データ不足（{n}件）」とだけ書く
 
 ```
-集計日: {YYYY-MM-DD} / 対象: この手元の effort-log.md（docs/logs は各自の手元だけ）の見込みと Backlog の実績がそろう {n}件
-- 実績÷見込みの中央値: {r}（1 より大きいほど見積が少なめ）
-- 実績が見込みの 1.5 倍以上: {a}件 / 見込みが実績の 1.5 倍以上: {b}件
+集計日: {YYYY-MM-DD} / 対象: cases の見込み工数と Backlog の実績がそろう {n}件
+- 実績÷見込みの中央値: {median}（1 より大きいほど見積が少なめ）
+- 実績が見込みの 1.5 倍以上: {actual_ge_1.5x_estimate}件 / 見込みが実績の 1.5 倍以上: {estimate_ge_1.5x_actual}件
 - 実績は Backlog に計上した値（計った時間ではない）。sf-effort-estimator は出力に参考として添えるだけで、値の補正には使わない
 ```
 
@@ -312,7 +287,7 @@ sf-effort-estimator の見積が実績からどれだけずれたかを、案件
 
 2. `docs/logs/changelog.md` への追記は sf-org-analyst Phase 7.5 で 1 セッション 1 行に集約するためここでは行わない（F-4）。変更サマリを内部に記録しておく（生成ファイル・課題件数）。
 
-3. **`docs/.sf/_cmp_case_index.json` の生成（E-3）**: cat4* が設計書の「過去の不具合」セクションに転記するための CMP → 課題 ID マップを生成する。
+3. **`docs/.sf/_cmp_case_index.json` の生成（E-3）**: cat4* が設計書の「過去の不具合」セクションに転記するための CMP → 課題 ID マップを生成する（Step 3 の 5. で索引を作り直したあとに実行する）。
 
    ```bash
    python "{project_dir}/scripts/python/sf-doc-mcp/build_cmp_case_index.py" "{project_dir}"
@@ -337,17 +312,17 @@ cat6 完了 — {N}件の完了課題から以下のファイルを生成しま�
 
 ### 生成ファイル
 - docs/knowledge/effort-calibration.md（{K}件の actualHours 記録あり課題から生成）
-- docs/knowledge/case-index.md（新規 {J1}件追加 / 既存 {J2}件保持）
+- docs/knowledge/case-index.md（cases から作り直した: {R}行 = cases から {R1}行 / cases の無い古い行 {R2}行）
 - docs/knowledge/pitfalls.md（keyword {P1}件 / llm {P2}件 / 新規 {P3}件追加）
-- docs/knowledge/cases/{issueKey}.md（{C}件 — 重要案件のみ、既にあるファイルに節を足した {S}件）
+- docs/knowledge/cases/{issueKey}.md（新規 {C}件〔うち短く作った {C2}件〕、既にあるファイルに節を足した {S}件）
 
 ### 取得サマリ
 - Backlog 完了課題（全量）: {M}件
 - actualHours 記録あり: {K}件
-- case-index 差分マージ: 新規 {J1}件 / 既存 {J2}件保持 / 工数を Backlog の実績に直した {J3}件 / 作業の型を埋めた {J4}件（判定できず `-` {J5}件）
-- effort-log 実績の記入: {E1}件（セル数が合わず変えなかった行 {E2}件）/ 見積の当たり具合: 実績÷見込みの中央値 {r}（{n}件）
+- 見出し部分: 値を足した {J1}件 / 実績工数を Backlog の実績に直した {J3}件 / 作業の型を埋めた {J4}件（判定できず `-` {J5}件）
+- 見積の当たり具合: 実績÷見込みの中央値 {r}（{n}件）
 - pitfalls 検出（Pass A keyword）: {P1}件 / （Pass B llm）: {P2}件 / 差分追加: {P3}件
-- cases/ 詳細ファイル: 新規 {C}件 / 既にあるファイルに節を足した {S}件
+- cases/: 新規 {C}件（うち短く作った {C2}件）/ 既にあるファイルに節を足した {S}件
 
 ### 次のアクション
 - `/backlog [課題ID]` 実行時から planner が温度感・過去事例・ハマりポイントを参照します。

@@ -109,7 +109,7 @@ options:
     default-when-uncertain: skip
 
   - name: option-knowledge-extraction
-    description: 知見抽出・docs 更新（調査・対応で得た知見・却下案・指摘パターンを decisions.md に残す）
+    description: 知見抽出（調査・対応で得た知見・却下案・指摘パターンを knowledge-extraction.md にまとめ、Phase 6 で課題の記録 cases に入れる）
     category: A
     auto-execute-when:
       - 種別がバグまたは追加要望（常時実行）

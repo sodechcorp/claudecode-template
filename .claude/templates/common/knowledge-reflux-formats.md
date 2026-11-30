@@ -1,53 +1,25 @@
 # 知見還流 追記フォーマット定義
 
-> このファイルは知見還流（`docs/decisions.md`・`docs/logs/`・`docs/knowledge/` への追記）のフォーマットの単一ソースです。
+> このファイルは知見還流（`docs/decisions.md`・`docs/knowledge/` への追記）のフォーマットの単一ソースです（課題ごとの記録 `docs/knowledge/cases/{課題キー}.md` の形は [cases-format.md](./cases-format.md)）。
 > フォーマット変更は必ずこのファイルに対して行い、使う側（`knowledge-reflux-formats` で Grep する）に即反映させてください。
 
 ---
 
 ## decisions.md エントリ
 
-`docs/decisions.md` の**最上部に先頭挿入**するエントリのフォーマット（降順管理・最新が先頭。下流の sf-context-loader.md 等が先頭 N 行のみ Read/Grep する前提のため末尾追加は不可）:
+`docs/decisions.md` には**課題に紐づかない判断だけ**を書く（案件全体の決めごと・課題番号の無い会話や調査で決めたこと）。**課題の判断・経緯・リリースの記録は `docs/knowledge/cases/{課題キー}.md` に書き、decisions.md に課題のエントリを作らない**（[cases-format.md](./cases-format.md)。1課題1ファイル）。以前の課題のエントリは `scripts/python/docs-sync/migrate_records.py`（/upgrade のあとに1回）が cases に移す。
+
+**最上部に先頭挿入**するエントリのフォーマット（降順管理・最新が先頭）:
 
 ```markdown
-## {issueID}: {件名}（{YYYY-MM-DD}）
+## {件名}（{YYYY-MM-DD}）
 
-採用方針: （approach-plan.md「## 対応方針（結論）」から転記。行頭の【お客様】【担当者】の印は残す）
-実装の主な判断: （判断ポイントと採用選択肢のサマリー。ClaudeCode の判断。実装方針まとめの「決めた人」が担当者のものは「（担当者回答）」と添える）
-業務要件への回答: （approach-plan.md の Q 回答欄から転記。なければ省略）
-推奨と異なる方針を採った経緯: （approach-plan.md「## 方針決定の経緯・根拠」に記録がある場合のみ。なければ省略）
-リリース予定日 / 担当:
-再発防止策: （同種課題の再発を防ぐための措置。なければ省略）
-引き継ぎ事項: （次回担当者への注意点・未解決の懸念・関連課題。なければ省略）
+判断: （何を決めたか。誰が決めたか: 担当者・お客様・ClaudeCode の判断）
+理由: （なぜそうしたか。排除した案があれば理由も）
+注意点: （次に同じ所を触る人への注意。なければ省略）
 ```
 
-見出し行にはリリース状況等の変わる情報を書かず、書いた後に変えない（自動の同期〔`docs_sync.py`〕で両方が同じ見出しを書き換えると、行を残すマージ〔union〕で旧版と新版の両方が残るため）。状況の変化は本文に追記する。
-
----
-
-## effort-log.md 追記フォーマット
-
-`docs/logs/effort-log.md` への追記行（末尾追加・昇順）:
-
-```
-| {YYYY-MM-DD} | {issueID} | {種別} | {対応内容60字以内} | {N}h | {実績（未確定なら空欄）} | {対応者種別} | {担当} |
-```
-
-`docs/logs/effort-log.md` が存在しない場合の新規作成ヘッダー:
-
-```markdown
-# 工数記録
-
-課題対応ごとの工数を記録するファイル。`/backlog` Phase 6（backlog-releaser）が自動追記する。
-
-見込み: sf-effort-estimator 算出値（単一値・信頼度は approach-plan.md 参照）
-実績: 完了後に `/sf-memory` の保守履歴（cat6）が Backlog の実績時間で埋め、見積の当たり具合を effort-calibration.md に出す（実績の正本は Backlog）
-
-| 日付 | 課題ID | 種別 | 対応内容 | 見込み | 実績 | 対応者種別 | 担当 |
-|---|---|---|---|---|---|---|---|
-```
-
-> **禁止**: 「見込み（CC）/見込み（非CC）」の2列分離、または対応内容欄への「手動対応見積内訳: 調査Xh/実装Yh/テストZh…」のような作業分解の再掲。工数は必ず sf-effort-estimator が返す単一値のみを転記する。**既存ファイルのヘッダーがこの形式と異なる場合（旧2列形式等）は、追記前にヘッダー行自体を現行フォーマットへ書き換える**。既存ヘッダーの列構成に引きずられて旧形式を踏襲しない。
+- 見出しに課題キーを入れない（課題に紐づく判断は cases へ）。見出し行は書いたあとに変えない（自動の同期〔`docs_sync.py`〕は行を残すマージ〔union〕なので、両方が同じ見出しを書き換えると旧版と新版の両方が残る）。状況の変化は本文に追記する
 
 ---
 
@@ -69,25 +41,15 @@
 
 ---
 
-## case-index.md 追記フォーマット
+## case-index.md（索引。cases から自動で作る）
 
-`docs/knowledge/case-index.md` の表への追記行（最新行を先頭挿入・ヘッダー行の直後）:
+`docs/knowledge/case-index.md` は `docs/knowledge/cases/{課題キー}.md` の見出し部分（[cases-format.md](./cases-format.md) §ヘッダ行（見出し部分））から `python scripts/python/effort/cases_index.py build` が作る。**人もエージェントも直接書かない**（Edit・Write しない。直すのは cases の見出し部分）。`docs_sync.py` が送る前と取り込んだあとに作り直すほか、cases を書いたエージェントが続けて索引を読むときは自分で `build` を流す。
 
-```
-| {YYYY-MM-DD} | {issueID} | {種別} | {症状60字} | {根本原因60字} | {採用方針40字} | {教訓40字} | {対象コンポーネント} | {関連用語} | - | [cases/{issueKey}.md](cases/{issueKey}.md) | {作業の型} |
-```
+列（12列）: `| 日付 | 課題ID | 種別 | 症状/要件（60字） | 根本原因（60字） | 採用方針（40字） | 教訓（40字） | 対象コンポーネント | 関連用語 | 工数(h) | 詳細 | 作業の型 |`（見出し部分の `種別`・`症状`・`根本原因`・`採用方針`・`教訓`・`対象`・`用語`・`実績工数`・`作業の型` から。日付は最初に載った日〔変えない〕、詳細は cases へのリンク）。
 
-`docs/knowledge/case-index.md` が存在しない場合の新規作成ヘッダー:
-
-```markdown
-# 対応事例インデックス
-| 日付 | 課題ID | 種別 | 症状/要件（60字） | 根本原因（60字） | 採用方針（40字） | 教訓（40字） | 対象コンポーネント | 関連用語 | 工数(h) | 詳細 | 作業の型 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-```
-
-- **作業の型**: [sf-effort-estimator.md](../../agents/sf-effort-estimator.md) Step 2 の「作業の型」の表の10個のどれか1つ（名前は表のとおりに書く。正本はそちら）。主な型の決め方も同じ表のすぐ下に従う。判定できないときは `-`。見積担当（sf-effort-estimator）が、この列で同じ型の過去の課題を集める
-- **既存の見出しが上の12列でないとき**（2026-11-18 より前に作ったファイル。11列のものと、古い雛形の8列のものがある）: 追記の前にプロジェクトのルートで `python scripts/python/effort/case_index_types.py --fix-header` を実行し、見出し行と区切り行を上の新規作成ヘッダーに置き換える。データ行は変えない（作業の型は `/sf-memory` の保守履歴〔cat6〕が後から埋める。セルが10以下の旧形式の行には書かない）。見出しを手で書き換えない（列の数を数え違えると、読む側〔`scripts/python/effort/similar_cases.py`〕と食い違うため）
-- **既存の行に作業の型だけ書くとき**も、行を手で書き換えず `case_index_types.py` に `{課題ID: 型}` の JSON を渡す（行の最後のセルだけを書き、詳細のリンクや日本語を崩さない）
+- cases の無い古い行（cases ができる前に手で書いた行）は、そのまま残る。その行の作業の型だけを書くときは `python scripts/python/effort/case_index_types.py`（行の最後のセルだけを書く）。cases のある課題の値は cases の見出し部分に書く（`cases_index.py set`）。索引に書いても次に作り直すと消える
+- **作業の型**: [sf-effort-estimator.md](../../agents/sf-effort-estimator.md) Step 2 の「作業の型」の表の10個のどれか1つ（名前は表のとおりに書く。正本はそちら）。見積担当（sf-effort-estimator）が、この列で同じ型の過去の課題を集める
+- 読む側（`scripts/python/effort/similar_cases.py`・`build_cmp_case_index.py`・grep で探すエージェント）は今の列のまま読める
 
 ---
 
@@ -154,17 +116,17 @@
 
 ## decisions.md / pitfalls.md / case-index.md のサイズ上限・アーカイブ運用
 
-> いずれも先頭挿入（最新が先頭）で追記専用のため、案件対応が積み重なると無制限に肥大化する。以下の閾値・通知ルールは `backlog-releaser.md` §3（decisions.md）・§3.6（pitfalls.md）・§4.5（case-index.md）の追記処理の**直後**に適用する。
+> いずれも最新が先頭で、案件対応が積み重なると肥大化する。以下の閾値・通知ルールは `backlog-releaser.md` §3.6（pitfalls.md）の追記の**直後**、`cases_index.py build`（case-index.md。超えたら `notice:` の1行を出す）、decisions.md に追記した直後に適用する。
 
-**閾値**（超過時の挙動は自動アーカイブではなく**ユーザーへの一行通知**に留める。案件蓄積の実績が薄い現時点で自動でのファイル分割・行移動を機械的に行うと、閾値付近の判定誤りや大量差分の誤操作リスクが実利より大きいため）:
+**閾値**（超過時の挙動は自動アーカイブではなく**ユーザーへの一行通知**に留める。閾値付近の判定誤りや大量差分の誤操作リスクが実利より大きいため）:
 
 | ファイル | 閾値 | 根拠 |
 |---|---|---|
-| `docs/decisions.md` | 50 エントリ（`## {issueID}: ...` 単位） | sf-context-loader.md 等が「先頭200行・直近10件」に限定して読む前提のため他2ファイルより緊急度は低いが、無制限放置は避ける |
+| `docs/decisions.md` | 50 エントリ（`## ` 単位） | 課題に紐づかない判断だけなので増えにくい。sf-context-loader.md 等が先頭 200 行に限定して読む |
 | `docs/knowledge/pitfalls.md` | 100 行 | sf-org-analyst.md は行数制限なしで全文 Read するため、肥大化がそのままコンテキスト消費増に直結する |
 | `docs/knowledge/case-index.md` | 200 行 | pattern-curator.md / regression-guard.md / sf-effort-estimator.md / sf-org-analyst.md が行数制限なしで全文 Grep/Read するため、肥大化が全消費者のコストに波及する |
 
-**通知タイミング**: 上記追記処理で1行（またはエントリ）を追加した直後、ファイルの現在の行数（またはエントリ数）を数え、閾値に達している場合のみ以下を完了報告に一行付記する（閾値未満なら何もしない・通知不要）:
+**通知タイミング**: 追記（case-index.md は作り直し）の直後に件数を数え、閾値に達している場合のみ以下を完了報告に一行付記する（閾値未満なら何もしない・通知不要）:
 
 ```
 ⚠ {ファイル名} が {現在件数}{件|行} に達しました（閾値 {閾値}）。docs/knowledge/archive/ 配下への手動アーカイブを検討してください。
@@ -175,4 +137,4 @@
 - `docs/knowledge/pitfalls.md` → `docs/knowledge/archive/pitfalls-archive.md`
 - `docs/knowledge/case-index.md` → `docs/knowledge/archive/case-index-archive.md`
 
-閾値を超えた古い（＝ファイル末尾側の）エントリ・行を、書き換えずに上記アーカイブ先の**先頭**に移し、元ファイルからは削除する（先頭挿入運用と対称に、アーカイブ側も最新超過分が先頭に来る。自動の同期〔`docs_sync.py`〕の3者マージで、他の担当者の元ファイルからも消える）。`case-index.md` の行を移しても `cases/{issueKey}.md` 本体は削除しない（インデックス行の格納場所が変わるだけ）。
+閾値を超えた古い（＝ファイル末尾側の）エントリ・行を、書き換えずに上記アーカイブ先の**先頭**に移し、元ファイルからは削除する（先頭挿入運用と対称に、アーカイブ側も最新超過分が先頭に来る。自動の同期〔`docs_sync.py`〕の3者マージで、他の担当者の元ファイルからも消える）。`case-index.md` の行を移しても `cases/{issueKey}.md` 本体は削除しない（`cases_index.py build` は case-index-archive.md にある課題を索引に戻さない）。

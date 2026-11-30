@@ -40,8 +40,8 @@ tools:
 
 `プロジェクトルート:` から以下を Read して過去の判断・症状を把握する。存在しないファイルはスキップする。
 
-1. `docs/decisions.md` — 先頭 30 行（降順管理のため最新が先頭。過去対応方針・採用案の根拠を把握）
-2. `docs/knowledge/case-index.md` — 現課題キーワードで Grep し、ヒット行から類似症状を事前把握
+1. `docs/decisions.md` — 先頭 30 行（課題に紐づかない判断。降順管理のため最新が先頭。案件全体の決めごとを把握）
+2. `docs/knowledge/case-index.md` — 現課題キーワードで Grep し、ヒット行から類似症状を事前把握。過去対応方針・採用案の根拠は、ヒットした課題の `docs/knowledge/cases/{課題ID}.md`（課題の正式な記録）の `## 採用方針` を最大2件読む（無ければ索引の行だけ）
 
 > **同期注意**: ここで読む `decisions.md` / `case-index.md` は sf-context-loader の knowledge-only モード（sf-context-loader.md Phase 1.5）と同じ knowledge 層を参照する（読み深さは pattern-curator が意図的に軽量＝冒頭のみ、loader 側はより広範）。参照**仕様**（ファイル所在・形式）を変更する場合は両方を見直す（行数まで揃える必要はない）。
 

@@ -604,7 +604,7 @@ task_description: 「/test 自動修正起動: {issueID} の修正後 Sandbox �
   redeploy_no_confirm: true
 ```
 
-上記で渡した `auto_fix_mode: true` により、releaser のモード判定（`auto_fix_mode: true` → 軽量再デプロイ）が自動適用される（お客様確認・知見還流・目視確認のご案内・完了報告以降を省き、デプロイの成否と alias を返す）。
+上記で渡した `auto_fix_mode: true` により、releaser のモード判定（`auto_fix_mode: true` → 軽量再デプロイ）が自動適用される（お客様確認・pitfalls の還流・全社共有ナレッジ登録・目視確認のご案内・完了報告以降を省き、デプロイの成否と alias を返す。課題の記録 cases は省かず、「## 調査・検討の経緯」に今回の直しを1行足す — backlog-releaser の「リリースモード判定」）。
 
 **releaser が失敗（接続先確認・dry-run・デプロイ）を返した場合**: F-2 完了報告を出さない。エラー内容と「修正は force-app にあるが Sandbox には未反映（デプロイが時間切れで返った場合は反映を未確認）」を伝え、後続「NG があった場合の差し戻し」セクションで手動案内に移行する。
 

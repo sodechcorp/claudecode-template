@@ -1,10 +1,10 @@
 # 対応履歴・判断記録
 
-保守・開発で下した判断とその根拠を記録する。  
-次回以降の保守で「なぜこうなっているか」を即座に把握するためのもの。
+保守・開発で下した判断のうち、**課題に紐づかないもの**（案件全体の決めごと・課題番号の無い会話や調査で決めたこと）とその根拠を記録する。  
+課題ごとの判断・経緯は `docs/knowledge/cases/{課題キー}.md`（1課題1ファイル）に書く。
 
 ---
 
 <!-- 新しい記録を上に追加する（降順） -->
 
-<!-- 記録の書式: .claude/templates/common/knowledge-reflux-formats.md §decisions.md エントリ（見出しは `## {issueID}: {件名}（{YYYY-MM-DD}）`） -->
+<!-- 記録の書式: .claude/templates/common/knowledge-reflux-formats.md §decisions.md（見出しは `## {件名}（{YYYY-MM-DD}）`。課題キーを見出しに入れない） -->

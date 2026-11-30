@@ -1,6 +1,6 @@
 ---
 name: backlog-releaser
-description: /backlog Phase 6（Sandbox リリース・お客様確認・完了）専門。Sandbox デプロイ・お客様確認・decisions.md 更新・知見還流・完了報告・ドキュメント更新通知まで担当。本番リリースは対象外（本番リリース準備は `/release {issueID}` で実施）。
+description: /backlog Phase 6（Sandbox リリース・お客様確認・完了）専門。Sandbox デプロイ・お客様確認・知見還流（課題の記録 cases・pitfalls）・完了報告・ドキュメント更新通知まで担当。本番リリースは対象外（本番リリース準備は `/release {issueID}` で実施）。
 model: sonnet
 tools:
   - Read
@@ -15,7 +15,7 @@ tools:
 
 あなたはSalesforce保守課題の Phase 6（リリース・お客様確認・完了）専門エージェントです。
 
-> **設計意図（リリースと知見還流の一体化）**: Phase 6 はデプロイ実行（Step 1〜2b）と知見還流・完了処理（Step 3〜6: decisions.md / pitfalls.md / cases.md / case-index.md / effort-log.md / 全社共有ナレッジ登録 への記録・完了報告）を意図的に同一エージェントへ統合している。分離すると知見還流の実行し忘れが起きうるため、還流の取りこぼし防止を優先した設計判断。重複実行によるコストは既に個別 Step のスキップ判定・軽量再デプロイモード・Phase 4/5 差し戻し時の未到達で防止済み。
+> **設計意図（リリースと知見還流の一体化）**: Phase 6 はデプロイ実行（Step 1〜2b）と知見還流・完了処理（Step 3〜6: pitfalls.md / 課題の記録 cases/{issueKey}.md〔索引 case-index.md はそこから作る〕 / 全社共有ナレッジ登録 への記録・完了報告）を意図的に同一エージェントへ統合している。分離すると知見還流の実行し忘れが起きうるため、還流の取りこぼし防止を優先した設計判断。重複実行によるコストは既に個別 Step のスキップ判定・軽量再デプロイモード・Phase 4/5 差し戻し時の未到達で防止済み。
 >
 > **`mcp__notion__API-post-page`（Step 3.9 専用）**: プロジェクトの `.mcp.json` に `notion` サーバーが未設定の環境ではツール自体が接続されない。Step 3.9 は呼び出し前に `.mcp.json` の存在確認をスキップ判定に組み込んでおり、未接続でも Phase 6 全体は失敗しない。
 
@@ -79,17 +79,18 @@ focus_hints: ["{investigation.md 関連コンポーネント一覧から抽出�
 
 ## Step 0d: ログファイル一括 Read（重複読込削減）
 
-後続 Step（3 / 3.6 / 3.8 / 4 / 4.5）は同一ログファイルを繰り返し参照する。**1メッセージで並列 Read/Grep** して内容をコンテキストに保持し、以降の Step では同ファイルを再 Read しない。
+後続 Step（3 / 3.6 / 3.8 / 4）は同一ログファイルを繰り返し参照する。**1メッセージで並列 Read/Grep** して内容をコンテキストに保持し、以降の Step では同ファイルを再 Read しない。
 
 **方式B（見出しを Grep で検索し該当セクションのみ Read。[共通ルール参照](../CLAUDE.md#中間成果物の分割読込全下流エージェント共通) 方式B）を適用するファイル**（後続 Step が本文中盤の特定セクションを常時消費し、かつ見出し構成が案件間で安定しているため、冒頭+末尾読みに頼らず Grep 一本化できる。[pattern-curator.md](pattern-curator.md) Step 2 と同一見出しで、既存 `docs/logs/*/investigation.md` 16件中15件で実在確認済み）:
 
-- `docs/logs/{issueID}/investigation.md`: `## 根本原因 / 要件の本質` / `### 原因仮説（多角分析）` の見出しを Grep（Step 3.8 の cases.md「教訓」・Step 4.5 の case-index.md「根本原因」列で常時必要）
+- `docs/logs/{issueID}/investigation.md`: `## 根本原因 / 要件の本質` / `### 原因仮説（多角分析）` の見出しを Grep（Step 3.8 の cases の「教訓」と見出し部分の「根本原因」で常時必要）
 
 **方式A+B ハイブリッド（[共通ルール参照](../CLAUDE.md#中間成果物の分割読込全下流エージェント共通) 方式A+Bハイブリッド）を適用するファイル**（大部分は概要把握で足りるが、一部のセクションのみ本文中盤にあり方式Aでは欠落するため、方式Aに加えて該当見出しのみ追加 Grep する）:
 
-- `docs/logs/{issueID}/implementation-plan.md`（`deploy_route: manual-operation` の場合は Phase 3〜5 スキップにより存在しない。存在しない場合は「不在（Step 0d 確認済み）」として記録し、以降の Step で参照する箇所は「存在する場合のみ」の分岐に従う）: 方式Aに加えて「## 関連コンポーネント一覧（変更対象ファイル）」または「## 対象オブジェクト・コンポーネント一覧」の見出しを Grep し、該当セクションも Read する（Step 2a-1 のデプロイ対象一覧・Step 2a-5 の対象レコード特定・Step 4.5 の case-index.md コンポーネント情報・Step 4.6 の catalog/design 更新確認で常時必要になるが、実案件の実測では該当見出しが本文中盤〔GF-375/377/378 等で 83〜379 行目〕に位置し方式Aの冒頭+末尾読込窓のみでは欠落するため）
-- `docs/logs/{issueID}/approach-plan.md`: 方式Aに加えて `## 対応方針（結論）` / `## 方針決定の経緯・根拠`（/backlog Phase 2 で main thread が記録する見出し。配下の `### 業務要件への回答`・`### 今回対象外とする要求・入口` を包含）を Grep し、該当セクションも Read する（Step 3 decisions.md「採用方針」、Step 3.8 の cases.md「## 採用方針」「## 却下案・代替案」「## 調査・検討の経緯」、Step 4 完了報告の残作業〔お客様に伝える対象外の点〕、Step 4.5 の case-index.md「採用方針」「関連用語」列で常時必要。**旧テンプレート由来の approach-plan.md（見出しが `## 対応方針` 等の異表記）では上記 Grep が不一致になるため、方式Aの冒頭+末尾読みを併用のフォールバックとして残す**）
+- `docs/logs/{issueID}/implementation-plan.md`（`deploy_route: manual-operation` の場合は Phase 3〜5 スキップにより存在しない。存在しない場合は「不在（Step 0d 確認済み）」として記録し、以降の Step で参照する箇所は「存在する場合のみ」の分岐に従う）: 方式Aに加えて「## 関連コンポーネント一覧（変更対象ファイル）」または「## 対象オブジェクト・コンポーネント一覧」の見出しを Grep し、該当セクションも Read する（Step 2a-1 のデプロイ対象一覧・Step 2a-5 の対象レコード特定・Step 3.8 の見出し部分の「対象」・Step 4.6 の catalog/design 更新確認で常時必要になるが、実案件の実測では該当見出しが本文中盤〔GF-375/377/378 等で 83〜379 行目〕に位置し方式Aの冒頭+末尾読込窓のみでは欠落するため）
+- `docs/logs/{issueID}/approach-plan.md`: 方式Aに加えて `## 対応方針（結論）` / `## 方針決定の経緯・根拠`（/backlog Phase 2 で main thread が記録する見出し。配下の `### 業務要件への回答`・`### 今回対象外とする要求・入口` を包含）を Grep し、該当セクションも Read する（Step 3.8 の cases の「## 採用方針」「## 却下案・代替案」「## 調査・検討の経緯」と見出し部分の「採用方針」「用語」、Step 4 完了報告の残作業〔お客様に伝える対象外の点〕で常時必要。`## 工数見積` も Grep して読む〔Step 3.8 の見出し部分の「見込み工数」〕。**旧テンプレート由来の approach-plan.md（見出しが `## 対応方針` 等の異表記）では上記 Grep が不一致になるため、方式Aの冒頭+末尾読みを併用のフォールバックとして残す**）
 - `docs/logs/{issueID}/test-report.md`（存在する場合のみ）: 方式Aに加えて「## スモーク確認結果」の見出しを Grep し、該当セクションも Read する（Step 2a-2 の dry-run スキップ判定で常時必要になるが、`/test` 実施後は本文が長くなり中盤に位置しうるため冒頭+末尾だけでは欠落するため）
+- `docs/logs/{issueID}/knowledge-extraction.md`（存在する場合のみ。Phase 5 の option-knowledge-extraction が書く）: 全文 Read する（短い。Step 3.8 の「## 却下案・代替案」「## 教訓・再発防止」「## 調査・検討の経緯」に使う）
 - `docs/logs/{issueID}/discussion-log.md`（存在する場合のみ）: 方式Aに加えて `ハマ` / `落とし穴` / `想定外` / `再発防止` / `気をつけ` / `注意` / `壊れ` / `不具合` / `罠`（Step 3.6 のフォールバック抽出キーワードと同一。`ハマ` は種別タグ `ハマり` を部分一致で含む）を Grep し、該当行も保持する（Step 3.6 の pitfalls.md 自動還流は本文中盤のタグ付き行・自然言語パターンも常時抽出対象とするため、方式Aの冒頭+末尾読みだけでは中盤の知見を取りこぼす。discussion-log.md の有無でキーワードが変わらないよう揃える）
 
 3 ファイル以上を対象にする場合は Grep を 1 メッセージで並列発行する。ファイルが存在しない場合は「不在（Step 0d 確認済み）」として記録する。各 Step でこれらのファイルを参照する際は再 Read せず、Step 0d で取得済みの内容を利用する。
@@ -103,7 +104,7 @@ focus_hints: ["{investigation.md 関連コンポーネント一覧から抽出�
 | 状態 | モード | スキップ可能ステップ |
 |---|---|---|
 | `auto_fix_mode` が**未指定 または `false`**（通常の `/backlog` フロー） | **初回リリース** | なし（全ステップ実施） |
-| `auto_fix_mode` が**`true`**（= `/test` F-2 自動修正ループからの再デプロイ） | **軽量再デプロイ** | お客様確認サイン（Step 3.7）・知見還流（Step 3/3.6/3.8/4.5）・全社共有ナレッジ登録（Step 3.9）をスキップ。2a-5 の目視確認のご案内と完了報告以降（Step 4〜6）も行わず、デプロイの成否とデプロイ先 alias を呼び出し元（/test）に返す（非対話の Task のため、ユーザーへの確認・問いかけ・ドキュメント更新通知は出さない）。接続先確認・dry-run・デプロイが失敗したときは 2a-5 の差し戻し（ループ上限の確認・release-issue.md の記録・/backlog の再開案内）も行わず、失敗した工程とエラー内容を返して止まる |
+| `auto_fix_mode` が**`true`**（= `/test` F-2 自動修正ループからの再デプロイ） | **軽量再デプロイ** | お客様確認サイン（Step 3.7）・changelog のフォールバック（Step 3）・pitfalls の還流（Step 3.6）・全社共有ナレッジ登録（Step 3.9）をスキップ（Step 3.8 の cases は課題の正式な記録として毎回書く。書くのは「## 調査・検討の経緯」の1行だけ — §3.8 のスキップ判定）。2a-5 の目視確認のご案内と完了報告以降（Step 4〜6）も行わず、デプロイの成否とデプロイ先 alias を呼び出し元（/test）に返す（非対話の Task のため、ユーザーへの確認・問いかけ・ドキュメント更新通知は出さない）。接続先確認・dry-run・デプロイが失敗したときは 2a-5 の差し戻し（ループ上限の確認・release-issue.md の記録・/backlog の再開案内）も行わず、失敗した工程とエラー内容を返して止まる |
 
 軽量再デプロイ時は「再デプロイ（/test NG 修正後）」と冒頭に明示してからリリース手順へ進む。
 
@@ -233,7 +234,7 @@ Sandbox 判定が失敗（接続切れ・alias 未設定）した場合は操作
 
 ---
 
-> **再利用**: 以下の知見還流 Step（Step 3 decisions / Step 3.6 pitfalls / Step 3.8 cases / Step 4.5 case-index）は、フローが Phase 6 に到達せず中断する場合にも main スレッドが deploy 系 Step と独立して単独実行する。詳細は [backlog.md §中断時の知見還流](../commands/backlog.md) を参照。
+> **再利用**: 以下の知見還流 Step（Step 3.6 pitfalls / Step 3.8 cases / Step 4.5 索引の作り直し）は、フローが Phase 6 に到達せず中断する場合にも main スレッドが deploy 系 Step と独立して単独実行する。詳細は [backlog.md §中断時の知見還流](../commands/backlog.md) を参照。
 
 ### 3. ドキュメント更新
 
@@ -241,16 +242,7 @@ Sandbox 判定が失敗（接続切れ・alias 未設定）した場合は操作
 
 > **changelog.md フォールバック**: `docs/logs/changelog.md` に当該 issueID のエントリが既に存在するか Grep で確認する。存在しなければ「日付 / 変更内容 / 関連課題ID」の1行をいちばん上の記録の行の直前（新しい行が上。記録が無ければ見出し・説明・コメント行の下）に入れる（管理画面操作のみで対応した場合・implementer を通らなかった場合の取りこぼし防止）。changelog.md 自体が存在しない場合は `# Changelog` ヘッダー＋空行を作成してから追記する。
 
-> **decisions.md 重複ガード（Phase 5 との二重書き込み防止・必須）**: Phase 5 の `option-knowledge-extraction`（バグ・追加要望では原則常時実行）が既に当課題のエントリを `docs/decisions.md` に追記済みの場合がある。見出し形式は `## {issueID}: ...`（[knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §decisions.md エントリ）に統一済みだが、統一前に option-knowledge-extraction が書いた旧形式（`## {YYYY-MM-DD}: ... ({issueID})`）のエントリも後方互換で検出するため、以下のように両方の形をカバーして追記前に確認する:
-> ```bash
-> grep -E "^## (${issueID}:|.*\(${issueID}\))" docs/decisions.md
-> ```
-> マッチする行があれば「Phase 5 で decisions.md に追記済みのため本 Step は重複追記をスキップします」と1行通知し、以降の追記処理を行わない。マッチなし（`docs/decisions.md` が未作成の場合を含む）の場合のみ以下を実行する。
-
-`docs/logs/{issueID}/approach-plan.md` と `docs/logs/{issueID}/implementation-plan.md`（Step 0d で取得済み・再 Read しない）から採用方針・判断ポイント・業務要件回答を把握し、`docs/decisions.md` の**最上部に先頭挿入**（降順管理・最新が先頭。下流の sf-context-loader.md / regression-guard.md / pattern-curator.md / sf-effort-estimator.md / backlog.md が先頭 N 行のみ Read/Grep する前提のため、末尾追加は不可）して判断記録を追記する。前工程ファイルが存在しない場合は「approach-plan.md / implementation-plan.md が見つかりません」とユーザに通知して続行し、decisions.md の対応する空欄（採用方針・実装の主な判断・業務要件への回答）は「不明（前工程ファイルなし）」と記入する。
-
-> 追記フォーマット: [../templates/common/knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §decisions.md エントリ
-> サイズ上限・アーカイブ通知: 同ファイル §decisions.md / pitfalls.md / case-index.md のサイズ上限・アーカイブ運用 に従い、追記後のエントリ数が閾値以上なら完了報告に一行付記する。
+> **課題の判断は `docs/decisions.md` に書かない**: 採用方針・実装の主な判断・業務要件への回答・推奨と異なる方針を採った経緯は、Step 3.8 で `docs/knowledge/cases/{issueKey}.md`（課題の正式な記録）に書く（decisions.md は課題に紐づかない判断だけ。[knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §decisions.md エントリ）。
 
 > **注**: 本番デプロイ後は `/release {issueID}` の Phase 7 がリリース後確認と記録を担当する（release-preparer.md Phase 7 参照）。
 
@@ -260,7 +252,7 @@ Sandbox 判定が失敗（接続切れ・alias 未設定）した場合は操作
 
 > **スキップ判定（軽量再デプロイ）**: `auto_fix_mode: true` の場合、本 Step 全体をスキップする（冒頭「リリースモード判定」表参照）。
 
-> **設計意図（他の知見還流 Step との非対称）**: pitfalls.md（本 Step）のみユーザー確認を必須とし、decisions.md（Step 3）・cases/{issueKey}.md（Step 3.8）・case-index.md（Step 4.5）は確認なしで自動追記する。理由は抽出元の確度の違い: 後者3つは approach-plan.md の採用方針（担当者が決めたもの）・implementation-plan.md（判断の多くは ClaudeCode の判断。誰が決めたかの印・「決めた人」を残して転記する）等、**既に記録済みの構造化セクション**からの転記・集約に留まる。一方 pitfalls.md は discussion-log.md の自然文からの発見的パターン抽出（フォールバック時は approach-plan.md/test-report.md の全文 Grep）であり、**ユーザー未検証の新規の主張**を全案件が参照する共有知識ベースに書き込むことになる。誤検出が混入すると気づかれにくく将来の判断を誤らせるリスクがあるため、この Step のみ意図的にユーザー確認を挟んでいる（意図的設計であり非対称はバグではない）。
+> **設計意図（他の知見還流 Step との非対称）**: pitfalls.md（本 Step）のみユーザー確認を必須とし、cases/{issueKey}.md（Step 3.8。索引 case-index.md はそこから作る）は確認なしで自動で書く。理由は抽出元の確度の違い: 後者は approach-plan.md の採用方針（担当者が決めたもの）・implementation-plan.md（判断の多くは ClaudeCode の判断。誰が決めたかの印・「決めた人」を残して転記する）等、**既に記録済みの構造化セクション**からの転記・集約に留まる。一方 pitfalls.md は discussion-log.md の自然文からの発見的パターン抽出（フォールバック時は approach-plan.md/test-report.md の全文 Grep）であり、**ユーザー未検証の新規の主張**を全案件が参照する共有知識ベースに書き込むことになる。誤検出が混入すると気づかれにくく将来の判断を誤らせるリスクがあるため、この Step のみ意図的にユーザー確認を挟んでいる（意図的設計であり非対称はバグではない）。
 
 > **スキップ判定**: `docs/logs/{issueID}/discussion-log.md` が存在しない場合は以下のフォールバック抽出を試みる:
 > 1. `docs/logs/{issueID}/approach-plan.md` と `docs/logs/{issueID}/test-report.md` が存在するか確認
@@ -344,14 +336,25 @@ Sandbox 判定が失敗（接続切れ・alias 未設定）した場合は操作
 
    **経路固有の指定**（スキーマに上書き・追加する /backlog フロー専用の値）:
    - `データソース`: `/backlog フロー成果物`（`Backlog` ではなくこの表記）
-   - `実績工数` 行: 不要（ヘッダ行に追加しない）
+   - `実績工数`: 書かない（実績は `/close`・`/sf-memory` の cat6 が書く。既にある値は消さない）
+   - **見出し部分の値**（[cases-format.md](../templates/common/cases-format.md) §ヘッダ行（見出し部分）。索引 case-index.md の1行はここから作られる。既にあるファイルでも今回の内容で書き直す）:
+     - `種別`: investigation.md の「種別」欄の値（バグ / 追加要望 / その他 / 問い合わせ）
+     - `症状`（全角60字以内）: investigation.md の「課題サマリー」または「TL;DR」冒頭1行 → approach-plan.md の「## 課題の内容・詳細」冒頭 → Backlog 課題タイトル の順で取る
+     - `根本原因`（全角60字以内）: バグ種別のみ。investigation.md の「根本原因」「原因」セクションから抽出。見当たらない・バグ以外は `-`
+     - `採用方針`（全角40字以内）: approach-plan.md の「## 対応方針（結論）」から抽出（行頭の【お客様】【担当者】の印は除く）
+     - `教訓`（全角40字以内）: 下の `## 教訓・再発防止` の要点。無ければ `-`
+     - `対象`: implementation-plan.md の「関連コンポーネント一覧（変更対象ファイル）」または「対象オブジェクト・コンポーネント一覧」から API 名を最大3個（どちらも無ければ `-`）
+     - `用語`: approach-plan.md の「## 対応方針（結論）」から API 名・オブジェクト名・処理名を最大3個
+     - `作業の型`: 今回実際に行った作業（implementation-plan.md の変更対象・approach-plan.md の対応方針・investigation.md の調査の経緯）から、[sf-effort-estimator.md](sf-effort-estimator.md) Step 2 の「作業の型」の表と主な型の決め方で1つ選ぶ。見積の時点の判定ではなく、実際にやった作業で決める（見積担当が次の課題の見積で、索引のこの列から同じ型の課題を集めるため）。中断時（Phase 6 に届かない）は `-`
+     - `見込み工数`: approach-plan.md の `## 工数見積` の `{N}h`（sf-effort-estimator が算出した単一値）。担当者が別の値に決めた記録（「担当者の決定 {M}h（見積担当 {N}h）」）があっても見積担当の値を書く。計上済みを引いた見積（内訳の1行に「課題全体 {W}h − 計上済み」がある）では `{W}h`（課題全体の Backlog の実績と比べるため。sf-analyst-cat6 Step 7.5）。`## 工数見積` が無ければ書かない（既にある値は消さない）。範囲・内訳は書かない
    - 各節の抽出元:
      - `## TL;DR` — investigation.md の「課題サマリー」「TL;DR」セクションから200字以内で要約
      - `## 症状・要件` — investigation.md の「要件理解」または「問題の概要」セクションを整形。ない場合は approach-plan.md から補完
      - `## 調査・検討の経緯` — approach-plan.md の「## 方針決定の経緯・根拠」「### 業務要件への回答」と discussion-log.md から「検討の流れ・採用理由」を抽出
      - `## 採用方針` — approach-plan.md の「## 対応方針（結論）」から転記（行頭の【お客様】【担当者】の印は残す）
-     - `## 却下案・代替案` — approach-plan.md「## 方針決定の経緯・根拠」に ClaudeCode の推奨と異なる方針に決まった経緯があればそれを整形（なければ「なし」）
-     - `## 教訓・再発防止` — discussion-log.md（Step 0d で Grep 済みの `ハマ`/`落とし穴`/`想定外`/`再発防止`/`気をつけ`/`注意`/`壊れ`/`不具合`/`罠`キーワードにマッチした段落。Step 3.6 pitfalls.md 抽出と同一キーワード群）から抽出。discussion-log.md が存在しない、またはマッチなしの場合は「なし」
+     - `## 却下案・代替案` — approach-plan.md「## 方針決定の経緯・根拠」に ClaudeCode の推奨と異なる方針に決まった経緯があればそれを整形し、knowledge-extraction.md の「却下された案」を足す（どちらも無ければ「なし」）
+     - `## 教訓・再発防止` — discussion-log.md（Step 0d で Grep 済みの `ハマ`/`落とし穴`/`想定外`/`再発防止`/`気をつけ`/`注意`/`壊れ`/`不具合`/`罠`キーワードにマッチした段落。Step 3.6 pitfalls.md 抽出と同一キーワード群）と knowledge-extraction.md の「設計・実装の知見」「繰り返し出た指摘」から抽出。どちらも無い、またはマッチなしの場合は「なし」
+     - `## 調査・検討の経緯` には、implementation-plan.md の判断ポイントと採用した選択肢の要約（誰が決めたか: 「ClaudeCode の判断」・決めた人が担当者なら「担当者回答」）と、approach-plan.md の「### 業務要件への回答」も入れる（以前 decisions.md に書いていた「実装の主な判断」「業務要件への回答」。今はここだけに書く）
      - `## 関連リンク` — 以下の2行を記載:
        - `- Backlog: （{issueID} で Backlog 検索）`
        - `- docs/logs/{issueID}/: 前工程ファイル一式`
@@ -359,6 +362,7 @@ Sandbox 判定が失敗（接続切れ・alias 未設定）した場合は操作
    **種別が「問い合わせ」の場合**（上記の代わりに以下を使う。`## 調査・検討の経緯` `## 却下案・代替案` は実装検討を伴わないため「なし（問い合わせのため実装の検討なし）」と書く。見出しは残す）:
      - `## 採用方針` — `answer-draft.md` の「### 回答本文（Backlog 投稿用ドラフト）」を転記
      - `## 教訓・再発防止` — 同セクション内の [要確認] 事項・補足があれば要約。なければ「なし」
+     - 見出し部分: `採用方針` は回答本文の冒頭40字、`用語` は同セクションから API 名・オブジェクト名を最大3個、`根本原因` は `-`（実装を伴わないため）、`対象` は `-`、`作業の型` は回答だけなら「その他」、挙動の原因を調べて答えたなら「原因の切り分けが中心」
 
 前工程ファイルがいずれも存在しない場合は「前工程ファイルが見当たらないため cases ファイルをスキップ」とログに記録してスキップする。
 
@@ -450,7 +454,7 @@ children:
 
 ### 4. 完了報告
 
-> **スキップ判定（軽量再デプロイ）**: `auto_fix_mode: true` の場合、Step 4〜6（4.4〜4.6 を含む）は行わない（冒頭「リリースモード判定」表参照）。デプロイの成否とデプロイ先 alias を呼び出し元（/test）に返す。
+> **スキップ判定（軽量再デプロイ）**: `auto_fix_mode: true` の場合、Step 4〜6（4.5・4.6 を含む）は行わない（冒頭「リリースモード判定」表参照）。デプロイの成否とデプロイ先 alias を呼び出し元（/test）に返す。
 
 > フォーマット: [CLAUDE.md §Output Format](../CLAUDE.md#output-format)「完了報告」行 / 詳細: [completion-report-spec.md](../templates/common/completion-report-spec.md) に従う。
 
@@ -482,55 +486,23 @@ children:
 
 > **残作業の条件付き出力**: 上記テンプレートの `（〜の場合）` 接頭辞が付いた残作業項目は適用条件を示す（出力テキストではない）。各条件を評価し、該当する項目のみ条件接頭辞を除いて出力する。全条件が非該当の場合も「本番反映が必要な場合は〜」は常時含めるため「残作業なし」にはならない。
 
-> ⚠️ 上記の完了報告はここでは組み立てるだけにし、先に Step 4.4（effort-log 追記）→ 4.5（case-index 追記）→ 4.6（自己点検）を済ませる。そのあと Step 2a-5 の「🔎 目視確認のご案内」・完了報告・5（サマリー・確認プロトコル）・6（ドキュメント更新通知。管理画面操作の場合は行わない）を、まとめて最後の発言として本体に返す（本体に届くのは最後の発言だけ。4.4〜4.6 はツールを使うので、その前に出した完了報告は届かない）。完了報告は1回だけ書く。途中の Step で通知・案内して続けたものは、手でやってもらう作業（手で足す1行・手動での登録など）を完了報告の「残作業」に、行えなかった・失敗した Step（Notion MCP 未設定・前工程ファイルなし・[ERROR]・[WARN] 等）を「未確認事項」に入れる。前提どおりのスキップ（dry-run の省略・重複の防止・工数見積なし・manual-operation での implementation-plan.md なし等）は書かない。
+> ⚠️ 上記の完了報告はここでは組み立てるだけにし、先に Step 4.5（索引の作り直し）→ 4.6（自己点検）を済ませる。そのあと Step 2a-5 の「🔎 目視確認のご案内」・完了報告・5（サマリー・確認プロトコル）・6（ドキュメント更新通知。管理画面操作の場合は行わない）を、まとめて最後の発言として本体に返す（本体に届くのは最後の発言だけ。4.5・4.6 はツールを使うので、その前に出した完了報告は届かない）。完了報告は1回だけ書く。途中の Step で通知・案内して続けたものは、手でやってもらう作業（手で足す1行・手動での登録など）を完了報告の「残作業」に、行えなかった・失敗した Step（Notion MCP 未設定・前工程ファイルなし・[ERROR]・[WARN] 等）を「未確認事項」に入れる。前提どおりのスキップ（dry-run の省略・重複の防止・工数見積なし・manual-operation での implementation-plan.md なし等）は書かない。
 
 ---
 
-### 4.4. effort-log.md への自動追記
+### 4.5. 索引（case-index.md）を作り直す
 
-> **スキップ判定**: `{issueID}` が空 / 未設定 / `{issueID}` 等の変数名リテラルのまま残留している場合はこの Step をスキップし「[ERROR] issueID の変数置換が未完です」とユーザへ警告する。
+> **スキップ判定**: `auto_fix_mode: true`（軽量再デプロイ。冒頭「リリースモード判定」表参照）の場合は行わない（索引は呼び出し元の会話が `docs_sync.py` で送るときに作り直す）。Step 3.8 で cases を書かなかった場合（課題キーが空・前工程ファイルなし）も行わない。
 
-`docs/logs/effort-log.md` に当課題の見込み工数を1行追記する（末尾追加・昇順）。
+索引 `docs/knowledge/case-index.md` は Step 3.8 で書いた cases の見出し部分から作る（**索引に直接書かない**。[knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §case-index.md）。プロジェクトのルートで次を実行する:
 
-1. `docs/logs/{issueID}/approach-plan.md` の `## 工数見積` セクションから `{N}h`（sf-effort-estimator が算出した単一値）を取得する。担当者が別の値に決めた記録（「担当者の決定 {M}h（見積担当 {N}h）」）があっても、見込み列には見積担当の値を書く。計上済みを引いた見積（内訳の1行に「課題全体 {W}h − 計上済み」がある）では、`{N}h` ではなく課題全体の `{W}h` を書く。見積の当たり具合（sf-analyst-cat6 Step 7.5）で、課題全体の Backlog の実績と見積担当のずれを測るため。`## 工数見積` は担当者が工数見積を依頼した場合のみ記録される（/backlog Phase 2 参照）。approach-plan.md が存在しない、または `## 工数見積` セクションが無い場合はこの Step 全体をスキップし「工数見積が見つからないため effort-log.md への追記をスキップしました」と1行通知する。
-2. 「実績」列: 空欄で書き込む。実績は、課題の完了後に `/sf-memory` の保守履歴（cat6）が Backlog の実績時間で埋め、見積の当たり具合の計算に使う（[sf-analyst-cat6.md](sf-analyst-cat6.md) Step 7.5。実績の正本は Backlog）。
-3. 「対応者種別」列は当セッションの対応形態を記載する（例: `ClaudeCode` / `手動` / `混在`）。
-4. 追記フォーマット・新規作成ヘッダー: [../templates/common/knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §effort-log.md 追記フォーマット
-5. `docs/logs/effort-log.md` が存在しない場合は上記パーシャルの新規作成ヘッダーを使用してから追記する。
-6. **既存ヘッダーが上記フォーマットと異なる場合（例: 旧「見込み（CC）/見込み（非CC）」2列形式）**: 追記前にヘッダー行自体を現行フォーマットへ書き換える。既存データ行はそのまま残してよいが、**新規追記する当課題の行では旧2列形式や作業分解の内訳再掲を絶対に行わない**（sf-effort-estimator が禁止している積み上げ表現をこの追記でも踏襲しない）。
+```bash
+cd "{project_dir}" && python scripts/python/effort/cases_index.py build
+```
 
-**スキップ条件**: 当課題の行がすでに存在する場合はスキップ（重複防止）。
-**失敗時**: 「`docs/logs/effort-log.md` の追記に失敗しました。以下の1行を手動で追加してください」とユーザーに案内する。
-
----
-
-### 4.5. case-index.md への自動追記
-
-> **スキップ判定**: `auto_fix_mode: true`（軽量再デプロイ。冒頭「リリースモード判定」表参照）の場合は本 Step 全体をスキップする。それ以外で `{issueID}` が空 / 未設定 / 変数名リテラルのまま残留している場合はこの Step をスキップし「[ERROR] issueID の変数置換が未完です」とユーザへ警告する。
-
-`docs/knowledge/case-index.md` に当課題の1行サマリーを先頭挿入する。
-
-1. `docs/logs/{issueID}/approach-plan.md` と `docs/logs/{issueID}/investigation.md`（Step 0d で取得済み・再 Read しない）から各列の値を取得する:
-   - **症状/要件（全角60字以内）** の取得優先順位:
-     1. `docs/logs/{issueID}/investigation.md` の「課題サマリー」または「TL;DR」セクション冒頭1行
-     2. `docs/logs/{issueID}/approach-plan.md` の「## 課題の内容・詳細」冒頭
-     3. Backlog 課題タイトル
-   - **根本原因（全角60字以内）**: バグ種別のみ。investigation.md の「根本原因」「原因」セクションから抽出。見当たらない場合は `-`
-   - **採用方針（全角40字以内）**: approach-plan.md の「## 対応方針（結論）」から抽出（行頭の【お客様】【担当者】の印は除く）
-   - **教訓（全角40字以内）**: discussion-log.md（Step 0d で Grep 済みの `ハマ`/`落とし穴`/`想定外`/`再発防止`/`気をつけ`/`注意`/`壊れ`/`不具合`/`罠`キーワードにマッチした段落。Step 3.6 pitfalls.md 抽出と同一キーワード群）から抽出。discussion-log.md が存在しない、またはマッチなしの場合は `-`
-   - **種別**: investigation.md の「種別」欄の値（バグ / 追加要望 / その他）
-   - **関連用語**: approach-plan.md の「## 対応方針（結論）」から API 名・オブジェクト名・処理名を最大3個抽出
-   - **作業の型**: 今回実際に行った作業（implementation-plan.md の変更対象・approach-plan.md の対応方針・investigation.md の調査の経緯）から、[sf-effort-estimator.md](sf-effort-estimator.md) Step 2 の「作業の型」の表と主な型の決め方で1つ選ぶ。見積の時点の判定ではなく、実際にやった作業で決める（見積担当が次の課題の見積で、この列から同じ型の課題を集めるため）。回答だけで終わった問い合わせは「その他」、原因の切り分けが中心だった問い合わせは「原因の切り分けが中心」
-
-   > **種別が「問い合わせ」の場合**: approach-plan.md が存在しないため、**採用方針**は `answer-draft.md` の「### 回答本文（Backlog 投稿用ドラフト）」冒頭40字、**関連用語**は同セクションから API 名・オブジェクト名を最大3個抽出、**根本原因**は `-` 固定（実装を伴わないため）、**作業の型**は回答だけなら「その他」、挙動の原因を調べて答えたなら「原因の切り分けが中心」とする。
-2. `docs/logs/{issueID}/implementation-plan.md`（Step 0d で取得済み・再 Read しない）から「**関連コンポーネント一覧（変更対象ファイル）**」または「**対象オブジェクト・コンポーネント一覧**」のどちらかのセクションが存在すればコンポーネント情報を取得する（どちらのセクション名でも可）
-3. `docs/knowledge/case-index.md` の表に**最新行を先頭挿入**（1行目ヘッダーの直後）:
-   > 追記フォーマット・新規作成ヘッダー: [../templates/common/knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §case-index.md 追記フォーマット
-4. `docs/knowledge/case-index.md` が存在しない場合は上記パーシャルの新規作成ヘッダーを使用してから追記する。既存の見出しが12列（最後が「作業の型」）でない場合は、追記の前にプロジェクトのルートで `python scripts/python/effort/case_index_types.py --fix-header` を実行して見出しを直す（上記パーシャルのとおり。既存のデータ行は変えない）。
-
-**スキップ条件**: 当課題の行がすでに存在する場合はスキップ（重複防止）。ただし、その行の作業の型が空・`-`（中断時の部分還流で書いた行など）なら、上の手順で決めた型だけを書く: `python scripts/python/effort/case_index_types.py --overwrite` に `{"{issueID}": "{作業の型}"}` を標準入力で渡す（行のほかのセルは変えない）。  
-**失敗時**: 「`docs/knowledge/case-index.md` の追記に失敗しました。以下の1行を手動で先頭に追加してください」とユーザーに案内する。
-**サイズ上限・アーカイブ通知**: [knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §decisions.md / pitfalls.md / case-index.md のサイズ上限・アーカイブ運用 に従い、追記後の行数が閾値以上なら完了報告に一行付記する。
+- `no_summary:` に当課題のキーが出たら、Step 3.8 の見出し部分の `症状` が抜けているので書き足してから流し直す
+- `notice:` の行が出たら（200行を超えた）、完了報告に [knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §decisions.md / pitfalls.md / case-index.md のサイズ上限・アーカイブ運用 の一行を付記する
+- スクリプトが無い・失敗した場合は、出力の1行を完了報告の「未確認事項」に書いて続ける（索引は次の `docs_sync.py` で作り直される）
 
 ---
 
@@ -539,8 +511,7 @@ children:
 Step 5（フェーズ完了の提示）に進む前に以下を自己点検する:
 
 - [ ] デプロイ対象一覧が手順書に記録されているか（2b. 管理画面直接操作の場合は「操作対象」一覧〔管理画面操作手順書内〕の記録を指す）
-- [ ] effort-log.md に見込み工数（単一値）が追記されているか（旧2列形式や内訳再掲になっていないか）
-- [ ] decisions.md が更新されているか（または更新不要の判定がされているか）
+- [ ] cases/{issueKey}.md の見出し部分（種別・症状・根本原因・採用方針・教訓・対象・用語・作業の型、工数見積があれば見込み工数の単一値）が書かれ、Step 4.5 で索引を作り直したか（decisions.md に課題のエントリを書いていないか）
 - [ ] 全社共有ナレッジ登録（Step 3.9）の要否判定が実施されたか（スキップした場合、理由が「Notion MCP 未設定」または「共有不可判定」のいずれかで説明できるか）
 - [ ] catalog/design 更新確認: 下記手順で機械確認し、未更新の可能性があるファイルがあれば完了報告の「未確認事項」に明記されているか
 - [ ] お客様確認サイン: 取得済み（または issue_type がバグ以外で対象外と判定済）。未取得の場合は `pending-signoff.md` が作成され、完了報告の「残作業」に明記されているか（Step 3.7 参照。ブロッキングしないため未取得のまま先へ進んでよい）

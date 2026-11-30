@@ -456,6 +456,19 @@ else
     info "Git リポジトリ未設定。Git 操作はスキップしました"
 fi
 
+# --- 記録の形の移行が要るか（課題の記録を cases にまとめる前の案件。移すのは /upgrade の続きで1回だけ） ---
+MIGRATE_NOTE=""
+if [ -f scripts/python/docs-sync/migrate_records.py ] && [ -d docs ]; then
+    _PY=""
+    if command -v python >/dev/null 2>&1; then _PY="python"; elif command -v python3 >/dev/null 2>&1; then _PY="python3"; fi
+    if [ -n "$_PY" ]; then
+        _MIG="$("$_PY" scripts/python/docs-sync/migrate_records.py --check 2>/dev/null || true)"
+        case "$_MIG" in
+            "needed: yes"*) MIGRATE_NOTE="${_MIG#needed: yes}" ;;
+        esac
+    fi
+fi
+
 # --- 完了報告 ---
 echo ""
 echo "=========================================="
@@ -465,3 +478,6 @@ echo ""
 echo "  ソース: $URL @ $BRANCH ($TEMPLATE_COMMIT)"
 echo "  変更件数: ${TOTAL}件"
 echo ""
+if [ -n "$MIGRATE_NOTE" ]; then
+    warn "記録の形の移行が要ります${MIGRATE_NOTE}。push のあとに python scripts/python/docs-sync/migrate_records.py を実行し、差分を確かめてから python scripts/python/docs-sync/docs_sync.py \"記録の形の移行\" で送ってください"
+fi

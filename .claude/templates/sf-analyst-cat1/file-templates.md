@@ -91,13 +91,13 @@
 |---|---|---|---|
 | **[資料未確認]** | — | — | — |
 
-（読み込んだ資料・docs/decisions.md から抽出。記載がない場合はマーカーのみ）
+（読み込んだ資料・docs/decisions.md・docs/knowledge/cases/ から抽出。記載がない場合はマーカーのみ）
 
 ## 対応禁止事項
 
 - **[資料未確認]**
 
-（読み込んだ資料・docs/decisions.md から抽出。記載がない場合はマーカーのみ）
+（読み込んだ資料・docs/decisions.md・docs/knowledge/cases/ から抽出。記載がない場合はマーカーのみ）
 
 ## 導入パッケージ一覧
 
@@ -325,13 +325,11 @@
 
 ## docs/knowledge/case-index.md（対応事例インデックス）
 
-cat6（sf-analyst-cat6）と /backlog（backlog-releaser Step 4.5）が生成・追記する。
+`docs/knowledge/cases/{課題キー}.md` の見出し部分から `scripts/python/effort/cases_index.py build` が作る（cat6・/backlog・/close・`docs_sync.py` が流す）。**直接書かない**。
 
 ### スキーマ・ファイル形式
 
-列（12列。最後が「作業の型」）・追記行・新規作成ヘッダーは [knowledge-reflux-formats.md](../common/knowledge-reflux-formats.md) §case-index.md 追記フォーマット が正本。ここには重ねて書かない（以前ここにあった8列の形式は古く、cat6 の11列とずれていた）。
-
-**運用ルール**: 最新行を先頭挿入（ヘッダー直後）。既存行は削除しない。同じ課題IDが既にある場合はスキップ（重複防止）。
+列（12列。最後が「作業の型」）と作り方は [knowledge-reflux-formats.md](../common/knowledge-reflux-formats.md) §case-index.md（索引。cases から自動で作る）が正本。ここには重ねて書かない。
 
 ---
 

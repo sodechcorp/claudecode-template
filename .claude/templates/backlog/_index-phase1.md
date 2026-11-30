@@ -119,7 +119,7 @@ options:
     description: 参照されている別の課題の本文・全コメントを読む（mcp__backlog__get_issue / get_issue_comments）
     category: C
     auto-execute-when:
-      - 課題本文・コメント・ローカル `docs/decisions.md` 等で別の課題ID（枝番・関連課題・派生課題）が参照されている（例: 「GF-347 で確定」「GF-338 で対応予定」等）
+      - 課題本文・コメント・ローカルの課題の記録（`docs/knowledge/cases/{課題キー}.md`）等で別の課題ID（枝番・関連課題・派生課題）が参照されている（例: 「GF-347 で確定」「GF-338 で対応予定」等）
       - Step B 以降（設計書・コード）で方針に関わる別の課題ID の参照を見つけた（Step 0b でスキップしていても、その時点で実行し、採用したオプションの欄に移す）
     auto-skip-when:
       - 別の課題ID の参照がない
