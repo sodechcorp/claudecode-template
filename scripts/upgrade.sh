@@ -298,18 +298,23 @@ fi
 # テンプレートに変更が無いときも確かめる（ほかのメンバーが先に /upgrade した案件・自分の PC に effort-log.md が残っている場合）
 MIGRATE_NOTE=""
 MIGRATE_FAIL=""
+MIGRATE_NOTICES=""
 migrate_check() {
     MIGRATE_NOTE=""
     MIGRATE_FAIL=""
+    MIGRATE_NOTICES=""
     [ -f scripts/python/docs-sync/migrate_records.py ] && [ -d docs ] || return 0
-    local py="" out=""
+    local py="" all="" out=""
     if command -v python >/dev/null 2>&1; then py="python"; elif command -v python3 >/dev/null 2>&1; then py="python3"; fi
     if [ -z "$py" ]; then
         MIGRATE_FAIL="python が見つかりません"
         return 0
     fi
     # set -euo pipefail の下でも、--check が 0 以外（読めないファイルは 5）で終わったときに止まらないよう || true で受ける
-    out="$( { "$py" scripts/python/docs-sync/migrate_records.py --check 2>&1 || true; } | tr -d '\r' | tail -n 1)"
+    all="$( { "$py" scripts/python/docs-sync/migrate_records.py --check 2>&1 || true; } | tr -d '\r')"
+    out="$(printf '%s\n' "$all" | tail -n 1)"
+    # 最後の行より前の notice: の行（課題キーらしいのに移せないエントリ・移行の確認待ち）も伝える
+    MIGRATE_NOTICES="$(printf '%s\n' "$all" | grep '^notice: ' || true)"
     case "$out" in
         "needed: yes"*) MIGRATE_NOTE="${out#needed: yes}" ;;
         "needed: no"*) ;;
@@ -318,9 +323,14 @@ migrate_check() {
 }
 migrate_report() {
     if [ -n "$MIGRATE_NOTE" ]; then
-        warn "記録の形の移行が要ります${MIGRATE_NOTE}。python scripts/python/docs-sync/migrate_records.py を実行し（push があるときは push のあと）、差分を確かめてから python scripts/python/docs-sync/docs_sync.py \"記録の形の移行\" で送ってください"
+        warn "記録の形の移行が要ります${MIGRATE_NOTE}。python scripts/python/docs-sync/migrate_records.py を実行し（push があるときは push のあと）、差分を確かめてから python scripts/python/docs-sync/docs_sync.py --migration-confirmed \"記録の形の移行\" で送ってください"
     elif [ -n "$MIGRATE_FAIL" ]; then
         warn "記録の形の移行が要るかを確かめられませんでした（${MIGRATE_FAIL}）。python scripts/python/docs-sync/migrate_records.py --check を実行して確かめてください"
+    fi
+    if [ -n "$MIGRATE_NOTICES" ]; then
+        while IFS= read -r line; do
+            [ -n "$line" ] && warn "記録の形の移行: ${line#notice: }"
+        done <<< "$MIGRATE_NOTICES"
     fi
 }
 

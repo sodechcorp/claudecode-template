@@ -6,6 +6,8 @@ cases_index.py — 課題のファイル（docs/knowledge/cases/{課題キー}.m
 使い方（プロジェクトのルートで）:
     # 索引を作り直す（cases の見出し部分から。cases の無い古い行・archive に移した課題の扱いは下）
     python scripts/python/effort/cases_index.py build [--dry-run]
+    # 移す前の形の索引（印の無いもの）を今の形に変える（migrate_records.py だけが付ける。控えと差分の確認があるため）
+    python scripts/python/effort/cases_index.py build --convert
 
     # 見出し部分の値を書く。標準入力は {課題キー: {項目: 値}} の JSON。--only-missing なら、既に値がある項目は変えない
     python scripts/python/effort/cases_index.py set [--only-missing] <<'EOF'
@@ -23,16 +25,22 @@ cases_index.py — 課題のファイル（docs/knowledge/cases/{課題キー}.m
     行頭の `- `・行末の空白は無視する。古い形の表（`| 項目 | 内容 |` の2列）も読む（`関連用語` は 用語、`対象コンポーネント` は 対象 として）
 
 build の作り方:
+    - 今の索引に印（MARKER）が無い（移す前の形）ときは、--convert が無ければ何も書かない（`index: not_converted`。終了コード 0）。
+      形を変えるのは、控えと差分の確認がある migrate_records.py だけ（ふだんの docs_sync・/backlog・cat6 は変えない）
     - 今の索引は、ファイルの中のすべての表を読む（最初の表だけではない）。「課題ID」の見出しを持つ表と、見出しの無い表のうち
       2列目が課題キーの行を、索引の行として扱う。ほかの表・本文（注記・機能領域別の節など）は、表の下の
       「移す前の索引にあった文」にそのまま残す（古い雛形の決まり文句・HTML のコメントは残さない）
-    - cases のある課題: 見出し部分の値で1行を作る。見出し部分に無い項目は、今の索引の同じ課題の行の値を使う
-      （移行の前のファイル。12列・11列の行は列の位置で、旧8列の行〔日付・課題ID・種別・症状・対象・方針・関連用語・工数〕はその並びで）。
-      日付の列は、今の索引に行があればその日付（最初に載った日。変えない）、無ければ 更新日（無ければ 生成日）
+    - cases のある課題: 見出し部分の値だけで1行を作る（ほかの行の値を混ぜない）。この行の「詳細」のリンクには目印の題
+      （`"cases から自動で作った行"`）を付け、次に作り直すときは、目印のある行を捨てて作り直す。
+      日付の列は、前に作った行（目印のある行）があればその日付、無ければ今の索引の同じ課題の最初の行の日付（最初に載った日）、
+      どちらも無ければ 更新日（無ければ 生成日）
+    - cases のある課題の、目印の無い行（移す前の索引の行・古い版のメンバーが直接足した行）: 値がすべて cases の見出し部分の値と同じなら
+      捨てる（cases に入っている）。1つでも違う・cases に無い値があれば、その行をそのまま残す（消さない・混ぜない）
     - cases の無い課題の行（cases ができる前の行）: そのまま残す。同じ課題の行が2つ以上あれば、中身の違う行はすべて残す（同じ行は1つ）
     - docs/knowledge/archive/case-index-archive.md にある課題（ファイルの中のどの表の行でも）: 載せない（手でアーカイブした課題を戻さない）
     - 日付の新しい順。中身が同じなら書き込まない。行が 200 を超えたら知らせの1行を出す
-    - 書く前の確かめ: 今の索引にある課題キーがすべて新しい表か archive にあり、残すべき文がすべて新しいファイルにあることを確かめる。
+    - 書く前の確かめ: 今の索引にある課題キーがすべて新しい表か archive にあり、残すべき文がすべて新しいファイルにあり、
+      今の索引の行（目印のある行を除く）の空でないセル（日付・課題ID・詳細を除く）が、新しい索引かその課題の cases にあることを確かめる。
       欠けていれば書かずに終了コード 3（何も消さない）
     - 読めない cases（UTF-8・UTF-16 以外）は飛ばして名前を出す（ほかの課題の作り直しは続ける。その課題の古い行があれば残す）
 改行コード（CRLF/LF）は今の索引に合わせる。日本語は表示しない（Windows のコンソールで化けるため。課題キーと件数だけ出す）。
@@ -52,17 +60,20 @@ CASES = pathlib.Path("docs/knowledge/cases")
 ARCHIVE = pathlib.Path("docs/knowledge/archive/case-index-archive.md")
 LIMIT = 200
 
-# 課題キー: 数字の番号（GF-123）か、小文字か数字を含む英数字（AiInside の PLN-2ra88m3h）。GF-XXX のような雛形の書き方は当てない
-KEY = re.compile(r"[A-Z][A-Z0-9_]*-(?:\d+|(?=[A-Za-z0-9]*[a-z0-9])[A-Za-z0-9]+)")
+# 課題キー: 数字の番号（GF-123）か、小文字か数字を含む英数字（AiInside の PLN-2ra88m3h）か、小文字か `_` を含み `_`・`-` も入る
+# Planner の ID（PLN-BckPq__Q・PLN-hvmvh-Iw・PLN-IZXs-1EZ）。GF-XXX のような雛形の書き方・GF-12-3 のような数字だけの続きは当てない
+KEY = re.compile(r"[A-Z][A-Z0-9_]*-(?:\d+|(?=[A-Za-z0-9]*[a-z0-9])[A-Za-z0-9]+|(?=[A-Za-z0-9_-]*[a-z_])[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9_])")
 
 MARKER = "<!-- scripts/python/effort/cases_index.py build が cases から作る。手で直さない（直すのは cases の見出し部分） -->"
+# cases から作った行の「詳細」のリンクの題（表示は変わらない）。目印の無い行は、移す前の行・手で足した行として消さずに扱う
+GEN_TITLE = "cases から自動で作った行"
 KEPT_MARKER = "<!-- cases_index.py: 下は移す前の索引にあった表の外の文（そのまま残す。課題の行は上の表へ移した） -->"
 KEPT_HEADING = "## 移す前の索引にあった文"
 PREAMBLE = [
     "# 対応事例インデックス",
     "",
     "症状 × 対象 × 採用方針 の1行索引。中身の正本は `docs/knowledge/cases/{課題キー}.md`（1課題1ファイル）で、この表はその見出し部分から作る。",
-    "cases の無い古い行（cases ができる前の行）はそのまま残る。",
+    "cases の無い古い行（cases ができる前の行）と、cases に無い値を持つ前の行はそのまま残る。",
     MARKER,
     "",
 ]
@@ -77,6 +88,7 @@ BOILERPLATE = {
     "---",
     PREAMBLE[2],
     PREAMBLE[3],
+    "cases の無い古い行（cases ができる前の行）はそのまま残る。",  # 前の版の前書き
     KEPT_HEADING,
 }
 BOILERPLATE_RE = re.compile(r"^\*\*更新\*\*\s*[:：].*(自動追記|自動で追記)")
@@ -290,26 +302,99 @@ def old_values(c):
     return {}
 
 
+def detail_link(name):
+    return f'[cases/{name}](cases/{name} "{GEN_TITLE}")'
+
+
+def is_generated(c):
+    """cases から作った行か（「詳細」のリンクに目印の題がある）。"""
+    return len(c) > 10 and f'"{GEN_TITLE}")' in c[10]
+
+
+def norm_text(v):
+    return re.sub(r"\s+", " ", (v or "").replace("|", "｜")).strip()
+
+
+NUM = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*h?")
+TOKEN_SPLIT = re.compile(r"[,、，/／・\s]+")
+
+
+def _same_value(old_v, new_v, field):
+    """古い行の値（old_v）が、cases の値（new_v）にすべて入っているか。
+    同じ値・cases の値の一部（「その他」と「その他（設定変更のみ）」）・用語や対象の語の組が cases の語に含まれる、のどれか。
+    工数は数で比べる（「8」と「8h（瑕疵分）」は同じ。「1」と「10h」は違う）。"""
+    a, b = norm_text(old_v), norm_text(new_v)
+    if not b or b == "-":
+        return False
+    if a == b:
+        return True
+    if field == "実績工数":
+        ma = NUM.fullmatch(a)
+        if ma:
+            mb = re.match(r"([0-9]+(?:\.[0-9]+)?)", b)
+            return bool(mb) and float(ma.group(1)) == float(mb.group(1))
+        return a in b
+    if a in b:
+        return True
+    if field in ("用語", "対象"):
+        ta = {t for t in TOKEN_SPLIT.split(a.replace("`", "")) if t}
+        tb = {t for t in TOKEN_SPLIT.split(b.replace("`", "")) if t}
+        return bool(ta) and all(t in tb or any(t in x for x in tb) for t in ta)
+    return False
+
+
+def value_cells(c):
+    """行の値のセル [(位置, 項目〔分からなければ None〕, 値)]。日付・課題ID・詳細は除く。空と `-` も除く。"""
+    out = []
+    for i, v in enumerate(c):
+        if i in (0, 1) or (len(c) >= 11 and i == 10) or v in ("", "-"):
+            continue
+        if len(c) >= 11:
+            field = COLUMNS[i] if i < len(COLUMNS) else None
+        elif len(c) == 8:
+            field = OLD8.get(i)
+        else:
+            field = None
+        out.append((i, field, v))
+    return out
+
+
+def absorbed(c, fields):
+    """目印の無い行の値が、すべて cases の見出し部分（fields）に同じ値で入っているか（入っていれば捨ててよい）。"""
+    if len(c) not in (8, 11, 12):
+        return False
+    for _, field, v in value_cells(c):
+        if field is None or not _same_value(v, fields.get(field), field):
+            return False
+    return True
+
+
 def build(args):
     unreadable = []
     files = case_files(unreadable)
     old = parse_index(INDEX)
+    if old["exists"] and not old["generated"] and not getattr(args, "convert", False):
+        # 移す前の形の索引は、控えと差分の確認がある migrate_records.py だけが変える（ここで変えると、移行の手順と知らせが消える）
+        print("index: not_converted")
+        print("notice: case-index.md is not converted yet. Run: python scripts/python/docs-sync/migrate_records.py")
+        return 0
     if not files and not old["rows"] and (not old["exists"] or old["generated"]) and not old["text"]:
         print("index: no cases")
         return 0
     archived = parse_index(ARCHIVE)["all_keys"]
 
-    first_by_key, order = {}, {}
-    no_case_rows = []
+    gen_date, first_date, order = {}, {}, {}
+    old_rows = []
     for pos, (c, line) in enumerate(old["rows"]):
         key = c[1] if len(c) > 1 and KEY.fullmatch(c[1]) else None
-        if key is not None and key not in first_by_key:
-            first_by_key[key] = c
-            order[key] = pos
-        no_case_rows.append((key, pos, c, line))
+        if key is not None:
+            d = c[0] if DATE.fullmatch(c[0] or "") else ""
+            (gen_date if is_generated(c) else first_date).setdefault(key, d)
+            order.setdefault(key, pos)
+        old_rows.append((key, pos, c, line))
 
     entries, from_cases, no_summary = [], 0, []
-    unread_cases = []
+    unread_cases, case_fields, case_text = [], {}, {}
     for key, path in files.items():
         if key in archived:
             continue
@@ -319,22 +404,19 @@ def build(args):
             unread_cases.append(key)
             continue
         f = parse_fields(text.splitlines())
-        o = first_by_key.get(key) or []
-        ov = old_values(o)
+        case_fields[key], case_text[key] = f, text
         row = []
         for i, field in enumerate(COLUMNS):
             if i == 0:
-                d = o[0] if o and DATE.fullmatch(o[0] or "") else (f.get("更新日") or f.get("生成日") or "")
+                d = gen_date.get(key) or first_date.get(key) or (f.get("更新日") or f.get("生成日") or "")
                 m = DATE.search(d or "")
                 row.append(m.group(0) if m else "-")
             elif i == 1:
                 row.append(key)
             elif i == 10:
-                row.append(f"[cases/{path.name}](cases/{path.name})")
+                row.append(detail_link(path.name))
             else:
                 value = f.get(field)
-                if value is None:
-                    value = ov.get(field)
                 if field == "実績工数":
                     value = hours(value)
                 row.append(cell(value))
@@ -343,16 +425,19 @@ def build(args):
         entries.append((row[0] if row[0] != "-" else "", order.get(key, -1), "| " + " | ".join(row) + " |"))
         from_cases += 1
 
-    made = {k for k in files if k not in archived and k not in unread_cases}
-    kept, seen = 0, set()
-    for key, pos, c, line in no_case_rows:
-        if key in made or (key is not None and key in archived):
+    made = set(case_fields)
+    kept, kept_with_case, seen = 0, 0, set()
+    for key, pos, c, line in old_rows:
+        if key is not None and key in archived:
             continue
+        if key in made and (is_generated(c) or absorbed(c, case_fields[key])):
+            continue  # cases から作り直す行・値がすべて cases にある行
         if line.strip() in seen:
             continue  # 同じ行（union で重なったもの）は1つ
         seen.add(line.strip())
         entries.append((c[0] if c and DATE.fullmatch(c[0] or "") else "", pos, line))
         kept += 1
+        kept_with_case += key in made
 
     entries.sort(key=lambda e: e[1])
     entries.sort(key=lambda e: e[0], reverse=True)
@@ -362,13 +447,29 @@ def build(args):
         body += ["", KEPT_HEADING, KEPT_MARKER, ""] + old["text"]
     new_text = eol.join(body) + eol
 
-    # 書く前の確かめ（課題キーと残す文が、新しいファイルか archive にあるか）
+    # 書く前の確かめ（課題キー・残す文・古い行の空でないセルが、新しいファイルか cases か archive にあるか）
     new = parse_index_text(new_text)
     lost_keys = sorted(k for k in old["keys"] if k not in new["keys"] and k not in archived)
     new_lines = {l.strip() for l in new_text.splitlines()}
     lost_text = [t for t in old["text"] if t.strip() and t.strip() not in new_lines]
-    if lost_keys or lost_text:
-        print(f"error: refusing to write (lost keys {len(lost_keys)}: {' '.join(lost_keys[:10])} / lost text lines {len(lost_text)})")
+    new_blob = norm_text(new_text)
+    lost_cells = []
+    for key, _, c, line in old_rows:
+        if (key is not None and key in archived) or line.strip() in new_lines:
+            continue
+        if key in made and is_generated(c):
+            continue  # cases から作った行（中身は cases にある）
+        blob = norm_text(case_text.get(key, ""))
+        for _, field, v in value_cells(c):
+            nv = norm_text(v)
+            if nv in new_blob or nv in blob:
+                continue
+            if field == "実績工数" and (hours(nv) in new_blob or hours(nv) in blob):
+                continue
+            lost_cells.append(key or "-")
+    if lost_keys or lost_text or lost_cells:
+        print(f"error: refusing to write (lost keys {len(lost_keys)}: {' '.join(lost_keys[:10])} / lost text lines {len(lost_text)}"
+              f" / lost cells {len(lost_cells)}: {' '.join(sorted(set(lost_cells))[:10])})")
         return 3
 
     status = "created"
@@ -378,7 +479,7 @@ def build(args):
         INDEX.parent.mkdir(parents=True, exist_ok=True)
         INDEX.write_bytes(new_text.encode("utf-8"))
     print(f"index: {status}{' (dry-run)' if args.dry_run and status != 'unchanged' else ''}")
-    print(f"rows: {len(entries)} (from_cases {from_cases} / kept_old {kept})")
+    print(f"rows: {len(entries)} (from_cases {from_cases} / kept_old {kept} / kept_old_with_cases {kept_with_case})")
     print(f"kept_text_lines: {len([t for t in old['text'] if t.strip()])}")
     print(f"archived_skipped: {' '.join(sorted(k for k in files if k in archived))}")
     print(f"no_summary: {' '.join(no_summary)}")
@@ -546,6 +647,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
     b.add_argument("--dry-run", action="store_true")
+    b.add_argument("--convert", action="store_true")
     s = sub.add_parser("set")
     s.add_argument("--only-missing", action="store_true")
     sub.add_parser("accuracy")

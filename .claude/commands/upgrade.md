@@ -61,9 +61,12 @@ push 完了後:
 
 **記録の形の移行**（スクリプトの出力に「記録の形の移行が要ります」があるとき。テンプレートに変更が無かったときも出る。push があるときは push のあと）: 課題の記録を1課題1ファイル（`docs/knowledge/cases/{課題キー}.md`）にまとめる前の案件では、`docs/decisions.md` の課題のエントリ・`docs/logs/effort-log.md` の見込み・手で書いた索引が古い形のまま残っている。`docs/logs/effort-log.md` は PC ごとのファイル（Git に入らない）なので、**メンバーごとに自分の PC で1回**流す（ほかのメンバーが先に移した案件でも、自分の PC に effort-log.md があれば出る）。古い版のメンバーがあとから書いた decisions.md の課題のエントリが入ってきたときも出るので、そのたびに流す（移すものだけを移す）。次を順に行う:
 
-1. `python scripts/python/docs-sync/migrate_records.py` を実行する（控えを `docs/logs/_records-backup-{日時}/` に取ってから、decisions.md の課題のエントリを cases に移し、索引の値と見込み工数を cases の見出し部分に足し、索引を cases から作り直す。effort-log.md は全部の行を移せたときだけ消し、移せない行があれば `docs/logs/effort-log.migrated.md` に名前を変えて残す。コミット・送信はしない）
-2. 出力（移した件数・移せなかった行の数と理由・変わったファイル・`git diff --stat`）をそのままユーザーに見せ、「この内容で Git に送ってよいですか？」とテキストで聞く
-3. よいと言われたら `python scripts/python/docs-sync/docs_sync.py "記録の形の移行"` を実行し、結果の1行を伝える。やめると言われたら、送らずに出力の最後の行の `python scripts/python/docs-sync/migrate_records.py --restore {控えのパス}` を実行して移す前に戻し、結果の1行を伝える（移したあとに手で直したファイルは戻さずに名前が出るので、それも伝える）
+1. `python scripts/python/docs-sync/migrate_records.py` を実行する（読めないファイルが無いかを先に確かめ、控えを `docs/logs/_records-backup-{日時}/` に取ってから、decisions.md の課題のエントリを cases に移し、索引の値と見込み工数を cases の見出し部分に足し、索引を今の形に作り直す。effort-log.md は全部の行を移せたときだけ消し、移せない行があれば `docs/logs/effort-log.migrated.md`〔前の回のものがあれば `-2` などを付けた名前〕に名前を変えて残す。コミット・送信はしない。確かめるまで `docs_sync.py` が送らないよう、印 `docs/logs/_records-migration-pending.json` を置く。古い控えは新しい3つと30日たっていないものを残して片付ける）。終了コード:
+   - 0: 済み・移すものが無い → 2. へ
+   - 4: 途中で止まった（索引を作り直せなかったときも 4。ほかは済んでいる）→ 出力の理由をそのまま伝え、2. へ（戻すなら 3. の --restore）
+   - 5: 読めないファイルがある（UTF-8・UTF-16 でない）→ **何も変えていない**。出力のファイル名を伝え、UTF-8 で保存し直してから流し直すよう案内して終える
+2. 出力（移した件数・課題キーらしいのに移さなかったエントリ・移せなかった行の数と理由・変わったファイル・`git diff --stat`）をそのままユーザーに見せ、「この内容で Git に送ってよいですか？」とテキストで聞く。移せなかった見込みは、要るものだけ `cases_index.py set` で cases の「見込み工数」に書けばよい（残したファイルは控えで、読む処理は無い）
+3. よいと言われたら `python scripts/python/docs-sync/docs_sync.py --migration-confirmed "記録の形の移行"` を実行し、結果の1行を伝える（送れたら印が消え、ふだんの `docs_sync.py` も送るようになる）。やめると言われたら、送らずに出力の最後の行の `python scripts/python/docs-sync/migrate_records.py --restore {控えのパス}` を実行して移す前に戻し、結果の1行を伝える（移したあとに変わったファイルが1つでもあれば**何も戻さず**に名前が出て終了コード 3。一部だけ戻すと記録が消えるため。そのときは名前をそのまま伝え、控えと見比べて手で直すか、そのまま送るかをユーザーに聞く）
 
 `[WARN] 記録の形の移行が要るかを確かめられませんでした` が出たとき（読めないファイル・python が無い など）は、その理由をそのまま伝え、`python scripts/python/docs-sync/migrate_records.py --check` の結果を見てから上の手順に進む。
 

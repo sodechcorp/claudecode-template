@@ -7,28 +7,37 @@ decisions.md に課題のエントリを書いた・自分の PC に effort-log.
     python scripts/python/docs-sync/migrate_records.py --check                 # 移行が要るかだけ出す（何も変えない）
     python scripts/python/docs-sync/migrate_records.py --dry-run               # 何をするかを出す（何も変えない）
     python scripts/python/docs-sync/migrate_records.py                         # 移す（コミット・送信はしない）
-    python scripts/python/docs-sync/migrate_records.py --restore {控えのフォルダ}  # 移す前に戻す（移したあとに手で直したファイルは戻さず、名前を出す）
+    python scripts/python/docs-sync/migrate_records.py --restore {控えのフォルダ}  # 移す前に戻す（移したあとに変わったファイルが1つでもあれば、何も戻さず名前を出す）
 
 すること（2回目からは、移すものが無いので何もしない）:
-    1. 控えを取る: docs/decisions.md・docs/knowledge/・docs/logs/effort-log.md を docs/logs/_records-backup-{日時}/ に写す（docs/logs/ は Git に入らない）。
-       終わったら（途中で止まっても）、変えたファイルの一覧（manifest.json）を控えに書く（--restore が使う）
+    0. 読むファイル（decisions.md・索引・archive・effort-log.md・cases）に読めないもの（UTF-8・UTF-16 でない）があれば、何も変えずに 5 で止まる
+    1. 控えを取る: docs/decisions.md・docs/knowledge/・docs/logs/effort-log.md（と前の回に残した effort-log.migrated*.md）を
+       docs/logs/_records-backup-{日時}/ に写す（docs/logs/ は Git に入らない）。終わったら（途中で止まっても）、変えたファイルの一覧（manifest.json）を
+       控えに書き（--restore が使う）、確かめるまで docs_sync.py が送らないための印 docs/logs/_records-migration-pending.json を置く。
+       古い控えは、新しい3つと30日たっていないもの・確認待ちのものを残して片付ける
     2. docs/decisions.md の課題のエントリ（見出し `## …` の先頭の課題キー。`## GF-12: …`・`## GF-327 追加要望: …`・`## GF-12・GF-13: …`、
-       先頭に無ければ末尾の括弧の中 `## 2026-05-01: … (GF-12)`）を、その課題の cases の「## 調査・検討の経緯」の末尾に
-       `### decisions.md から移した記録: {見出し}` として本文ごと移す（cases が無ければ作る）。decisions.md からは消す。
+       先頭に無ければ末尾の括弧の中〔括弧の入れ子も1つとして〕 `## 2026-05-01: … (GF-12)`）を、その課題の cases の「## 調査・検討の経緯」の末尾に
+       `### decisions.md から移した記録: {見出し}` として本文ごと移す（本文の `### ` 以下の見出しは1段下げる。cases が無ければ作る）。decisions.md からは消す。
        見出しの途中で名前が出ただけの課題（「GF-372 と同時リリース」など）には写さない。課題キーの無いエントリと、`# ` の見出し・前書きは残す。
        同じ見出しの記録が cases に既にあれば、本文が同じなら足さず、違えば「（同じ見出しの別の記録・{日付}）」を付けて別に足す（消さない）。
-       古い書式のコメント（課題ごとのエントリを書かせる「記録テンプレート」）は、今の書式のコメントに置き換える
-    3. 今の索引（case-index.md）の行の値（症状・根本原因・採用方針・教訓・対象・用語・作業の型・工数・種別）を、その課題の cases の見出し部分に足す
-       （値がある項目は変えない。12列・11列の行は列の位置、旧8列の行〔日付・課題ID・種別・症状・対象・方針・関連用語・工数〕はその並び）
+       古い書式のコメント（課題ごとのエントリを書かせる「記録テンプレート」）は、今の書式のコメントに置き換える。
+       新しく作る cases の見出し部分には、今の索引に値のある項目（採用方針・教訓など）を decisions の本文から書かない（3. で索引の値を全文で足す）
+    3. 今の索引（case-index.md）の、課題ごとの最初の行（cases から作った行を除く）の値（症状・根本原因・採用方針・教訓・対象・用語・作業の型・工数・種別）を、
+       その課題の cases の見出し部分に足す（値がある項目は変えない。12列・11列の行は列の位置、旧8列の行〔日付・課題ID・種別・症状・対象・方針・関連用語・工数〕はその並び）。
+       同じ課題の2行目以降の行は、6. の索引にそのまま残る（cases に無い値があるかぎり消えない）
     4. docs/logs/effort-log.md の見込み工数を、その課題の cases の見出し部分に `見込み工数:` として足す（ファイルの中のすべての表を読む。範囲は中央の値）。
-       読めなかった行（列の数が見出しと違う・見込みの列が無い・値が読めない・同じ課題の行が2つ以上・cases が無い）を理由ごとに数え、
-       1行でもあれば effort-log.md を消さずに docs/logs/effort-log.migrated.md に名前を変えて残す（全部移せたときだけ消す）
+       表の見出し・区切りを除くすべての行と表の外の文（古い雛形の前書きを除く）を、移すか、移せない理由に数える
+       （列の数が見出しと違う・課題ID の欄が課題キーでない・課題ID の列が無い・見込みの列が無い・値が読めない・注記つきの値・同じ課題の行が2つ以上・cases が無い・表の外の文）。
+       1つでもあれば effort-log.md を消さずに docs/logs/effort-log.migrated.md（前の回のものがあれば -2・-3 を付けた名前）に名前を変えて残す（全部移せたときだけ消す）
     5. docs/knowledge/cases/_README.md が古い決まり（重要案件だけ・既存はスキップ など）なら、テンプレートの雛形に置き換える
-    6. 索引を cases から作り直す（scripts/python/effort/cases_index.py build。cases の無い古い行・表の外の文は残す）
-    7. 変わったファイル（git status・git diff --stat）を出す。確かめてから python scripts/python/docs-sync/docs_sync.py "記録の形の移行" で送る
+    6. 索引を今の形に作り直す（scripts/python/effort/cases_index.py build --convert。移す前の形の索引を変えるのはここだけ。
+       cases の無い古い行・cases に無い値を持つ行・表の外の文は残す。欠けるなら書かずに止まり、移行は 4 で終わる）
+    7. 変わったファイル（git status・git diff --stat）を出す。確かめてから python scripts/python/docs-sync/docs_sync.py --migration-confirmed "記録の形の移行" で送る
 課題キーとみなすのは、cases・索引・docs/logs/ のフォルダ名に出てくるプロジェクトキー（`-` より前）のものだけ（FR-036・TC-005 などの採番を課題と取り違えない）。
-手がかりが1つも無い案件では、decisions.md のエントリは移さない。
-終了コード: 0 … 済み・移すものが無い / 3 … 戻すときに、移したあとで変わったファイルがあった / 4 … 途中で止まった / 5 … 読めないファイルがある / 2 … 使い方の誤り
+手がかりが1つも無い案件では、decisions.md のエントリは移さない。プロジェクトキーが分かっているのに移せないエントリ（その課題の cases・索引の行・作業場が無い）は、
+--check が `notice: decisions_unmatched` の行で知らせる（最後の行は必ず `needed: …`）。
+終了コード: 0 … 済み・移すものが無い・全部戻した / 3 … 戻すときに、移したあとで変わったファイルがあった（何も戻さない） /
+            4 … 途中で止まった（索引を作り直せなかったときも） / 5 … 読めないファイルがある（何も変えない） / 2 … 使い方の誤り
 """
 
 from __future__ import annotations
@@ -57,8 +66,13 @@ README_TEMPLATE = pathlib.Path(".claude/templates/docs-scaffold/knowledge/cases/
 CASES = cases_index.CASES
 INDEX = cases_index.INDEX
 KEY = cases_index.KEY
-# 数字の番号の課題キー（PLN-2ra88m3h の PLN-2 のように、数字の後ろに英数字が続くものは当てない）
-NUM_KEY = r"[A-Z][A-Z0-9_]+-\d+(?![0-9A-Za-z])"
+# 課題キーの終わり（PLN-2ra88m3h の PLN-2・PLN-4_m-j1vT の PLN-4 のように、後ろに英数字・`_`・`-英数字` が続くものは当てない）
+KEY_END = r"(?![0-9A-Za-z_]|-[0-9A-Za-z])"
+# 課題キーらしい語（--check の知らせ用。プロジェクトキーが分かっているものだけを数える）
+LOOSE_KEY = re.compile(r"(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]*)-[A-Za-z0-9][A-Za-z0-9_-]*")
+PENDING = pathlib.Path("docs/logs/_records-migration-pending.json")
+KEEP_BACKUPS = 3
+BACKUP_MIN_AGE_DAYS = 30
 OLD_COMMENT = re.compile(r"<!--\s*記録の書式:[^>]*\{issueID\}[^>]*-->")
 NEW_COMMENT = ("<!-- 記録の書式: .claude/templates/common/knowledge-reflux-formats.md §decisions.md"
                "（見出しは `## {件名}（{YYYY-MM-DD}）`。課題キーを見出しに入れない。課題の判断・経緯は docs/knowledge/cases/{課題キー}.md） -->")
@@ -93,10 +107,27 @@ def key_pattern(prefixes: set[str], known: set[str]) -> re.Pattern | None:
     if not prefixes:
         return None
     alnum = sorted((k for k in known if not re.fullmatch(r"[A-Z][A-Z0-9_]*-\d+", k)), key=len, reverse=True)
-    parts = [r"(?:" + "|".join(re.escape(p) for p in sorted(prefixes, key=len, reverse=True)) + r")-\d+(?![0-9A-Za-z])"]
+    parts = [r"(?:" + "|".join(re.escape(p) for p in sorted(prefixes, key=len, reverse=True)) + r")-\d+" + KEY_END]
     if alnum:
-        parts.insert(0, "|".join(re.escape(k) + r"(?![0-9A-Za-z])" for k in alnum))
+        parts.insert(0, "|".join(re.escape(k) + KEY_END for k in alnum))
     return re.compile(r"(?<![A-Za-z0-9_])(?:" + "|".join(parts) + r")")
+
+
+def tail_group(h: str) -> str | None:
+    """見出しの末尾の括弧の中身（入れ子の括弧も1つとして数える）。末尾が括弧でなければ None。"""
+    s = h.rstrip()
+    if not s or s[-1] not in "）)":
+        return None
+    depth = 0
+    for i in range(len(s) - 1, -1, -1):
+        ch = s[i]
+        if ch in "）)":
+            depth += 1
+        elif ch in "（(":
+            depth -= 1
+            if depth == 0:
+                return s[i + 1:-1]
+    return None
 
 
 def entry_keys(heading: str, pat: re.Pattern | None) -> list[str]:
@@ -119,11 +150,28 @@ def entry_keys(heading: str, pat: re.Pattern | None) -> list[str]:
         pos += s.end()
     if out:
         return out
-    tail = re.search(r"[（(]([^（）()]*)[）)]\s*$", h)
+    tail = tail_group(h)
     if tail:
-        for m in pat.finditer(tail.group(1)):
+        for m in pat.finditer(tail):
             if m.group(0) not in out:
                 out.append(m.group(0))
+    return out
+
+
+def unmatched_keys(keep: list, prefixes: set[str], pat) -> list[str]:
+    """移さずに残すエントリの見出しにある、プロジェクトキーが分かっている課題キーらしい語（cases・索引・作業場の無い課題など）。"""
+    out: list[str] = []
+    for heading, _, _ in keep:
+        # entry_keys が見る位置（先頭・末尾の括弧の中）だけ。途中で名前が出ただけの課題は、わざと移さないので数えない
+        h = re.sub(r"^\d{4}-\d{2}-\d{2}\s*[:：]?\s*", "", heading.strip())
+        found = [m for m in [LOOSE_KEY.match(h)] if m]
+        tail = tail_group(h)
+        if tail:
+            found += list(LOOSE_KEY.finditer(tail))
+        for m in found:
+            tok = m.group(0)
+            if m.group(1) in prefixes and tok not in out and not (pat and pat.fullmatch(tok)):
+                out.append(tok)
     return out
 
 
@@ -243,12 +291,31 @@ def short(v: str, limit: int) -> str:
     return v if len(v) <= limit else v[: limit - 1] + "…"
 
 
+def demote(body: list[str]) -> list[str]:
+    """本文の `### ` 以下の見出しを1段下げる（移した記録の小節 `### decisions.md から移した記録:` の中に収め、小節の区切りに見えないように）。
+    コードの枠（``` ・ ~~~）の中は変えない。"""
+    out, fence = [], False
+    for l in body:
+        s = l.lstrip()
+        if s.startswith(("```", "~~~")):
+            fence = not fence
+            out.append(l)
+            continue
+        out.append("#" + l if not fence and re.match(r"#{3,}\s", l) else l)
+    return out
+
+
+def moved_body(body: list[str]) -> list[str]:
+    return trim(demote(body))
+
+
 def block(heading: str, body: list[str]) -> list[str]:
-    return ["", MOVED + heading] + trim(body)
+    return ["", MOVED + heading] + moved_body(body)
 
 
 def moved_blocks(lines: list[str]) -> list[tuple[str, list[str]]]:
-    """cases の中の、移した記録の小節 [(見出し, 本文)]（見出しの「（同じ見出しの別の記録・…）」は外して比べる）。"""
+    """cases の中の、移した記録の小節 [(見出し, 本文)]（見出しの「（同じ見出しの別の記録・…）」は外して比べる）。
+    小節は、次の `## `・`### `（次の移した記録を含む）の前まで（本文の見出しは移すときに `#### ` 以下に下げてある）。"""
     out = []
     for i, l in enumerate(lines):
         if l.strip().startswith(MOVED.strip()):
@@ -264,8 +331,8 @@ def moved_blocks(lines: list[str]) -> list[tuple[str, list[str]]]:
 def insert_into_case(text: str, eol: str, heading: str, body: list[str], today: str) -> str:
     lines = text.splitlines()
     same = [b for h, b in moved_blocks(lines) if h == heading.strip()]
-    if any(b == trim(body) for b in same):
-        return text  # 同じ記録は足さない（2回目の実行）
+    if any(b == moved_body(body) for b in same):
+        return text  # 同じ記録は足さない（2回目の実行・union で同じ本文が戻ってきた）
     head = heading if not same else f"{heading}（同じ見出しの別の記録・{today}）"
     add = block(head, body)
     idx = next((i for i, l in enumerate(lines) if l.strip() == "## 調査・検討の経緯"), None)
@@ -281,15 +348,18 @@ def insert_into_case(text: str, eol: str, heading: str, body: list[str], today: 
     return eol.join(lines) + eol
 
 
-def new_case(key: str, heading: str, body: list[str], today: str, keys: list[str]) -> str:
+def new_case(key: str, heading: str, body: list[str], today: str, keys: list[str], index_fields: set[str] | None = None) -> str:
+    """decisions.md の記録から cases を作る。index_fields（今の索引のその課題の行に値がある項目）は、ここでは書かない
+    （手順3 が索引の値を全文で足す。decisions の本文から40字に切った値で先に埋めると、索引の値が入らなくなる）。"""
+    index_fields = index_fields or set()
     date = re.search(r"\d{4}-\d{2}-\d{2}", heading)
     made = date.group(0) if date else today
     policy = field_from(body, ["採用方針", "判断", "対応方針"])
     lesson = field_from(body, ["再発防止策", "再発防止・注意点", "再発防止", "注意事項"])
     head = [f"# {key}: {title_of(heading, keys)}", "", f"生成日: {made} / 更新日: {made} / データソース: decisions.md から移した記録", "種別: -"]
-    if policy:
+    if policy and "採用方針" not in index_fields:
         head.append(f"採用方針: {short(policy, 40)}")
-    if lesson:
+    if lesson and "教訓" not in index_fields:
         head.append(f"教訓: {short(lesson, 40)}")
     lines = head + [
         "",
@@ -323,53 +393,87 @@ def new_case(key: str, heading: str, body: list[str], today: str, keys: list[str
 
 # ---------------------------------------------------------------- effort-log
 
-def effort_records(files: dict) -> tuple[dict, collections.Counter, list[str]]:
-    """effort-log.md のすべての表から {課題キー: [見込み]} と、移せない行の理由ごとの数・移せる行の課題キー。"""
+# 古い雛形の effort-log の前書き（表の外の文でも、移すものが無いので数えない）
+EFFORT_BOILERPLATE = {
+    "課題対応ごとの工数を記録するファイル。`/backlog` コマンドが自動更新する。",
+    "課題対応ごとの工数を記録するファイル。`/backlog` Phase 6（backlog-releaser）が自動追記する。",
+    "見込み: sf-effort-estimator 算出値（単一値・信頼度は approach-plan.md 参照）",
+    "実績: 完了後に後埋め（`/sf-memory` 保守履歴カテゴリ等でヒアリング）",
+}
+
+
+def effort_records(files: dict) -> tuple[dict, collections.Counter, list[str], list[str]]:
+    """effort-log.md のすべての表から {課題キー: [見込み]}・移せない行の理由ごとの数・移せる行の課題キー・移せない行の課題キー（分かるもの）。
+
+    表の見出し・区切りの行を除く**すべての行**を、移す（課題ID の欄が課題キーそのもので見込みが読める）か、移せない理由に数える。
+    表の外の文（古い雛形の前書き・見出し・HTML のコメントを除く）も、移せない行に数える（1行でもあれば effort-log.md は消さずに残す）。
+    """
     unread: collections.Counter = collections.Counter()
+    unread_keys: list[str] = []
     if not EFFORT_LOG.exists():
-        return {}, unread, []
+        return {}, unread, [], unread_keys
     text, _ = cases_index.read_text(EFFORT_LOG)
     lines = text.splitlines()
+
+    def note(reason: str, c: list[str] | None = None) -> None:
+        unread[reason] += 1
+        for x in c or []:
+            for m in LOOSE_KEY.finditer(x):
+                if m.group(0) not in unread_keys:
+                    unread_keys.append(m.group(0))
+
     headers: list[list[str]] = []
     rows: list[tuple[list[str], list[str] | None]] = []
     in_comment = False
     cur = None
-    for i, line in enumerate(lines):
-        s = line.strip()
+    i = 0
+    while i < len(lines):
+        s = lines[i].strip()
         if in_comment:
             if "-->" in s:
                 in_comment = False
+            i += 1
             continue
         if s.startswith("<!--"):
             if "-->" not in s:
                 in_comment = True
+            i += 1
             continue
         if not s.startswith("|"):
+            if s and not s.startswith("#") and s != "---" and s not in EFFORT_BOILERPLATE:
+                note("表の外の文")
+            i += 1
             continue
         c = cases_index.cells(s)
         nxt = lines[i + 1].strip() if i + 1 < len(lines) else ""
-        if "課題ID" in c and nxt.startswith("|") and cases_index._is_sep(nxt):
+        if nxt.startswith("|") and cases_index._is_sep(nxt) and not cases_index._is_sep(s):
+            # 見出しの行（「課題ID」の無い表は、見出しとして覚えるが、その表の行は移さない）
             cur = c
             headers.append(c)
+            i += 2
             continue
-        if cases_index._is_sep(s):
-            continue
-        if any(KEY.fullmatch(x) for x in c):
-            rows.append((c, cur))
+        if cases_index._is_sep(s) or "課題ID" in c:
+            i += 1
+            continue  # union で重なった見出し・区切り
+        rows.append((c, cur))
+        i += 1
     out: dict[str, list[str]] = {}
     for c, head in rows:
-        cand = [head] if head and len(head) == len(c) else [h for h in headers if len(h) == len(c)]
+        cand = [head] if head and len(head) == len(c) else [h for h in headers if len(h) == len(c) and "課題ID" in h]
         if not cand:
-            unread["列の数が見出しと違う"] += 1
+            note("列の数が見出しと違う", c)
             continue
         h = cand[0]
+        if "課題ID" not in h:
+            note("課題ID の列が無い表の行", c)
+            continue
         ki = h.index("課題ID")
         if not KEY.fullmatch(c[ki]):
-            unread["課題キーの列が違う"] += 1
+            note("課題ID の欄が課題キーでない", c)
             continue
         ei = next((j for j, x in enumerate(h) if x.startswith("見込み")), None)
         if ei is None:
-            unread["見込みの列が無い"] += 1
+            note("見込みの列が無い", c)
             continue
         v = c[ei].strip()
         if v in ("", "-"):
@@ -379,13 +483,20 @@ def effort_records(files: dict) -> tuple[dict, collections.Counter, list[str]]:
     for key, vals in out.items():
         if len(vals) > 1:
             unread["同じ課題の行が2つ以上"] += len(vals)
+            unread_keys.append(key)
         elif key not in files:
             unread["cases が無い"] += 1
+            unread_keys.append(key)
+        elif re.search(r"[（(]", vals[0]):
+            # 「0.5h（実装分）」のような注記つきの値は、課題全体の見込みでないことがある（実績全体と比べると当たり具合がずれる）
+            unread["注記つきの値"] += 1
+            unread_keys.append(key)
         elif not cases_index.estimate(vals[0]):
             unread["値が読めない"] += 1
+            unread_keys.append(key)
         else:
             ok.append(key)
-    return out, unread, ok
+    return out, unread, ok, unread_keys
 
 
 def estimate_text(v: str) -> str:
@@ -444,11 +555,26 @@ def sha(path: pathlib.Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
+def kept_names(base: pathlib.Path) -> set[str]:
+    """effort-log.migrated*.md の名前（前の回に残したものも）。"""
+    return {p.name for p in base.glob("effort-log.migrated*.md")} if base.is_dir() else set()
+
+
+def next_kept_path() -> pathlib.Path:
+    """移せない行がある effort-log.md を残す先。前の回に残したもの（effort-log.migrated.md）は上書きせず、-2・-3 を付ける。"""
+    p, n = EFFORT_KEPT, 2
+    while p.exists():
+        p = EFFORT_KEPT.with_name(f"effort-log.migrated-{n}.md")
+        n += 1
+    return p
+
+
 def tracked_paths(backup: pathlib.Path) -> dict[str, pathlib.Path]:
     """作業ツリーのパス → 控えのパス（移行が触りうるもの全部）。"""
     m = {DECISIONS.as_posix(): backup / "decisions.md",
-         EFFORT_LOG.as_posix(): backup / "effort-log.md",
-         EFFORT_KEPT.as_posix(): backup / "effort-log.migrated.md"}
+         EFFORT_LOG.as_posix(): backup / "effort-log.md"}
+    for name in kept_names(EFFORT_LOG.parent) | kept_names(backup) | {EFFORT_KEPT.name}:
+        m[(EFFORT_LOG.parent / name).as_posix()] = backup / name
     for base in (KNOWLEDGE, backup / "knowledge"):
         if base.is_dir():
             for p in base.rglob("*"):
@@ -474,15 +600,20 @@ def restore(backup: pathlib.Path) -> int:
         return 2
     files = json.loads(mf.read_text(encoding="utf-8"))["files"]
     paths = tracked_paths(backup)
-    done, skipped, changed = 0, 0, []
+    # 全部戻すか、何も戻さないか（一部だけ戻すと、移した記録が decisions.md からも cases からも消える）
+    changed = [cur for cur, h in sorted(files.items()) if sha(pathlib.Path(cur)) not in (h["before"], h["after"])]
+    if changed:
+        print(f"[migrate_records] 移したあとに変わったファイルが {len(changed)} 件あるので、何も戻しませんでした（一部だけ戻すと記録が消えるため）")
+        for c in changed[:20]:
+            print(f"  changed: {c}")
+        print("[migrate_records] 戻すなら、変わった所を控えと見比べて手で直してください（控え: " + backup.as_posix() + "）。"
+              "送ってよければ python scripts/python/docs-sync/docs_sync.py --migration-confirmed \"記録の形の移行\"")
+        return 3
+    done, skipped = 0, 0
     for cur, h in sorted(files.items()):
         p = pathlib.Path(cur)
-        now = sha(p)
-        if now == h["before"]:
+        if sha(p) == h["before"]:
             skipped += 1
-            continue
-        if now != h["after"]:
-            changed.append(cur)
             continue
         if h["before"] is None:
             p.unlink()
@@ -490,10 +621,10 @@ def restore(backup: pathlib.Path) -> int:
             p.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(paths[cur], p)
         done += 1
-    print(f"[migrate_records] 戻した {done} 件・すでに元のまま {skipped} 件・移したあとに変わったので戻さなかった {len(changed)} 件")
-    for c in changed[:20]:
-        print(f"  changed: {c}")
-    return 3 if changed else 0
+    if PENDING.exists():
+        PENDING.unlink()
+    print(f"[migrate_records] 戻した {done} 件・すでに元のまま {skipped} 件（移す前と同じになりました）")
+    return 0
 
 
 # ---------------------------------------------------------------- 移す
@@ -512,9 +643,27 @@ def run_set(values: dict, only_missing: bool = True) -> None:
         raise RuntimeError(p.stdout + p.stderr)
 
 
-def migrate(pat, reasons: list[str], backup: pathlib.Path) -> int:
+def index_values() -> dict[str, dict]:
+    """今の索引の、課題ごとの最初の行（cases から作った行を除く）の値 {課題キー: {項目: 値}}。工数は `2.5h` の形にそろえる。"""
+    values: dict[str, dict] = {}
+    for c, _ in cases_index.parse_index(INDEX)["rows"]:
+        if len(c) < 2 or not KEY.fullmatch(c[1]) or c[1] in values or cases_index.is_generated(c):
+            continue
+        v = dict(cases_index.old_values(c))
+        if "実績工数" in v:
+            hv = v["実績工数"]
+            if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", hv):
+                v["実績工数"] = hv + "h"
+            elif not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?h", hv):
+                del v["実績工数"]
+        values[c[1]] = v
+    return values
+
+
+def migrate(pat, reasons: list[str], backup: pathlib.Path, prefixes: set[str]) -> int:
     today = datetime.date.today().isoformat()
     moves, keep, segs = plan(pat)
+    idx_values = index_values()  # 3. で使う値を、2. で cases を作る前に読む（作った cases の値が索引の値を上書きしないように）
 
     # 2. decisions.md
     created, appended = [], []
@@ -530,7 +679,7 @@ def migrate(pat, reasons: list[str], backup: pathlib.Path) -> int:
                         path.write_bytes(new.encode("utf-8"))
                         appended.append(key)
                 else:
-                    path.write_bytes(new_case(key, heading, body, today, keys).encode("utf-8"))
+                    path.write_bytes(new_case(key, heading, body, today, keys, set(idx_values.get(key, {}))).encode("utf-8"))
                     created.append(key)
         _, eol = cases_index.read_text(DECISIONS)
         moved = {id(m[1]) for m in moves}
@@ -555,33 +704,23 @@ def migrate(pat, reasons: list[str], backup: pathlib.Path) -> int:
             out.pop()
         DECISIONS.write_bytes((eol.join(out) + eol).encode("utf-8"))
 
-    # 3. 索引の行の値を cases の見出し部分へ
+    # 3. 索引の行の値を cases の見出し部分へ（値がある項目は変えない。2. で作った cases は、索引に値のある項目を空けてある）
     files = cases_index.case_files()
-    values = {}
-    for c, _ in cases_index.parse_index(INDEX)["rows"]:
-        if len(c) < 2 or not KEY.fullmatch(c[1]) or c[1] not in files or c[1] in values:
-            continue
-        v = dict(cases_index.old_values(c))
-        if "実績工数" in v:
-            hv = v["実績工数"]
-            if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", hv):
-                v["実績工数"] = hv + "h"
-            elif not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?h", hv):
-                del v["実績工数"]
-        if v:
-            values[c[1]] = v
+    values = {k: v for k, v in idx_values.items() if k in files and v}
     run_set(values)
 
     # 4. effort-log の見込み工数を cases へ
-    effort, unread, ok = effort_records(files)
+    effort, unread, ok, unread_keys = effort_records(files)
     run_set({k: {"見込み工数": estimate_text(effort[k][0])} for k in ok})
     effort_note = "なし"
     if EFFORT_LOG.exists():
         if unread:
-            EFFORT_LOG.replace(EFFORT_KEPT)
+            kept = next_kept_path()
+            EFFORT_LOG.replace(kept)
             effort_note = (f"見込み工数を足した {len(ok)} 件・移せなかった行 {sum(unread.values())} 件（"
                            + "・".join(f"{k} {v}" for k, v in unread.items())
-                           + f"）→ 消さずに {EFFORT_KEPT.as_posix()} に名前を変えて残した")
+                           + f"）→ 消さずに {kept.as_posix()} に名前を変えて残した"
+                           + (f"（課題: {' '.join(unread_keys[:20])}）" if unread_keys else ""))
         else:
             EFFORT_LOG.unlink()
             effort_note = f"見込み工数を足した {len(ok)} 件・全部移せたので effort-log.md は消した"
@@ -592,15 +731,23 @@ def migrate(pat, reasons: list[str], backup: pathlib.Path) -> int:
         shutil.copy2(README_TEMPLATE, README)
         readme = "テンプレートの雛形に置き換えた"
 
-    # 6. 索引を作り直す
-    b = run_cases_index(["build"])
+    # 6. 索引を作り直す（移す前の形の索引を今の形に変えるのは、ここだけ）
+    b = run_cases_index(["build", "--convert"])
 
     print(f"[migrate_records] 控え: {backup.as_posix()}")
     print(f"[migrate_records] decisions.md: 移したエントリ {len(moves)} 件（残した {len(keep)} 件）・cases に足した {len(set(appended))} 件・作った cases {len(created)} 件")
+    left = unmatched_keys(keep, prefixes, pat)
+    if left:
+        print(f"[migrate_records] 課題キーらしいのに移さなかったエントリ {len(left)} 件（その課題の cases・索引の行・作業場が無い。"
+              f"移すなら cases を作ってからもう一度流す。そのままなら decisions.md に残る）: {' '.join(left[:20])}")
     print(f"[migrate_records] 索引の値を cases の見出し部分に足した課題 {len(values)} 件")
     print(f"[migrate_records] effort-log.md: {effort_note}")
+    if unread:
+        print("[migrate_records] 移せなかった見込みは、要るものだけ python scripts/python/effort/cases_index.py set で cases の「見込み工数」に書く"
+              "（残したファイルは控え。読む処理は無く、Git にも入らない）")
     print(f"[migrate_records] cases/_README.md: {readme}")
-    if b.returncode != 0:
+    build_failed = b.returncode != 0
+    if build_failed:
         print(f"[migrate_records] [WARN] 索引を作り直せませんでした（{(b.stdout + b.stderr).strip()[:300]}）。索引は元のまま")
     else:
         print("[migrate_records] 索引: " + " / ".join(l for l in b.stdout.splitlines() if l.startswith(("index:", "rows:", "kept_text_lines:", "unreadable:"))))
@@ -610,9 +757,47 @@ def migrate(pat, reasons: list[str], backup: pathlib.Path) -> int:
         print("[migrate_records] 変わったファイル（git status --short -- docs）:")
         print(st.stdout.rstrip() or "  なし")
         print(ds.stdout.rstrip())
-    print('[migrate_records] 確かめてから送ってください: python scripts/python/docs-sync/docs_sync.py "記録の形の移行"')
+    print('[migrate_records] 確かめてから送ってください: python scripts/python/docs-sync/docs_sync.py --migration-confirmed "記録の形の移行"'
+          "（それまで docs_sync は送りません）")
     print(f"[migrate_records] 戻すとき: python scripts/python/docs-sync/migrate_records.py --restore {backup.as_posix()}")
-    return 0
+    return 4 if build_failed else 0
+
+
+def preflight() -> list[str]:
+    """移行が読むファイルのうち、読めない（UTF-8・UTF-16 でない）もの。1つでもあれば、何も変えずに止める。"""
+    bad = []
+    paths = [DECISIONS, INDEX, cases_index.ARCHIVE, EFFORT_LOG, README]
+    if CASES.is_dir():
+        paths += sorted(p for p in CASES.glob("*.md"))
+    for p in paths:
+        if not p.exists():
+            continue
+        try:
+            cases_index.read_text(p)
+        except cases_index.Unreadable:
+            bad.append(p.as_posix())
+    return bad
+
+
+def prune_backups(current: pathlib.Path) -> list[str]:
+    """古い控え（docs/logs/_records-backup-*）を片付ける。新しい3つと、30日たっていないもの・今の控え・確認待ちの控えは残す。"""
+    logs = pathlib.Path("docs/logs")
+    keep = {current.resolve()}
+    if PENDING.exists():
+        try:
+            keep.add(pathlib.Path(json.loads(PENDING.read_text(encoding="utf-8"))["backup"]).resolve())
+        except (ValueError, KeyError, OSError):
+            return []  # 確認待ちの印が読めないときは何も消さない
+    dirs = sorted((p for p in logs.glob("_records-backup-*") if p.is_dir()), key=lambda p: p.name, reverse=True)
+    limit = datetime.datetime.now().timestamp() - BACKUP_MIN_AGE_DAYS * 86400
+    removed = []
+    for p in dirs[KEEP_BACKUPS:]:
+        if p.resolve() in keep or p.stat().st_mtime > limit:
+            continue
+        shutil.rmtree(p)
+        if not p.exists():
+            removed.append(p.name)
+    return removed
 
 
 def main(argv: list[str]) -> int:
@@ -631,9 +816,17 @@ def main(argv: list[str]) -> int:
         return 2
     if args.restore:
         return restore(pathlib.Path(args.restore))
+    bad = preflight()
+    if bad:
+        if args.check:
+            print(f"needed: unknown (unreadable: {' '.join(bad[:10])})")
+        else:
+            print(f"[migrate_records] 読めないファイルがあります（{' '.join(bad[:10])}）。何も変えていません。UTF-8 で保存し直してから実行してください")
+        return 5
     try:
         known = known_keys()
-        pat = key_pattern({k.rsplit("-", 1)[0] for k in known}, known)
+        prefixes = {k.rsplit("-", 1)[0] for k in known}
+        pat = key_pattern(prefixes, known)
         reasons = needs(pat)
     except cases_index.Unreadable as e:
         if args.check:
@@ -642,6 +835,12 @@ def main(argv: list[str]) -> int:
             print(f"[migrate_records] 読めないファイルがあります（{e}）。UTF-8 で保存し直してから実行してください")
         return 5
     if args.check:
+        # 知らせの行は先に出し、最後の行は必ず needed:（upgrade.sh・docs_sync は最後の行を読む）
+        left = unmatched_keys(plan(pat)[1], prefixes, pat)
+        if left:
+            print(f"notice: decisions_unmatched {len(left)} ({' '.join(left[:20])})")
+        if PENDING.exists():
+            print("notice: migration_pending (python scripts/python/docs-sync/docs_sync.py --migration-confirmed で送る / --restore で戻す)")
         print(f"needed: {'yes' if reasons else 'no'}" + (f" ({', '.join(reasons)})" if reasons else ""))
         return 0
     if not reasons:
@@ -654,7 +853,7 @@ def main(argv: list[str]) -> int:
         moves, keep, _ = plan(pat)
         files = cases_index.case_files()
         to_create = sorted({k for _, _, ks in moves for k in ks if k not in files})
-        _, unread, ok = effort_records(files)
+        _, unread, ok, _ = effort_records(files)
         print(f"[migrate_records] dry-run: 移す decisions のエントリ {len(moves)} 件（残す {len(keep)} 件）・作る cases {len(to_create)} 件"
               f"・effort-log の見込みを足す {len(ok)} 件（移せない行 {sum(unread.values())} 件）・理由 {', '.join(reasons)}")
         for k in to_create[:20]:
@@ -674,16 +873,21 @@ def main(argv: list[str]) -> int:
         shutil.copytree(KNOWLEDGE, backup / "knowledge")
     if EFFORT_LOG.exists():
         shutil.copy2(EFFORT_LOG, backup / "effort-log.md")
-    if EFFORT_KEPT.exists():
-        shutil.copy2(EFFORT_KEPT, backup / "effort-log.migrated.md")
+    for name in kept_names(EFFORT_LOG.parent):
+        shutil.copy2(EFFORT_LOG.parent / name, backup / name)
     try:
-        return migrate(pat, reasons, backup)
+        return migrate(pat, reasons, backup, prefixes)
     except Exception as e:  # noqa: BLE001 — 何で止まっても、控えと戻し方を出す
         print(f"[migrate_records] 途中で止まりました（{type(e).__name__}: {str(e)[:300]}）")
         print(f"[migrate_records] 戻すとき: python scripts/python/docs-sync/migrate_records.py --restore {backup.as_posix()}")
         return 4
     finally:
         write_manifest(backup)
+        # 確かめるまで docs_sync が送らないための印（PC ごと。docs/logs は Git に入らない）。送るのは --migration-confirmed のとき
+        PENDING.write_text(json.dumps({"backup": backup.as_posix(), "at": stamp}, ensure_ascii=False), encoding="utf-8")
+        removed = prune_backups(backup)
+        if removed:
+            print(f"[migrate_records] 古い控えを片付けた {len(removed)} 件（新しい {KEEP_BACKUPS} つと {BACKUP_MIN_AGE_DAYS} 日たっていないものは残す）")
 
 
 if __name__ == "__main__":

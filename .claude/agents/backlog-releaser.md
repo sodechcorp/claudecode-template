@@ -504,6 +504,7 @@ cd "{project_dir}" && python scripts/python/effort/cases_index.py build
 
 - `no_summary:` に当課題のキーが出たら、Step 3.8 の見出し部分の `症状` が抜けているので書き足してから流し直す
 - `notice:` の行が出たら（200行を超えた）、完了報告に [knowledge-reflux-formats.md](../templates/common/knowledge-reflux-formats.md) §decisions.md / pitfalls.md / case-index.md のサイズ上限・アーカイブ運用 の一行を付記する
+- `index: not_converted` が出たら（記録の形の移行がまだの案件。索引は移す前の形のまま変えない）、完了報告に「記録の形の移行が要ります（`/upgrade` の **記録の形の移行** の手順）」の一行を付記する
 - スクリプトが無い・失敗した場合は、出力の1行を完了報告の「未確認事項」に書いて続ける（索引は次の `docs_sync.py` で作り直される）
 
 ---

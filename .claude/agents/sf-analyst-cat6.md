@@ -75,7 +75,7 @@ Backlog の標準ステータス ID は `完了 = 4` で固定されているた
    - 無ければ、下の「各課題からの LLM 構造化抽出」で決める
 3. **cases がある課題**（/backlog・/close が作った正式な記録・前回の cat6 が作ったもの）: 見出し部分に**無い項目だけ**を足す（ある値は変えない。/backlog・/close が書いた値が正）。`作業の型` が `-`・表に無い名前なら 2. で判定した型で直す。`実績工数` は Step 2 の `actualHours`（> 0）に合わせる（無い・違うなら直す。見積値や担当者が決めた値が入っていても実績に直す。実績の正本は Backlog）。ファイルを書き直さず、プロジェクトのルートで `python scripts/python/effort/cases_index.py set --only-missing` に足す項目の `{課題キー: {項目: 値}}` を、`python scripts/python/effort/cases_index.py set` に直す項目（実績工数・作業の型）の JSON を、それぞれ標準入力で渡す（見出し部分のその項目だけを書く。日本語や本文を崩さないため）。出力の `written` の件数を最終報告に書く
 4. **cases が無い課題**: Step 5 で作る（2. の値を見出し部分に書く）
-5. Step 5 のあと、プロジェクトのルートで `python scripts/python/effort/cases_index.py build` を実行して索引を作り直す（cases の無い古い行は残る。`notice:` の行が出たら最終報告に付記する）
+5. Step 5 のあと、プロジェクトのルートで `python scripts/python/effort/cases_index.py build` を実行して索引を作り直す（cases の無い古い行は残る。`notice:` の行が出たら最終報告に付記する。`index: not_converted` は記録の形の移行がまだの案件で、索引は変わらないので、最終報告に「記録の形の移行が要ります（`/upgrade` の **記録の形の移行** の手順）」を付記する）
 
 **各課題からの LLM 構造化抽出**（今の索引に行が無い課題だけ）:
 
