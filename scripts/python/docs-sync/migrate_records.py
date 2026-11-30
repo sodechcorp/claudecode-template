@@ -663,7 +663,11 @@ def main(argv: list[str]) -> int:
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     backup = pathlib.Path("docs/logs") / f"_records-backup-{stamp}"
-    backup.mkdir(parents=True, exist_ok=True)
+    n = 2
+    while backup.exists():  # 同じ秒に2回流したとき、前の控えに重ねない
+        backup = pathlib.Path("docs/logs") / f"_records-backup-{stamp}-{n}"
+        n += 1
+    backup.mkdir(parents=True)
     if DECISIONS.exists():
         shutil.copy2(DECISIONS, backup / "decisions.md")
     if KNOWLEDGE.is_dir():
