@@ -25,6 +25,7 @@ Input JSON:
 """
 import argparse
 import json
+import re
 import shutil
 import sys
 from collections import defaultdict
@@ -336,6 +337,32 @@ def fill_type_sheet(ws, type_key: str, features: list,
         r += 1
 
 
+def load_obj_labels(project_dir: Path) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
+    """objectTranslations から {obj_api: label} と {obj_api: {field_api: label}} を返す。"""
+    obj_labels: dict[str, str] = {}
+    field_labels: dict[str, dict[str, str]] = {}
+    trans_dir = project_dir / "force-app/main/default/objectTranslations"
+    if not trans_dir.exists():
+        return obj_labels, {}
+    for obj_dir in trans_dir.iterdir():
+        if not obj_dir.name.endswith("-ja"):
+            continue
+        obj_api = obj_dir.name[:-3]
+        obj_trans = obj_dir / f"{obj_dir.name}.objectTranslation-meta.xml"
+        if obj_trans.exists():
+            c = obj_trans.read_text(encoding="utf-8", errors="ignore")
+            m = re.search(r"<value>([^<]+)</value>", c)
+            if m:
+                obj_labels[obj_api] = m.group(1).strip()
+        for fxml in obj_dir.glob("*.fieldTranslation-meta.xml"):
+            field_api = fxml.name.replace(".fieldTranslation-meta.xml", "")
+            c = fxml.read_text(encoding="utf-8", errors="ignore")
+            m = re.search(r"<label><!--\s*(.*?)\s*--></label>", c)
+            if m and m.group(1):
+                field_labels.setdefault(obj_api, {})[field_api] = m.group(1).strip()
+    return obj_labels, field_labels
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input",        required=True)
@@ -363,7 +390,6 @@ def main():
 
     if args.project_dir:
         try:
-            from build_detail_design_json import load_obj_labels
             import text_cleaning as _tc
             _obj_labels, _fld_labels = load_obj_labels(Path(args.project_dir))
             _tc.set_sf_labels(_obj_labels, _fld_labels)

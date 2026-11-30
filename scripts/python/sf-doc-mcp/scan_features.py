@@ -23,14 +23,6 @@ from feature_id_ledger import (
 from text_cleaning import clean_tech_business, translate_sf_objects, translate_trigger_events
 
 
-FEATURE_TYPES = {
-    "classes":   "Apex",
-    "triggers":  "Trigger",
-    "flows":     "Flow",
-    "lwc":       "LWC",
-    "aura":      "Aura",
-}
-
 APEX_COMMENT_OR_STRING = re.compile(r"/\*.*?(?:\*/|\Z)|//[^\n]*|'(?:\\.|[^'\\\n])*'", re.DOTALL)
 APEX_CLASS_DECL      = re.compile(r"\bclass\b([^{]*)\{", re.IGNORECASE)
 BATCH_PATTERNS       = re.compile(r"\bDatabase\s*\.\s*Batchable\b", re.IGNORECASE)
