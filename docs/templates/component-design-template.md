@@ -134,7 +134,7 @@ flowchart TD
 - **Scheduled Flow の場合**: `<scheduleStart>` / `<schedule>` ブロックから frequency / startDate / startTime / offsetNumber / offsetUnit を抽出し、基本情報の「処理タイミング」欄に **cron 相当の文字列**（例: `毎日 02:00 / 過去7日分の {Object} を対象`）を明記。Record-Triggered と Scheduled の混同に注意
 
 **Batch / Schedule**:
-- バッチサイズ（`Database.executeBatch` の scope）・cron式（`System.schedule` の cronExp）を基本情報に記述
+- バッチサイズ（`Database.executeBatch` の scope）・cron式（組織のスケジュール登録。書き方は `.claude/agents/sf-analyst-cat4-apex.md` Phase 1 の「cron 式」）を基本情報に記述
 - `start` / `execute` / `finish` 各フェーズをそれぞれフロー図で示す
 - エラー時の挙動（失敗レコードの扱い・管理者通知）をエラー処理に明記
 - 実行環境（本番 / Sandbox の違い・手動実行 vs スケジュール起動）を記述

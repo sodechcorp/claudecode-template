@@ -133,7 +133,7 @@ Phase 1 開始時に Read ツールで読み込む。ステップ記述ルール
 - `start` / `execute` / `finish` の3フェーズをそれぞれ `steps` の大項目にする
 - `trigger` に以下を記載する:
   - スコープサイズ（`Database.executeBatch` の第2引数）
-  - スケジュール設定（cron 式）— 同フォルダに対応するSchedulableクラス（`implements Schedulable`）があれば読んで取得する。`execute()` メソッドの `System.scheduleBatch` または `System.schedule` 呼び出しからcron式を特定する
+  - スケジュール設定（cron 式）— 機能別設計書（`design_doc`）の処理タイミングに書かれたものを使う（cat4-apex が組織のスケジュール登録とソースから書く。ソースから cron 式を推し量らない）。`design_doc` が null か、処理タイミングに起動の記述が無ければ `[要確認: スケジュール登録]`
 - Batch を起動する Schedulable クラス単体は設計書を作らない（Batchの `trigger` に吸収済み）
 
 ---

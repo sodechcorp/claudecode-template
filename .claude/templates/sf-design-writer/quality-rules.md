@@ -45,7 +45,7 @@ Phase 1 で `docs/design/` / `docs/requirements/` / `docs/catalog/` 等を参照
   - 同一ステップにSOQLとDMLが両方ある場合は sub_step を「SOQL」「DML」の順で並べる
 - **sub_steps**: SOQL / DML / 各分岐先など、コードや詳細項目を1行ずつ展開する
 - **input_params / output_params**: 全パラメーターを漏れなく記述する。型・必須/任意・説明を揃える
-- **trigger**: 起動タイミングをコードから特定する（`@InvocableMethod` / `@AuraEnabled` / Flow のイベント / バッチスケジューラー等）
+- **trigger**: 起動タイミングをコードから特定する（`@InvocableMethod` / `@AuraEnabled` / Flow のイベント等。Schedulable・Batch の cron 式は json-format.md「Batch / Schedule」のとおり設計書から）
 - **overview**: エントリーポイントから終了まで一気に説明する。**2〜3文・200文字以内**を目安にする（機能一覧の処理概要としてもそのまま使用される）
   - クラス名はAPI名でOK。オブジェクト名・項目名は**日本語ラベル**で記述する
   - 他クラスへの言及はクラス名のみ（メソッド名まで書かない）

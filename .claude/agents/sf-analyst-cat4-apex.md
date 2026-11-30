@@ -89,7 +89,7 @@ Phase 2 の設計書生成では `_apex_skeletons.json` の当該クラスエン
 
 ## Phase 1: 対象コンポーネントの収集（Apex 種別固有）
 
-_metadata_cache.json の `apex_classes` / `apex_triggers` / `named_credentials` / `cron_triggers` のうち、`cached_at_by_key` の書き込み時刻が 5 分以内のキーはそのキーを読んで再クエリをスキップ。それ以外は以下のうち該当するクエリを実行して `build_metadata_cache.py` でキャッシュし、そのキーを読む。
+_metadata_cache.json の `apex_classes` / `apex_triggers` / `named_credentials` / `cron_triggers` / `organization` のうち、`cached_at_by_key` の書き込み時刻が 5 分以内のキーはそのキーを読んで再クエリをスキップ。それ以外は以下のうち該当するクエリを実行して `build_metadata_cache.py` でキャッシュし、そのキーを読む。
 
 > **収集しないメタデータ**: `ApexPage`（Visualforce ページ）は **このエージェントの収集対象外**。VF ページの設計書生成は cat4-lwc が担当する。
 
@@ -103,9 +103,17 @@ sf data query -q "SELECT Name, TableEnumOrId FROM ApexTrigger WHERE NamespacePre
 # Named Credential（外部連携の存在確認）
 sf data query -q "SELECT DeveloperName, Endpoint FROM NamedCredential" --json 2>/dev/null | python {project_dir}/scripts/python/sf-doc-mcp/build_metadata_cache.py {project_dir} --key named_credentials
 
-# バッチ・スケジュール（実行中ジョブ確認）
-sf data query -q "SELECT CronJobDetail.Name, CronJobDetail.JobType, CronExpression FROM CronTrigger WHERE State = 'WAITING' OR State = 'ACQUIRED'" --json 2>/dev/null | python {project_dir}/scripts/python/sf-doc-mcp/build_metadata_cache.py {project_dir} --key cron_triggers
+# Apex のスケジュール登録（Schedulable のクラス名と cron 式）
+sf data query -q "SELECT ApexClass.Name, CronTrigger.CronExpression FROM AsyncApexJob WHERE JobType = 'ScheduledApex' AND Status = 'Queued' AND ApexClass.NamespacePrefix = null" --json 2>/dev/null | python {project_dir}/scripts/python/sf-doc-mcp/build_metadata_cache.py {project_dir} --key cron_triggers
+
+# 接続先が Sandbox か（スケジュール登録は組織ごと）
+sf data query -q "SELECT IsSandbox FROM Organization" --json 2>/dev/null | python {project_dir}/scripts/python/sf-doc-mcp/build_metadata_cache.py {project_dir} --key organization
 ```
+
+> **cron 式**（設計書の処理タイミング。`docs/templates/component-design-template.md` の書き方より優先）: 登録は組織の値を使う（ソースの `System.schedule` の文字列で推し量らない）。ソースはテストクラス（`@isTest`。大文字小文字を区別しない）を除いて読む。`python -c "import json; d=json.load(open(r'{project_dir}/docs/.sf/_metadata_cache.json', encoding='utf-8')); print('organization:', [r.get('IsSandbox') for r in d['organization']] if 'organization' in d else 'キー無し'); print('cron_triggers:', [(r['ApexClass']['Name'], r['CronTrigger']['CronExpression']) for r in d['cron_triggers']] if 'cron_triggers' in d else 'キー無し')"` で出し、Batch はそれを起動する Schedulable（`classes/` を正規表現 `new\s+{Batch名}\s*\(`・`Type\.forName\(\s*'{Batch名}` で大文字小文字を区別せずに Grep して探す。Batch 自身が Schedulable なら自分も）、Batch を起動しない Schedulable は自分のクラス名で引く（起動役が複数のときも、同じクラスの登録が複数のときも全部書く）。
+> - 7つ目（年）の欄に数字の年（`2026` 等）が入った cron 式は実行時に登録された1回限りのものなので書かない（`*` は毎年なので書く）。実行時に `System.schedule` で登録する作りは、組み立て方（時刻・ラベル・`finish` での登録し直し）をソースから読んで書く。起動役をさらに別の Schedulable が登録するときは「{そのクラス} の登録: {cron 式}」と誰の登録かを書く
+> - 別の Batch の `finish` 等からだけ起動される Batch は「{起動元} から起動」と書く。「スケジュール登録なし」は、`IsSandbox` が false で、Schedulable の起動役があり、組織にその登録が（1回限りのものも含め）1件も無く、ソースにもその起動役を登録する処理（別の Schedulable・`finish` 等の `System.schedule`）が無いときだけ
+> - `organization` の `IsSandbox` が true か、どちらかのキーが無いときは、本番の登録とは限らないので登録の値を書かず `**[要確認: 本番のスケジュール登録]**` にする（既存の設計書の cron 式は消さない）
 
 対象（cat4-common.md「Phase 1.5 前提」）の各コンポーネントのソースを **全文読み込む**（500 行超は 200 行ずつ分割）:
 - Apex: `force-app/main/default/classes/{Name}.cls` + `{Name}.cls-meta.xml`
