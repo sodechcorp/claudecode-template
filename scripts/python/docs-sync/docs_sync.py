@@ -212,7 +212,7 @@ def main(argv: list[str]) -> int:
         except (ValueError, KeyError, TypeError, OSError):
             bk = "{控え}"  # 印が読めない（控えは docs/logs/_records-backup-* の新しいもの）
         print("[docs_sync] 記録の形の移行（migrate_records.py）の差分をまだ確かめていないので送りません（コミットもしていません）。"
-              f"確かめる: git status --short -- docs と git diff --stat -- docs（コミット済みなら git diff --stat @{{u}} -- docs。控え: {bk}）。"
+              f"確かめる: git status --short -- docs と git diff --stat -- docs（コミット済みなら git diff --stat '@{{u}}...HEAD' -- docs。控え: {bk}）。"
               "よければ python scripts/python/docs-sync/docs_sync.py --migration-confirmed \"記録の形の移行\" で送る／"
               f"戻すなら python scripts/python/docs-sync/migrate_records.py --restore {bk}")
         return 4
@@ -240,12 +240,16 @@ def main(argv: list[str]) -> int:
 
     if not upstream:
         note = "。索引は作り直しました（コミットはしていません）" if index_status in ("written", "created") else ""
-        print(f"[docs_sync] 送り先（upstream）が無いので送りません（コミットもしていません。git push -u origin {branch} で送り先を決められます。"
-              f"手元のコミットを送らずに決めるなら git branch --set-upstream-to=origin/{branch}）{note}")
+        # origin に同じ名前のブランチがあれば、手元のコミットを送らずに決められる（無ければ --set-upstream-to は失敗するので push -u だけ）
+        has_remote = git("rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}").returncode == 0
+        how = (f"git branch --set-upstream-to=origin/{branch}（手元のコミットを送らずに決める）か git push -u origin {branch}" if has_remote
+               else f"git push -u origin {branch}（origin に {branch} がまだ無いので --set-upstream-to は使えない）")
+        print(f"[docs_sync] 送り先（upstream）が無いので送りません（コミットもしていません。決め方: {how}）{note}")
         if confirmed and PENDING.exists():
             # 送るものが無いので、確かめ済みとして印だけ消す（消さないと、この案件ではふだんの記録も索引の作り直しもずっと止まる）
             PENDING.unlink()
-            print("[docs_sync] 記録の形の移行は確かめ済みにしました（確認待ちの印を消しました。送り先を決めたら、ふだんの docs_sync が送ります）")
+            print("[docs_sync] 記録の形の移行は確かめ済みにしました（確認待ちの印を消しました。送り先を決めたあと、もう一度 docs_sync を流すと送ります。"
+                  "docs 以外のまだ送っていないコミットがあると 4 で止まるので、そのときは先に git push で送ってから）")
         migrate_notice()
         return 4
 
