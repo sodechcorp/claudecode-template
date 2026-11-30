@@ -589,7 +589,7 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
 
     # 件数一致判定 (期待結果が "N 件" 形式)
     m_expected_count = re.search(r"(\d+)\s*件", kiki)
-    m_actual_count = re.search(r"件数\s*:\s*(\d+)\s*件", scope)
+    m_actual_count = re.search(r"^件数\s*:\s*(\d+)\s*件", scope, re.MULTILINE)
     # sf CLI の "Total number of records retrieved: N." 形式にも対応
     if not m_actual_count:
         m_actual_count = re.search(r"Total number of records retrieved:\s*(\d+)", scope, re.IGNORECASE)
@@ -694,7 +694,7 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
             if anchor.lower() not in search_scope.lower():
                 return {"ok": False, "actual": "アンカー未検出のため非表示確認は判定不能",
                         "reason": f"アンカー「{anchor[:30]}」が証跡に見つからず、結果が採れていない疑い"}
-            ok = target_str.lower() not in search_scope.lower() if target_str else True
+            ok = target_str.lower() not in _value_scope(content, search_scope).lower() if target_str else True
             actual_str = f"（アンカー確認済）「{target_str[:30]}」{'あり（NG）' if not ok else 'なし（OK）'}"
             return {"ok": ok, "actual": actual_str,
                     "reason": "" if ok else f"「{target_str[:30]}」が証跡に残存（非表示のはずが表示されている）"}
@@ -704,7 +704,7 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
             return _ai_pending(f"{where}がほぼ空でありポジティブアンカー未指定のため、非表示確認を機械判定できません。"
                                "処理が実行され結果が採れているかを確認して判定してください",
                                f"AI判定待ち（{where} {visible_len}文字・空白疑い）")
-        ok = target_str.lower() not in search_scope.lower() if target_str else True
+        ok = target_str.lower() not in _value_scope(content, search_scope).lower() if target_str else True
         actual_str = f"「{target_str[:30]}」{'あり（NG）' if not ok else 'なし（OK）'}"
         return {"ok": ok, "actual": actual_str,
                 "reason": "" if ok else f"「{target_str[:30]}」が証跡に残存（非表示のはずが表示されている）"}
@@ -724,7 +724,7 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
                         "reason": "" if ok else f"{scope_word}で「{kiki[:30]}」を満たしません（一致 {len(hits)}/{len(rows)} 行）"}
         if not kiki:
             return _ai_pending("期待結果が空のため照合できません。観点の意図に照らして証跡を判定してください")
-        ok = _kiki_matches(kiki, search_scope)
+        ok = all(_scope_contains(k, content, search_scope) for k in _kiki_match_keys(kiki))
         actual_str = f"「{kiki[:30]}」{'あり' if ok else 'なし'}"
         return {"ok": ok, "actual": actual_str, "reason": "" if ok else f"「{kiki[:30]}」が証跡に含まれない"}
 
@@ -761,6 +761,52 @@ def _strip_trailing_annotation(s: str) -> str:
     return stripped if stripped else s
 
 
+def _value_scope(content: str, scope: str) -> str:
+    """文字列で照合する範囲。soql_evidence.py の SOQL の証跡は表の見出しの行と区切りの行を外す（期待値が列名に当たらないように。
+    値の続きの行〔改行を含む値〕は残す）。ほかの証跡は scope のまま。"""
+    if not content.lstrip("= \r\n").startswith("SOQL 証跡"):
+        return scope
+    out, removed = [], False
+    for line in scope.splitlines():
+        # 外すのは最初の区切りの行とその直前の見出しの行だけ（値の中の線だけの行は残す。表は1つ）
+        if not removed and out and re.fullmatch(r"-+(?:-\+-+)*", line.strip()):
+            out.pop()
+            removed = True
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
+def _scope_contains(key: str, content: str, scope: str) -> bool:
+    """key が照合範囲にあるか。SOQL の証跡は値の行（_value_scope）の部分一致か、列名との完全一致
+    （期待結果に項目の API 名だけを書いた TC。列名の一部〔POC と PocEndDate__c〕には当てない）。"""
+    k = key.lower()
+    if k in _value_scope(content, scope).lower():
+        return True
+    if content.lstrip("= \r\n").startswith("SOQL 証跡"):
+        table = _parse_soql_table(scope)
+        return bool(table) and k.strip() in [h.lower() for h in table[0]]
+    return False
+
+
+def _transition_hit(exp: str, content: str) -> bool:
+    """前後比較の before・after の照合。SOQL の証跡は、期待が「N件」だけなら見出しの「件数 : N 件」と比べ
+    （COUNT() は値の行が無いため）、「項目=値」は表の行と比べ、ほかは見出しの行を除いた範囲と比べる。"""
+    scope = _result_scope(content)
+    if content.lstrip("= \r\n").startswith("SOQL 証跡"):
+        m_exp = re.fullmatch(r"(\d+)\s*件", exp.strip())
+        if m_exp:
+            m_act = re.search(r"^件数\s*:\s*(\d+)\s*件", content, re.MULTILINE)
+            return bool(m_act) and m_act.group(1) == m_exp.group(1)
+        table = _parse_soql_table(scope)
+        pairs = _field_pairs(exp)
+        if table is not None and pairs:
+            hits = _table_pair_hits(table, pairs)
+            if hits is not None:
+                return bool(hits)
+    return _scope_contains(exp, content, scope)
+
+
 def _judge_transition(tc: dict, after_txts: list, evidence_dir: str) -> dict:
     """F-7: 状態遷移前後比較判定(判定方法に「前後比較」を含むケース専用)。
     before/{No}_*.txt と after/{soql|apex|screen}/{No}_*.txt を突き合わせる。
@@ -792,8 +838,7 @@ def _judge_transition(tc: dict, after_txts: list, evidence_dir: str) -> dict:
     after_ok = False
     after_actual = ""
     for fpath in after_txts:
-        scope = _result_scope(_read_text_evidence(fpath))
-        if exp_after and exp_after.lower() in scope.lower():
+        if exp_after and _transition_hit(exp_after, _read_text_evidence(fpath)):
             after_ok = True
             after_actual = f"after:「{exp_after[:20]}」あり"
             break
@@ -808,8 +853,7 @@ def _judge_transition(tc: dict, after_txts: list, evidence_dir: str) -> dict:
     if before_txts and exp_before:
         before_ok = False
         for fpath in before_txts:
-            scope = _result_scope(_read_text_evidence(fpath))
-            if exp_before.lower() in scope.lower():
+            if _transition_hit(exp_before, _read_text_evidence(fpath)):
                 before_ok = True
                 before_actual = f"before:「{exp_before[:20]}」確認済"
                 break
@@ -911,8 +955,9 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
         # 失敗を写したものを含む）があれば、その証跡で判定する（前後比較は after のどれかの一致で OK にするため、
         # 変更が取り消されて値が変わらない TC を OK にしないよう、一致を見る前に返す）
         failed = [f for f in after_txts
-                  if re.search(r"^匿名 Apex 実行証跡", _read_text_evidence(f), re.MULTILINE)
-                  and re.search(r"^成功[ \t]*:[ \t]*False", _read_text_evidence(f), re.MULTILINE)]
+                  if (re.search(r"^匿名 Apex 実行証跡", _read_text_evidence(f), re.MULTILINE)
+                      and re.search(r"^成功[ \t]*:[ \t]*False", _read_text_evidence(f), re.MULTILINE))
+                  or re.search(r"^SOQL 証跡（実行失敗）", _read_text_evidence(f), re.MULTILINE)]
         if failed:
             return judge_single_evidence(failed[0], kiki, judge_method, no)
         return _judge_transition(tc, after_txts, evidence_dir)
