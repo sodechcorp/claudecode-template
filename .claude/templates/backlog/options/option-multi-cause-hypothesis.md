@@ -23,4 +23,4 @@
 
 ## 出力
 
-investigation.md「## 根本原因 / 要件の本質」の「### 原因仮説（多角分析）」の表と「**採用仮説（最有力）**」に書く（列と仮説番号 H1〜Hn は [backlog-investigator.md](../../../agents/backlog-investigator.md)「出力形式」の雛形どおり）。
+investigation.md「## 根本原因 / 要件の本質」の「### 原因仮説（多角分析）」の表と「**採用仮説（最有力）**」に書く（列と仮説番号 H1〜Hn、バグ以外の種別での置き場所は [backlog-investigator.md](../../../agents/backlog-investigator.md)「出力形式」の雛形どおり）。
