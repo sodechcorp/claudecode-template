@@ -5,14 +5,17 @@
     python scripts/python/docs-sync/docs_sync.py --dry-run "{…}"   # 何をするかだけ出す（コミット・取り込み・送信をしない）
 
 すること（force は使わない）:
-    0. 索引（docs/knowledge/case-index.md）を cases から作り直す（scripts/python/effort/cases_index.py build。送り先が無くても行う）
+    0. 索引（docs/knowledge/case-index.md）を cases から作り直す（scripts/python/effort/cases_index.py build。送り先が無くても行う〔コミットはしない〕）。
+       作り直すと今の索引の課題キーや表の外の文が欠ける場合、build は書かずに止まる（索引は元のまま。記録はそのまま送る）
     1. 対象（下の TARGETS。/git-sync が同期していた範囲と同じで、増やさない。docs/logs/・docs/.sf/・docs/.backlog_config.yml などの
        個人・作業場のファイルは入れない）だけを add・commit する。ほかのファイルは触らない。送り先が無ければコミットもしない
     2. 送り先（今のブランチの upstream）から取り込む（git fetch → git merge。本物の3者マージ）。
        行を積み上げる表（decisions.md・case-index.md・pitfalls.md など）は merge=union で、両方の行を残す
        （.git/info/attributes に書く。リポジトリのファイルは増やさない）。取り込んだら索引を作り直し、変わればコミットする
-       （ほかの人の cases が入るため。union で残った同じ課題の行もここで1行になる）
+       （ほかの人の cases が入るため。union で残った同じ課題の行もここで1行になる。コミットは索引のファイルだけ）
     3. 送る（git push）。ほかの人が先に送って断られたら、もう一度だけ 2 から
+    4. 記録の形の移行（scripts/python/docs-sync/migrate_records.py --check）が要れば、1行で知らせる（古い版のメンバーが書いた decisions.md の
+       課題のエントリが入ってきた・この PC に effort-log.md が残っている など。移すのは本人が migrate_records.py を流したとき）
 止まるとき（勝手に上書きしない。終了コードと1行の理由を出す）:
     0 … 送った／送るものがない
     3 … 取り込みで競合した、または手元の未保存の変更とぶつかった → 取り込みを取りやめて元に戻す（手元のコミットは残る）
@@ -59,6 +62,7 @@ UNION_FILES = [
 MARK = "# docs_sync.py: 行を積み上げる表は両方の行を残す"
 INDEX_FILE = "docs/knowledge/case-index.md"
 INDEX_SCRIPT = Path(__file__).resolve().parent.parent / "effort" / "cases_index.py"
+MIGRATE_SCRIPT = Path(__file__).resolve().parent / "migrate_records.py"
 
 
 def git(*args: str, check: bool = False) -> subprocess.CompletedProcess:
@@ -84,17 +88,39 @@ def ensure_union_attributes() -> None:
     attrs.write_text(text + sep + "\n".join(lines) + "\n", encoding="utf-8")
 
 
-def rebuild_index() -> None:
-    """索引を cases から作り直す（cases_index.py が無い古い版・失敗しても、送るのは止めない）。"""
+def rebuild_index(dry: bool = False) -> str:
+    """索引を cases から作り直す（cases_index.py が無い古い版・失敗しても、送るのは止めない）。戻り値は build の index: の値（written・unchanged など）。
+
+    build は、作り直すと今の索引の課題キーや表の外の文が欠けるときは書かずに 3 で終わる（索引は元のまま）。そのときは知らせて続ける。
+    """
     if not INDEX_SCRIPT.exists() or not Path("docs/knowledge/cases").is_dir():
-        return
-    p = subprocess.run([sys.executable, str(INDEX_SCRIPT), "build"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return ""
+    p = subprocess.run([sys.executable, str(INDEX_SCRIPT), "build"] + (["--dry-run"] if dry else []),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode != 0:
-        print(f"[docs_sync] 索引を作り直せませんでした（{(p.stderr or p.stdout).strip()[:200]}）。そのまま続けます")
-        return
+        print(f"[docs_sync] [WARN] 索引を作り直せませんでした（{(p.stdout + p.stderr).strip()[:300]}）。索引は元のまま、記録はそのまま続けます")
+        return "failed"
+    status = ""
     for line in p.stdout.splitlines():
-        if line.startswith("notice:"):
+        if line.startswith("notice:") or line.startswith("unreadable:"):
             print(f"[docs_sync] {line}")
+        if line.startswith("index:"):
+            status = line.split(":", 1)[1].strip()
+    return status
+
+
+def migrate_notice() -> None:
+    """記録の形の移行が要れば1行で知らせる（移すのは本人。ここでは何も変えない）。"""
+    if not MIGRATE_SCRIPT.exists():
+        return
+    p = subprocess.run([sys.executable, str(MIGRATE_SCRIPT), "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    out = (p.stdout.strip().splitlines() or [""])[-1]
+    why = out.split(":", 1)[1].strip() if ":" in out else ""
+    why = why.split(" ", 1)[1].strip(" ()") if " " in why else ""
+    if out.startswith("needed: yes"):
+        print(f"[docs_sync] 記録の形の移行が要ります（{why}）。python scripts/python/docs-sync/migrate_records.py を実行し、差分を確かめてから送ってください")
+    elif out.startswith("needed: unknown"):
+        print(f"[docs_sync] [WARN] 記録の形の移行が要るかを確かめられませんでした（{why}）。python scripts/python/docs-sync/migrate_records.py --check で確かめてください")
 
 
 def merge_upstream(upstream: str) -> tuple[int, str]:
@@ -142,26 +168,28 @@ def main(argv: list[str]) -> int:
         print("[docs_sync] detached HEAD のため送りません（ブランチに切り替えてから: git checkout main など）")
         return 4
 
-    if not dry:
-        rebuild_index()
+    index_status = rebuild_index(dry=dry)
     existing = [t for t in TARGETS if (top / t).exists()]
     changed = [l[3:] for l in git("status", "--porcelain", "--", *existing).stdout.splitlines() if l.strip()] if existing else []
     up = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
     upstream = up.stdout.strip() if up.returncode == 0 else ""
 
     if dry:
-        print(f"[docs_sync] dry-run: ブランチ {branch}・送り先 {upstream or '（無し）'}・コミットする変更 {len(changed)} 件")
+        idx = "索引を作り直すと変わる" if index_status in ("written (dry-run)", "created (dry-run)") else ("索引は変わらない" if index_status == "unchanged" else "索引の作り直し: " + (index_status or "なし"))
+        print(f"[docs_sync] dry-run: ブランチ {branch}・送り先 {upstream or '（無し）'}・コミットする変更 {len(changed)} 件・{idx}")
         for c in changed[:20]:
             print(f"  {c}")
         return 0
 
     if not upstream:
-        print(f"[docs_sync] 送り先（upstream）が無いので送りません（コミットもしていません。git push -u origin {branch} で送り先を決められます）")
+        note = "。索引は作り直しました（コミットはしていません）" if index_status in ("written", "created") else ""
+        print(f"[docs_sync] 送り先（upstream）が無いので送りません（コミットもしていません。git push -u origin {branch} で送り先を決められます）{note}")
+        migrate_notice()
         return 4
 
     if changed:
         git("add", "-A", "--", *existing, check=True)
-        staged = [p for p in git("diff", "--cached", "--name-only").stdout.splitlines() if p.strip()]
+        staged = [p for p in git("diff", "--cached", "--name-only", "--no-renames").stdout.splitlines() if p.strip()]
         outside = [p for p in staged if not in_scope(p)]
         if outside:
             # 対象の外が先に add されていた（利用者が自分で add したもの）。混ぜずに止める
@@ -169,7 +197,7 @@ def main(argv: list[str]) -> int:
             print(f"[docs_sync] docs 以外のファイルが add されているので送りません（{outside[0]} など）。コミットしてから、もう一度実行してください")
             return 4
         if staged:
-            git("commit", "-q", "-m", f"docs: {reason}（自動の同期）", check=True)
+            git("commit", "-q", "-m", f"docs: {reason}（自動の同期）", "--", *staged, check=True)
 
     ensure_union_attributes()
     notes = []
@@ -183,10 +211,12 @@ def main(argv: list[str]) -> int:
         rebuild_index()
         if git("status", "--porcelain", "--", INDEX_FILE).stdout.strip():
             git("add", "--", INDEX_FILE, check=True)
-            git("commit", "-q", "-m", "docs: 索引を cases から作り直す（自動の同期）", check=True)
+            # 索引のファイルだけをコミットする（利用者が先に add したほかのファイルを巻き込まない）
+            git("commit", "-q", "-m", "docs: 索引を cases から作り直す（自動の同期）", "--", INDEX_FILE, check=True)
         ahead = [l for l in git("log", "--no-merges", "--format=", "--name-only", f"{upstream}..HEAD").stdout.splitlines() if l.strip()]
         if not ahead:
             print("[docs_sync] 送るものはありません" + (f"。{'。'.join(notes)}" if notes else ""))
+            migrate_notice()
             return 0
         outside = sorted({p for p in ahead if not in_scope(p)})
         if outside:
@@ -195,6 +225,7 @@ def main(argv: list[str]) -> int:
         push = git("push", "--quiet")
         if push.returncode == 0:
             print(f"[docs_sync] 送りました（{branch} → {upstream}）" + (f"。{'。'.join(notes)}" if notes else ""))
+            migrate_notice()
             return 0
         if attempt == 0 and ("rejected" in push.stderr or "fetch first" in push.stderr or "non-fast-forward" in push.stderr):
             continue

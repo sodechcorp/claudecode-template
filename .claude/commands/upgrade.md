@@ -59,16 +59,19 @@ push 完了後:
 
 > push が失敗した場合（detached HEAD / 認証エラー / リモートアクセス権限なし等）は、`git push origin <ブランチ名>` で手動 push するよう案内する。
 
-**記録の形の移行**（スクリプトの出力に「記録の形の移行が要ります」があるとき。push のあと・1回だけ）: 課題の記録を1課題1ファイル（`docs/knowledge/cases/{課題キー}.md`）にまとめる前の案件では、`docs/decisions.md` の課題のエントリ・`docs/logs/effort-log.md` の見込み・手で書いた索引が古い形のまま残っている。次を順に行う:
+**記録の形の移行**（スクリプトの出力に「記録の形の移行が要ります」があるとき。テンプレートに変更が無かったときも出る。push があるときは push のあと）: 課題の記録を1課題1ファイル（`docs/knowledge/cases/{課題キー}.md`）にまとめる前の案件では、`docs/decisions.md` の課題のエントリ・`docs/logs/effort-log.md` の見込み・手で書いた索引が古い形のまま残っている。`docs/logs/effort-log.md` は PC ごとのファイル（Git に入らない）なので、**メンバーごとに自分の PC で1回**流す（ほかのメンバーが先に移した案件でも、自分の PC に effort-log.md があれば出る）。古い版のメンバーがあとから書いた decisions.md の課題のエントリが入ってきたときも出るので、そのたびに流す（移すものだけを移す）。次を順に行う:
 
-1. `python scripts/python/docs-sync/migrate_records.py` を実行する（控えを `docs/logs/_records-backup-{日時}/` に取ってから、decisions.md の課題のエントリを cases に移し、索引の値と見込み工数を cases の見出し部分に足し、effort-log.md を消し、索引を cases から作り直す。コミット・送信はしない）
-2. 出力（移した件数・変わったファイル・`git diff --stat`）をそのままユーザーに見せ、「この内容で Git に送ってよいですか？」とテキストで聞く
-3. よいと言われたら `python scripts/python/docs-sync/docs_sync.py "記録の形の移行"` を実行し、結果の1行を伝える。やめると言われたら、送らずに「控えは {控えのパス} にあります。戻すときは控えから写し戻してください」と伝える
+1. `python scripts/python/docs-sync/migrate_records.py` を実行する（控えを `docs/logs/_records-backup-{日時}/` に取ってから、decisions.md の課題のエントリを cases に移し、索引の値と見込み工数を cases の見出し部分に足し、索引を cases から作り直す。effort-log.md は全部の行を移せたときだけ消し、移せない行があれば `docs/logs/effort-log.migrated.md` に名前を変えて残す。コミット・送信はしない）
+2. 出力（移した件数・移せなかった行の数と理由・変わったファイル・`git diff --stat`）をそのままユーザーに見せ、「この内容で Git に送ってよいですか？」とテキストで聞く
+3. よいと言われたら `python scripts/python/docs-sync/docs_sync.py "記録の形の移行"` を実行し、結果の1行を伝える。やめると言われたら、送らずに出力の最後の行の `python scripts/python/docs-sync/migrate_records.py --restore {控えのパス}` を実行して移す前に戻し、結果の1行を伝える（移したあとに手で直したファイルは戻さずに名前が出るので、それも伝える）
+
+`[WARN] 記録の形の移行が要るかを確かめられませんでした` が出たとき（読めないファイル・python が無い など）は、その理由をそのまま伝え、`python scripts/python/docs-sync/migrate_records.py --check` の結果を見てから上の手順に進む。
 
 **変更がなかった場合**（"テンプレートは最新です。変更はありません。" が出力に含まれる）:
 ```
 ✅ テンプレートは既に最新です。push は不要です。
 ```
+（同じ出力に「記録の形の移行が要ります」があれば、続けて上の **記録の形の移行** を行う）
 
 **変更はあったが commit 対象外の場合**（"Git: コミット対象の変更なし" が出力に含まれる）:
 ```

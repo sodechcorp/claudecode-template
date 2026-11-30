@@ -5,7 +5,7 @@ case_index_types.py — case-index.md の見出しを12列（最後が「作業�
 LLM がファイル全体を書き直すと日本語が崩れたり詳細のリンクを上書きしたりするので、行の最後のセルだけを機械的に書く。
 
 使い方（プロジェクトのルートで）:
-    # 見出しだけ直す（12列でなければ、見出し行と区切り行を knowledge-reflux-formats.md の新規作成ヘッダーに置き換える）
+    # 見出しだけ直す（12列でなければ、見出し行と区切り行を cases_index.py の HEADER〔12列〕と同じものに置き換える）
     python scripts/python/effort/case_index_types.py --fix-header
 
     # 型を書く（見出しも直す）。標準入力は {課題ID: 型の名前} の JSON（型の名前は sf-effort-estimator Step 2 の表のとおり、または "-"）

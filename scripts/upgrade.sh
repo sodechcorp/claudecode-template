@@ -294,11 +294,43 @@ if [ "${UPGRADE_SELF_UPDATED:-}" = "1" ]; then
     fi
 fi
 
+# --- 記録の形の移行が要るか（課題の記録を cases にまとめる前の案件。effort-log.md は PC ごとなので、メンバーごとに1回） ---
+# テンプレートに変更が無いときも確かめる（ほかのメンバーが先に /upgrade した案件・自分の PC に effort-log.md が残っている場合）
+MIGRATE_NOTE=""
+MIGRATE_FAIL=""
+migrate_check() {
+    MIGRATE_NOTE=""
+    MIGRATE_FAIL=""
+    [ -f scripts/python/docs-sync/migrate_records.py ] && [ -d docs ] || return 0
+    local py="" out=""
+    if command -v python >/dev/null 2>&1; then py="python"; elif command -v python3 >/dev/null 2>&1; then py="python3"; fi
+    if [ -z "$py" ]; then
+        MIGRATE_FAIL="python が見つかりません"
+        return 0
+    fi
+    # set -euo pipefail の下でも、--check が 0 以外（読めないファイルは 5）で終わったときに止まらないよう || true で受ける
+    out="$( { "$py" scripts/python/docs-sync/migrate_records.py --check 2>&1 || true; } | tr -d '\r' | tail -n 1)"
+    case "$out" in
+        "needed: yes"*) MIGRATE_NOTE="${out#needed: yes}" ;;
+        "needed: no"*) ;;
+        *) MIGRATE_FAIL="${out:-出力なし}" ;;
+    esac
+}
+migrate_report() {
+    if [ -n "$MIGRATE_NOTE" ]; then
+        warn "記録の形の移行が要ります${MIGRATE_NOTE}。python scripts/python/docs-sync/migrate_records.py を実行し（push があるときは push のあと）、差分を確かめてから python scripts/python/docs-sync/docs_sync.py \"記録の形の移行\" で送ってください"
+    elif [ -n "$MIGRATE_FAIL" ]; then
+        warn "記録の形の移行が要るかを確かめられませんでした（${MIGRATE_FAIL}）。python scripts/python/docs-sync/migrate_records.py --check を実行して確かめてください"
+    fi
+}
+
 # --- 結果判定 ---
 TOTAL=$(( ${#CHANGES[@]} + ${#ADDITIONS[@]} + ${#DELETIONS[@]} + ${#SCAFFOLD_ADDITIONS[@]} ))
 
 if [ "$TOTAL" -eq 0 ]; then
     ok "テンプレートは最新です。変更はありません。"
+    migrate_check
+    migrate_report
     exit 0
 fi
 
@@ -456,18 +488,8 @@ else
     info "Git リポジトリ未設定。Git 操作はスキップしました"
 fi
 
-# --- 記録の形の移行が要るか（課題の記録を cases にまとめる前の案件。移すのは /upgrade の続きで1回だけ） ---
-MIGRATE_NOTE=""
-if [ -f scripts/python/docs-sync/migrate_records.py ] && [ -d docs ]; then
-    _PY=""
-    if command -v python >/dev/null 2>&1; then _PY="python"; elif command -v python3 >/dev/null 2>&1; then _PY="python3"; fi
-    if [ -n "$_PY" ]; then
-        _MIG="$("$_PY" scripts/python/docs-sync/migrate_records.py --check 2>/dev/null || true)"
-        case "$_MIG" in
-            "needed: yes"*) MIGRATE_NOTE="${_MIG#needed: yes}" ;;
-        esac
-    fi
-fi
+# --- 記録の形の移行が要るか（適用したあとの migrate_records.py で確かめる） ---
+migrate_check
 
 # --- 完了報告 ---
 echo ""
@@ -478,6 +500,4 @@ echo ""
 echo "  ソース: $URL @ $BRANCH ($TEMPLATE_COMMIT)"
 echo "  変更件数: ${TOTAL}件"
 echo ""
-if [ -n "$MIGRATE_NOTE" ]; then
-    warn "記録の形の移行が要ります${MIGRATE_NOTE}。push のあとに python scripts/python/docs-sync/migrate_records.py を実行し、差分を確かめてから python scripts/python/docs-sync/docs_sync.py \"記録の形の移行\" で送ってください"
-fi
+migrate_report
