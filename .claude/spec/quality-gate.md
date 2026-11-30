@@ -7,11 +7,11 @@
 | 作業の種類 | 実行エージェント | チェック担当 | チェック内容 |
 |---|---|---|---|
 | 設計書・要件定義書 | sf-architect | **reviewer** | 整合性・スコープ・受入基準の明確性・依頼との一致 |
-| Apex / LWC / Flow / 権限・設定変更 実装（保守課題） | backlog-implementer | **backlog-validator**（Phase 3.5） | コード品質・ガバナ制限・権限/FLS・テストカバレッジ／regression-guard で影響再走査 |
+| Apex / LWC / Flow / 権限・設定変更 実装（保守課題） | backlog-implementer | **backlog-validator**（Phase 3.5） | 担当者が決めた方針で課題が解決するか（決定方針のチェック・最重要）・コード品質・ガバナ制限・権限/FLS・テストカバレッジ／regression-guard で影響再走査 |
 | force-app 直接変更（宣言的メタデータのみ・アドホック実装、/backlog 未経由。Apex/LWC/Flow/トリガー/バッチのコーディングは対象外 → `/backlog` 必須） | メインスレッド／assistant | **reviewer**（§軽微修正の4条件を満たす場合はスキップ可） | メタデータ品質・権限/FLS・スコープ整合性 |
 | プログラム設計 JSON 生成（/sf-design、任意起動） | sf-design-step2 | **reviewer** | 生成した設計 JSON の整合性・スコープ・プレースホルダ残存・責務記述の妥当性 |
 
-> `/sf-design` は中間設計 JSON（`*_design.json`）に対する任意 reviewer ゲートを持つ（既定 OFF・ユーザーが明示要求した場合のみ実行。詳細は `sf-design-step2.md` Phase 5.5）。`/sf-doc`・`/sf-memory` 等は reviewer ゲートを持たず、各 writer 内蔵のセルフレビューチェックリスト（`self-review-checklist.md` 等、生成前ゲート）が品質を担保する設計。生成物そのものの内容検証は、概要書（overview）は `check_sf_doc_overview.py`、オブジェクト定義書（objects）は `verify-obj-xlsx-output.py`（オブジェクト数突き合わせ）で、いずれも非ブロッキング post-check として対応済み。詳細は `self-review-checklist.md` §チェック後を参照。
+> `/sf-design` は中間設計 JSON（`*_design.json`）に対する任意 reviewer ゲートを持つ（既定 OFF・ユーザーが明示要求した場合のみ実行。詳細は `sf-design-step2.md` Phase 5.5）。`/sf-doc`・`/sf-memory` 等は reviewer ゲートを持たず、各 writer が読む品質の基準（`/sf-doc` は生成前ゲートの `templates/sf-doc/self-review-checklist.md`、`/sf-memory` は `sf-memory-quality.md`）が品質を担保する設計。生成物そのものの内容検証は、概要書（overview）は `check_sf_doc_overview.py`、オブジェクト定義書（objects）は `verify-obj-xlsx-output.py`（オブジェクト数突き合わせ）で、いずれも非ブロッキング post-check として対応済み。詳細は `self-review-checklist.md` §チェック後を参照。
 
 ## ゲートの動作
 
