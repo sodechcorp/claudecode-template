@@ -648,21 +648,30 @@ def _parse_apex_ops(content: str, fields_by_obj: dict[str, set]) -> dict[str, st
     ops: dict[str, str] = {}
     # 型宣言とローカル変数名を収集: List<User> users; Map<Id, Contact> cmap; User u; Contact c;
     var_types: dict[str, str] = {}
+    # 小文字始まりの API 名（名前空間付き等）の型。大文字始まりの型の宣言が無い変数だけに当てる
+    lower_types: dict[str, str] = {}
     for m in _re.finditer(
         r'\b(?:List|Set|Iterable|Queue|Map<[^>,]+,)\s*<\s*([A-Za-z][A-Za-z0-9_]*)\s*>\s+(\w+)\s*[=;,)]',
         content):
         obj_t, var = m.group(1), m.group(2)
         if obj_t[0].isupper():
             var_types[var] = obj_t
+        elif obj_t.endswith("__c"):
+            lower_types.setdefault(var, obj_t)
     # 単体型宣言: User u = ...;  Contact c = new Contact();
     for m in _re.finditer(
-        r'\b([A-Z][A-Za-z0-9_]*(?:__c)?)\s+(\w+)\s*=\s*(?:new\s+|\[|[\w.])',
+        r'\b([A-Z][A-Za-z0-9_]*(?:__c)?|[a-z][A-Za-z0-9_]*__c)\s+(\w+)\s*=\s*(?:new\s+|\[|[\w.])',
         content):
         obj_t, var = m.group(1), m.group(2)
         if obj_t in ("String", "Integer", "Long", "Decimal", "Double", "Boolean",
                      "Date", "Datetime", "Time", "Id", "Object", "Blob", "PageReference",
                      "ApexPages", "System", "Database", "Schema", "JSON", "Test"):
             continue
+        if obj_t[0].isupper():
+            var_types.setdefault(var, obj_t)
+        else:
+            lower_types.setdefault(var, obj_t)
+    for var, obj_t in lower_types.items():
         var_types.setdefault(var, obj_t)
 
     # DML 動詞による op 推定
@@ -1265,13 +1274,13 @@ _TECH_REPL_BIZ = [
     (_re.compile(r'のメインコンポーネント'), ''),
     (_re.compile(r'単一責務クラス'), 'クラス'),
     # List<CustomObj__c> → __c削除の前に除去（先に処理しないと List<> が残る）
-    (_re.compile(r'List<[A-Z][A-Za-z0-9_]*__[cepr]>'), 'レコードリスト'),
+    (_re.compile(r'List<[A-Za-z][A-Za-z0-9_]*__[cepr]>'), 'レコードリスト'),
     (_re.compile(r'List<[A-Za-z]+>'), 'リスト'),
     # （trigger xxx） 等のApexトリガー技術的記述を除去
     (_re.compile(r'（trigger\s+\w+）'), ''),
     (_re.compile(r'\(trigger\s+\w+\)'), ''),
     # __c/__e/__r カスタムオブジェクト名（上記 List<> 除去後）
-    (_re.compile(r'\b[A-Z][A-Za-z0-9_]*__[cepr]\b'), ''),
+    (_re.compile(r'\b[A-Za-z][A-Za-z0-9_]*__[cepr]\b'), ''),
     # Apex クラス名（Controller/Service/Handler/Manager/Batch/Trigger で終わるもの）
     (_re.compile(r'\b[A-Z][A-Za-z0-9]{2,}(?:Controller|Service|Handler|Manager|Batch|Trigger)\b'), ''),
     # 残ったCamelCase英語（日本語助詞に挟まれていない単独の英単語）
@@ -2286,7 +2295,7 @@ def _build_process_steps(data: dict) -> list[dict]:
 _RE_METHOD_CALL   = _re.compile(r'\b[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\s*\([^)]*\)')
 _RE_FILE_EXT      = _re.compile(r'\b[A-Za-z_][A-Za-z0-9_]*\.(?:page|cls|trigger|cmp|app|evt|js|html|css|xml)\b')
 _RE_FLOW_META_EXT = _re.compile(r'\b[A-Za-z_][A-Za-z0-9_]*\.flow-meta(?:\.xml)?\b')
-_RE_CUSTOM_OBJ    = _re.compile(r'\b[A-Z][A-Za-z0-9_]*__c\b')  # カスタムAPI名（__c 付き）
+_RE_CUSTOM_OBJ    = _re.compile(r'\b[A-Za-z][A-Za-z0-9_]*__c\b')  # カスタムAPI名（__c 付き）
 _RE_CAMEL_IDENT   = _re.compile(r'\b([A-Z][a-z]+){2,}[A-Za-z0-9_]*\b')  # CamelCase 識別子（連続2語以上）
 _RE_CMP_PAREN     = _re.compile(r'[（(](?:F|CMP)[‐\-][0-9]+[）)]')  # 「（F-015）」「（CMP-015）」
 _RE_MULTI_SPACE   = _re.compile(r'[ \t]{2,}')
@@ -2565,7 +2574,7 @@ def _build_related_objects_and_access(data: dict) -> tuple[list[dict], list[dict
             if not text:
                 continue
             is_trigger_new = bool(_re.search(r'trigger\s+new|trigger\.new|newList', text, _re.IGNORECASE))
-            for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Z][A-Za-z0-9_]*__c)(?![A-Za-z0-9_])', text):
+            for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*__c)(?![A-Za-z0-9_])', text):
                 _register(m.group(1), name, "INSERT" if is_trigger_new else "R")
             for std_api in _STD_OBJ_LABELS:
                 if _re.search(rf'(?<![A-Za-z0-9_]){_re.escape(std_api)}(?![A-Za-z0-9_])', text):
@@ -2577,7 +2586,7 @@ def _build_related_objects_and_access(data: dict) -> tuple[list[dict], list[dict
                 continue
 
             # "OBJ更新（FIELD1・FIELD2）" → W + フィールド名抽出
-            for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Z][A-Za-z0-9_]*__c)(?:[^\n（]*?)更新[^\n（]*?(?:（([^）]+)）)?', text):
+            for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*__c)(?:[^\n（]*?)更新[^\n（]*?(?:（([^）]+)）)?', text):
                 obj_api = m.group(1)
                 _register(obj_api, name, "W")
                 if m.group(2):
@@ -2593,13 +2602,13 @@ def _build_related_objects_and_access(data: dict) -> tuple[list[dict], list[dict
 
             # "OBJ（insert）" や "insert" を含む → INSERT
             if _re.search(r'(?i)\binsert\b|新規作成|新規登録', text):
-                for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Z][A-Za-z0-9_]*__c)(?![A-Za-z0-9_])', text):
+                for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*__c)(?![A-Za-z0-9_])', text):
                     _register(m.group(1), name, "INSERT")
                 for std_api in _STD_OBJ_LABELS:
                     if _re.search(rf'(?<![A-Za-z0-9_]){_re.escape(std_api)}(?![A-Za-z0-9_])', text):
                         _register(std_api, name, "INSERT")
             else:
-                for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Z][A-Za-z0-9_]*__c)(?![A-Za-z0-9_])', text):
+                for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*__c)(?![A-Za-z0-9_])', text):
                     _register(m.group(1), name, "W")
                 for std_api in _STD_OBJ_LABELS:
                     if _re.search(rf'(?<![A-Za-z0-9_]){_re.escape(std_api)}(?![A-Za-z0-9_])', text):
@@ -2622,7 +2631,7 @@ def _build_related_objects_and_access(data: dict) -> tuple[list[dict], list[dict
                         obj_fields[std_api].append(
                             {"api_name": fn, "label": label, "access": op, "note": ""})
         # カスタムオブジェクト: "Quote__c更新（QuoteLinkId__c・...）" → 既存パターンと同様
-        for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Z][A-Za-z0-9_]*__c)（([^）]+)）', dfo):
+        for m in _re.finditer(r'(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*__c)（([^）]+)）', dfo):
             obj_api = m.group(1)
             parens = m.group(2)
             fnames = _re.findall(r'(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*__c)', parens)
