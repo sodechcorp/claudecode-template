@@ -298,6 +298,8 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_feature_design.py" \
 
 > 出力先とファイル名はスクリプトが自動決定する（type フィールドに基づく）。エージェントが手動で制御する必要はない。
 
+0 以外で終わったコンポーネント（既存の設計書の `_meta` が読めず書かずに止めた場合を含む）は生成数に数えず、完了報告の要確認に「{feat_id}: 生成失敗 — {エラーの最後の行}」と書く（ファイルは動かさない）。
+
 ---
 
 ## Phase 3: 機能一覧 Excel の生成
@@ -389,6 +391,8 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_feature_list.py" \
   --update-overview
 ```
 
+0 以外で終わったら、完了報告に「✅ 機能一覧.xlsx」を書かず、要確認に「機能一覧: 生成失敗 — {エラーの最後の行}」と書く（ファイルは動かさない）。
+
 > **`--update-overview` について**: このエージェントの overview は design JSON 由来の高品質な内容（Phase 1 で生成）のため、既存 xlsx の overview より常に優先して反映する。sf-design-step3（javadoc 抜粋由来の低品質 overview）は本フラグを指定しないため、既存の高品質 overview を上書きしない（既定で保持される）。
 
 ---
@@ -412,8 +416,8 @@ python "{project_dir}/scripts/python/sf-doc-mcp/cleanup_design_workspace.py" \
 完了報告（sf-doc に返す）はクリーンアップ完了後に行う:
 
 ```
-✅ 機能一覧.xlsx — 1ファイル（{機能数}件）
-✅ 【{feat_id}】{name}.xlsx — {機能数}ファイル（apex / flow / integration 各サブフォルダ）
+✅ 機能一覧.xlsx — 1ファイル（{機能数}件）（Phase 3 が 0 で終わったときだけ）
+✅ 【{feat_id}】{name}.xlsx — {生成できた数}ファイル（apex / flow / integration 各サブフォルダ）
 出力先: {output_dir}
 ```
 

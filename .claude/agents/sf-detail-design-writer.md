@@ -245,6 +245,8 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_detail_design.py" \
 
 > `{source_hash}` は Phase 0.7 で source_hash_checker.py が出力した `hash:XXXX` の値。新規作成・ハッシュなしの場合は空文字で渡す（`--source-hash ""`）。スクリプト側は `_meta.source_hash` と照合して一致なら再生成をスキップする。
 
+0 以外で終わったグループ（既存の設計書の `_meta` が読めず書かずに止めた場合を含む）は生成数に数えず、完了報告の要確認に「{group_id}: 生成失敗 — {エラーの最後の行}」と書く（ファイルは動かさず、Phase 5 の表には入れない）。
+
 出力先: `{output_dir}/【{feature_id}】{name_ja}_詳細設計.xlsx`（他設計書と命名規約を統一）
 
 > `{feature_id}` と `{name_ja}` は generate_detail_design.py が JSON の `group_id` / `name_ja` フィールドから自動設定する。エージェントが個別に展開する必要はない。

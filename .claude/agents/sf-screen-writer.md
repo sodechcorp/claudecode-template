@@ -299,7 +299,7 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_screen_design.py" \
 | Aura | `{output_dir}/aura/` | `【{id}】{name}.xlsx` |
 | Visualforce | `{output_dir}/visualforce/` | `【{id}】{name}.xlsx` |
 
-スクリプトが非ゼロ終了した場合: エラー内容を確認し修正後に再実行する。解決できない場合はエラー内容を完了報告に含めて中断する。
+0 以外で終わったコンポーネント（既存の設計書の `_meta` が読めず書かずに止めた場合を含む）は生成数に数えず、完了報告の要確認に「{id}: 生成失敗 — {エラーの最後の行}」と書く（ファイルは動かさない）。
 
 ---
 
@@ -314,7 +314,7 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_screen_design.py" \
 ## 完了報告
 
 ```
-✅ 画面設計書.xlsx — {件数}ファイル（LWC: X件 / 画面フロー: Y件 / Aura: Z件 / Visualforce: W件）
+✅ 画面設計書.xlsx — {生成できた件数}ファイル（LWC: X件 / 画面フロー: Y件 / Aura: Z件 / Visualforce: W件）
 出力先: {output_dir}
 tmp_dir: {tmp_dir}（{N}件）
 ```
