@@ -711,7 +711,7 @@ python "$(pwd -W)/scripts/python/backlog-xlsx/share_evidence.py" --project-dir "
   ```bash
   python "$(pwd -W)/scripts/python/backlog-xlsx/share_evidence.py" --project-dir "{project_dir}" --issue-id "{issueID}" set-report-dir --path "{入力されたフォルダ}"
   ```
-- 「保存しない」と返された場合: コピーしない（`docs/logs/{issueID}/` にだけ残る）
+- 「保存しない」と返された場合: コピーしない（`docs/logs/{issueID}/` にだけ残る。共有フォルダに保存していないエビデンス.xlsx がある作業場は、/backlog の開始時の片付け〔[backlog.md](backlog.md) Phase 0〕でも消さないので、要らなくなったら手で消す）
 
 copy:
 

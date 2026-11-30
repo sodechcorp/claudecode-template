@@ -75,7 +75,7 @@ tools:
 
 ### Step 2: 課題の記録（cases）と docs/logs/ から対応実績を読込
 
-絞り込んだ過去課題ごとに、まず課題の正式な記録 `docs/knowledge/cases/{過去issueID}.md`（Git に入るので、ほかのメンバーが対応した課題もある。書式は [cases-format.md](../templates/common/cases-format.md)）があれば、`## 症状・要件`・`## 調査・検討の経緯`・`## 採用方針`・`## 却下案・代替案`・`## 教訓・再発防止` を Read し、原因・採用方針・却下案・過去の決定を取る。cases で原因・採用方針が取れた課題は、下の `docs/logs/` を読まない（完了から日数がたった課題の `docs/logs/{課題キー}/` は /backlog の開始時に消える。[backlog.md](../commands/backlog.md) Phase 0「終わった課題の作業場の片付け」）。
+絞り込んだ過去課題ごとに、まず課題の正式な記録 `docs/knowledge/cases/{過去issueID}.md`（Git に入るので、ほかのメンバーが対応した課題もある。書式は [cases-format.md](../templates/common/cases-format.md)）があれば、`## 症状・要件`・`## 調査・検討の経緯`・`## 採用方針`・`## 却下案・代替案`・`## 教訓・再発防止` を Read し、原因・採用方針・却下案・過去の決定を取る（見出し部分の `根本原因:` の値が `[未検証]` で始まる課題は、返す表の原因列の先頭に `[未検証]` を付ける。下の approach-plan.md の `[未検証]` と同じ扱い）。cases で原因・採用方針が取れた課題は、下の `docs/logs/` を読まない（完了から日数がたった課題の `docs/logs/{課題キー}/` は /backlog の開始時に消える。[backlog.md](../commands/backlog.md) Phase 0「終わった課題の作業場の片付け」）。
 
 cases が無い・原因か採用方針が取れない課題は、`docs/logs/{過去issueID}/` 配下の該当ファイルで以下の見出しを Grep してから該当セクションのみ Read する（3ファイル以上は1メッセージで並列 Grep 発行。[共通ルール参照](../CLAUDE.md#中間成果物の分割読込全下流エージェント共通) 方式B。原因・採用方針は本文中盤にあり冒頭+末尾の方式Aでは取りこぼすため）:
 - `investigation.md`: `## 根本原因 / 要件の本質` および `### 原因仮説（多角分析）` → 原因・仮説・調査結果（採用仮説は Phase 1.6 の前の暫定。バグの原因は approach-plan.md の `## 原因・現状` があればそちらを正とする）

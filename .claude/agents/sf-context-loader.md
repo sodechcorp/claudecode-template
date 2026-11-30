@@ -85,7 +85,7 @@ tools:
 | キーワード（マスタ系） | マスタ, ピックリスト, 選択リスト, 商品 | `docs/data/master-data.md` |
 | キーワード（権限系） | 権限, プロファイル, 権限セット, FLS, FieldSecurity, 共有, 見えない, 参照できない, アクセス | `docs/overview/org-profile.md` の権限に当たる節（下記の常時読込と同じファイルなので1件と数える） + `docs/knowledge/sf-standard.md` の共有・FLS・権限評価に当たる節（同上） + `docs/knowledge/pitfalls.md`（先頭150行 Read） |
 | キーワード（工数系） | 工数, effort, 見積, 何時間, calibration | `docs/knowledge/effort-calibration.md`（先頭150行 Read） + `docs/knowledge/global-calibration.md`（先頭100行 Read・存在する場合のみ） + `docs/knowledge/case-index.md`（工数列 Grep） |
-| `[A-Z][A-Z0-9_]+-\d+`（issueID。1文字のキーは手順番号〔`B-1` 等〕と区別できないため拾わない。`docs/logs/*/investigation.md` の Glob で出るフォルダ名・`docs/knowledge/case-index.md` の課題ID列・`docs/knowledge/cases/` のファイル名（`{課題ID}.md`）のどれかにある課題IDと、プロジェクトキー〔`-` より前〕が同じものだけを課題IDとして扱う。課題ID以外の採番〔`FR-036`・`TC-005`・`SA-004` 等〕や `UC-`・`CMP-`・`BR-` は形では区別できないため） | GF-341, LINK-139, SNM-12, INTERNALTASK-674 | `docs/logs/{issueID}/investigation.md`（`^## 課題サマリー` セクションのみ Grep） + `docs/knowledge/cases/{issueID}.md`（課題の正式な記録。`## TL;DR`・`## 採用方針`・`## 教訓・再発防止` セクションのみ。無ければ飛ばす） + `docs/logs/{issueID}/approach-plan.md`（`^## 原因・現状`・`^## 対応方針（結論）` セクションのみ Grep。バグの原因は「原因・現状」を正とする）。それぞれの見出しが無いファイル（旧形式のログ）は[方式A](../CLAUDE.md#中間成果物の分割読込全下流エージェント共通)（冒頭+末尾読み）で読む。**自課題 ID は読込対象から除外**（→ 下記の自課題除外ルール参照） |
+| `[A-Z][A-Z0-9_]+-\d+`（issueID。1文字のキーは手順番号〔`B-1` 等〕と区別できないため拾わない。`docs/logs/*/investigation.md` の Glob で出るフォルダ名・`docs/knowledge/case-index.md` の課題ID列・`docs/knowledge/cases/` のファイル名（`{課題ID}.md`）のどれかにある課題IDと、プロジェクトキー〔`-` より前〕が同じものだけを課題IDとして扱う。課題ID以外の採番〔`FR-036`・`TC-005`・`SA-004` 等〕や `UC-`・`CMP-`・`BR-` は形では区別できないため） | GF-341, LINK-139, SNM-12, INTERNALTASK-674 | `docs/logs/{issueID}/investigation.md`（`^## 課題サマリー` セクションのみ Grep） + `docs/knowledge/cases/{issueID}.md`（課題の正式な記録。`## TL;DR`・`## 採用方針`・`## 教訓・再発防止` セクションのみ。無ければ飛ばす） + `docs/logs/{issueID}/approach-plan.md`（`^## 原因・現状`・`^## 対応方針（結論）` セクションのみ Grep。バグの原因は「原因・現状」を正とする）。作業場 `docs/logs/{issueID}/` は完了から日数がたつと /backlog の開始時の片付けで消えるので、無ければ cases だけを使う（cases の見出し部分の `根本原因:` が `[未検証]` で始まれば、その印を残して返す）。それぞれの見出しが無いファイル（旧形式のログ）は[方式A](../CLAUDE.md#中間成果物の分割読込全下流エージェント共通)（冒頭+末尾読み）で読む。**自課題 ID は読込対象から除外**（→ 下記の自課題除外ルール参照） |
 | キーワード（過去判断・類似課題） | 過去に, 以前, 前回, 同様の, 類似, またか, 再発, よく似た, 決まっている | `docs/decisions.md`（課題に紐づかない判断。先頭200行を Read・降順管理のため最新が先頭） + `docs/knowledge/case-index.md`（症状/要件・関連用語の列をタスクの対象（オブジェクト・機能・症状）を表す語で Grep）→ 一致した語を含む語が別のオブジェクト・機能を指す行（取引先 → 取引先責任者・外部取引先、請求 → 資料請求通知）を除いた行（同じ対象を指す語〔請求 → 請求書・請求指示〕の行は残す）だけの課題ID から `docs/knowledge/cases/{issueKey}.md`（存在すれば最大2件 Read・`## TL;DR` / `## 採用方針` / `## 教訓・再発防止` セクション抽出） |
 | キーワード（変更履歴系） | 変更履歴, changelog, 最近の変更, デプロイ, リリース | `docs/logs/changelog.md`（先頭30行 Read。先頭挿入運用のため直近分が先頭） |
 | キーワード（落とし穴・注意） | 落とし穴, ハマる, ハマった, 気を付ける, 気をつけて, 注意, 地雷, 壊れる, 想定外, 罠 | `docs/knowledge/pitfalls.md`（先頭150行 Read）+ `docs/knowledge/global-pitfalls.md`（先頭100行 Read・存在する場合のみ） |
@@ -211,9 +211,9 @@ tools:
 - {issueID}「{件名}」: {採用方針1行}（誰が決めたか: 【お客様】【担当者】の印・「ClaudeCode の判断」の記載をそのまま残す。記載が無ければ「誰が決めたか不明」）/ {選定理由または注意点}
   → 詳細: docs/knowledge/cases/{issueKey}.md（TL;DR・教訓 — ファイルが存在し Read した場合のみ出力）
 
-### 類似過去課題（docs/logs/ より・現タスク自身の課題は含めない）
+### 類似過去課題（cases／docs/logs/ より・現タスク自身の課題は含めない）
 - {issueID}: 症状={1行} / 原因={1行} / 採用方針={1行}
-  → 詳細: docs/logs/{issueID}/investigation.md
+  → 詳細: docs/knowledge/cases/{issueID}.md（無ければ docs/logs/{issueID}/investigation.md。作業場は完了から日数がたつと片付けで消える）
 
 ### Salesforce 標準仕様（docs/knowledge/sf-standard.md より）
 - {ガバナ制限の数値・トリガ順序・sharing ルール等、今タスクに直接関係する仕様のみ抜粋}
