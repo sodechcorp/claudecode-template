@@ -1,6 +1,6 @@
 # Phase 5 オプションインデックス（テスト）
 
-backlog-tester が Phase 5 の Step 0b で参照する判定情報。11 オプション（横断系 3 件を含む）。
+backlog-tester が Phase 5 の Step 0b で参照する判定情報。
 
 判定の使い方は [_README.md](./_README.md) §Step 0 を参照。
 
