@@ -156,11 +156,14 @@ _SECTION_NAMES = {
 
 
 def _comparable(field: dict) -> tuple:
-    """差分検出に使うフィールド値を tuple 化"""
+    """差分検出に使うフィールド値を tuple 化（選択リスト値は describe で並び順が揺れる標準項目があるので並べ替えて比べる）"""
     keys = ("label", "data_type", "length", "scale", "required", "unique",
             "external_id", "formula", "default_value", "picklist_values",
             "reference_to", "help_text", "description")
-    return tuple(str(field.get(k)) for k in keys)
+    vals = dict(field)
+    if isinstance(vals.get("picklist_values"), list):
+        vals["picklist_values"] = sorted(vals["picklist_values"], key=str)
+    return tuple(str(vals.get(k)) for k in keys)
 
 
 def _summarize(diff: dict) -> str:
