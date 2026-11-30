@@ -275,21 +275,9 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_screen_design.py" \
   --author "{author}"
 ```
 
-既存ファイルがある場合（差分更新）は `--source-file` を追加する:
-```bash
-python "{project_dir}/scripts/python/sf-doc-mcp/generate_screen_design.py" \
-  --input "{tmp_dir}/{api_name}_design.json" \
-  --template "{project_dir}/scripts/python/sf-doc-mcp/プログラム設計書（画面）テンプレート.xlsx" \
-  --output-dir "{output_dir}" \
-  --source-file "{output_dir}/{subfolder}/【{id}】{name}.xlsx" \
-  --version-increment {version_increment} \
-  --source-hash "{source_hash}" \
-  --author "{author}"
-```
-
 > `{source_hash}` は Phase 0.7 で source_hash_checker.py が出力した `hash:XXXX` の値。新規作成・ハッシュなしの場合は空文字で渡す（`--source-hash ""`）。
 
-> **`--source-file` 省略可**: スクリプトが `output_dir` 内を `【{id}】*.xlsx` パターンで自動検出するため、`--source-file` は省略しても問題ない。明示指定する場合のみ追加すること。
+> 既存の設計書（差分更新）はスクリプトが出力先のサブフォルダの `【{id}】*.xlsx` を自動で見つける。`--source-file` を名前で組み立てて渡さない（画面名が前回とずれると存在しないパスになり、更新が止まる）。
 
 出力先サブフォルダ（スクリプトが type フィールドに基づいて自動決定）:
 | 種別 | 出力先 | ファイル名 |

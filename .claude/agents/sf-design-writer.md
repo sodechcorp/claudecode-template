@@ -287,7 +287,7 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_feature_design.py" \
 ```
 
 > `{source_hash}` は Phase 0.7 で source_hash_checker.py が出力した `hash:XXXX` の値。新規作成・ハッシュなしの場合は空文字で渡す（`--source-hash ""`）。
-> **既存ファイルがある場合（更新時）**: `--source-file "{output_dir}/{subfolder}/【{feat_id}】{name}.xlsx"` を追加する（バージョン管理・差分検出に使用）。`{subfolder}` は type による（`apex` / `flow` / `integration`）。初回生成時は省略可（スクリプトが `default=""` で処理）。
+> 既存の設計書（更新時）はスクリプトが出力先のサブフォルダの `【{feat_id}】*.xlsx` を自動で見つける。`--source-file` を名前で組み立てて渡さない（機能名が前回とずれると存在しないパスになり、更新が止まる）。
 
 出力先フォルダとファイル名:
 | 種別 | 出力先サブフォルダ | ファイル名 |
@@ -369,26 +369,26 @@ python {tmp_dir}/check_design_json_count.py
 > - `--force`: 既存ファイルがあっても強制上書きする（バージョンチェックをスキップ）
 
 ```bash
-# 既存ファイルあり（更新）
-python "{project_dir}/scripts/python/sf-doc-mcp/generate_feature_list.py" \
-  --input "{tmp_dir}/feature_list.json" \
-  --output-dir "{feature_list_dir}" \
-  --author "{author}" \
-  --project-name "{project_name}" \
-  --version-increment {version_increment} \
-  --source-file "{feature_list_dir}/機能一覧.xlsx" \
-  --project-dir "{project_dir}" \
-  --update-overview
-
-# 新規作成（初回）
-python "{project_dir}/scripts/python/sf-doc-mcp/generate_feature_list.py" \
-  --input "{tmp_dir}/feature_list.json" \
-  --output-dir "{feature_list_dir}" \
-  --author "{author}" \
-  --project-name "{project_name}" \
-  --version-increment {version_increment} \
-  --project-dir "{project_dir}" \
-  --update-overview
+if [ -f "{feature_list_dir}/機能一覧.xlsx" ]; then
+  python "{project_dir}/scripts/python/sf-doc-mcp/generate_feature_list.py" \
+    --input "{tmp_dir}/feature_list.json" \
+    --output-dir "{feature_list_dir}" \
+    --author "{author}" \
+    --project-name "{project_name}" \
+    --version-increment {version_increment} \
+    --source-file "{feature_list_dir}/機能一覧.xlsx" \
+    --project-dir "{project_dir}" \
+    --update-overview
+else
+  python "{project_dir}/scripts/python/sf-doc-mcp/generate_feature_list.py" \
+    --input "{tmp_dir}/feature_list.json" \
+    --output-dir "{feature_list_dir}" \
+    --author "{author}" \
+    --project-name "{project_name}" \
+    --version-increment {version_increment} \
+    --project-dir "{project_dir}" \
+    --update-overview
+fi
 ```
 
 0 以外で終わったら、完了報告に「✅ 機能一覧.xlsx」を書かず、要確認に「機能一覧: 生成失敗 — {エラーの最後の行}」と書く（ファイルは動かさない）。
