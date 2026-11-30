@@ -413,10 +413,10 @@ async (page) => {
 
 ```bash
 sf data query --target-org "$SF_ALIAS" \
-  -q "SELECT Id, Username, Name, Profile.Name FROM User WHERE Profile.Name = '{プロファイル名}' AND IsActive = true ORDER BY LastLoginDate DESC NULLS LAST"
+  -q "SELECT Id, Username, Name, Email, Contact.Email, Profile.Name FROM User WHERE Profile.Name = '{プロファイル名}' AND IsActive = true ORDER BY LastLoginDate DESC NULLS LAST"
 ```
 
-名前・ユーザー名で指定された相手は Name・Username が一致するものを選ぶ。プロファイルだけで指定された相手は、接続ユーザー（`sf org display --target-org "$SF_ALIAS" --json | python -c "import sys,json; print(json.load(sys.stdin)['result']['username'])"`）以外の先頭を選ぶ（接続ユーザーしか当たらないときは接続ユーザー）。相手を特定できない（名前で指定された相手が当たらない・同じ名前が複数当たる、プロファイルで当たるユーザーがいない）ときは推測で選ばない。メインの会話ならユーザーに1回聞く（パスワード不要）。サブエージェントは聞けないので、その相手での操作を行わず、扱いは呼び出し元の手順に従う。
+`sandbox-alias-check.md`「メール到達安全確認」（Step 2・3。Sandbox でデータを変える操作を行う相手の `Email` と、コミュニティユーザーは `Contact.Email` を照合する）で相手を決めてある指定は、選び直さずそのユーザーを使う。名前・ユーザー名で指定された相手は Name・Username が一致するものを選ぶ。プロファイルだけで指定された相手は、接続ユーザー（`sf org display --target-org "$SF_ALIAS" --json | python -c "import sys,json; print(json.load(sys.stdin)['result']['username'])"`）以外の先頭を選ぶ（接続ユーザーしか当たらないときは接続ユーザー）。相手を特定できない（名前で指定された相手が当たらない・同じ名前が複数当たる、プロファイルで当たるユーザーがいない）ときは推測で選ばない。メインの会話ならユーザーに1回聞く（パスワード不要）。サブエージェントは聞けないので、その相手での操作を行わず、扱いは呼び出し元の手順に従う。
 
 **組織 ID の解決**（Login As 高速パスの `oid` に使用。TC/手順全体で 1 回だけ取得しキャッシュする）:
 
@@ -550,16 +550,16 @@ async (page) => {
 ```bash
 # コミュニティ Contact（外部ユーザー）を SOQL で確認する
 sf data query --target-org "$SF_ALIAS" \
-  -q "SELECT Id, Username, Name, Profile.Name, ContactId, IsActive FROM User
-      WHERE Profile.Name LIKE '%Customer%'
+  -q "SELECT Id, Username, Name, Email, Contact.Email, Profile.Name, ContactId, IsActive FROM User
+      WHERE (Profile.Name LIKE '%Customer%'
          OR Profile.Name LIKE '%コミュニティ%'
          OR Profile.Name LIKE '%Community%'
          OR Profile.Name LIKE '%Partner%'
-         OR Profile.Name LIKE '%Portal%'
+         OR Profile.Name LIKE '%Portal%')
       AND IsActive = true LIMIT 10"
 ```
 
-`ContactId` が存在するユーザーはコミュニティ外部ユーザー。
+`ContactId` が存在するユーザーはコミュニティ外部ユーザー。相手を決めてある指定（上の「実ユーザ名の解決」）は、この一覧から選び直さず `SELECT Id, ContactId FROM User WHERE Username = '{決めた相手の Username}'` の ContactId を使う。
 
 ### コミュニティ Login As 操作手順
 

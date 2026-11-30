@@ -182,7 +182,7 @@ sys.exit(1 if left else 0)
 
 種別 = AnonApex または UI のケース（SOQL の TC で、3-1 の前提の匿名 Apex〔`{No}_setup.apex`・`{No}_setup2.apex`〕を作るものを含む）が1件以上ある場合（＝ Step 3/4 で実データへの DML・匿名Apex 実行・UI 上での登録/更新/削除/承認操作が発生しうる場合）に実施する。それ以外の SOQL のみの場合はスキップする。**判定母集団は今回実際に Step 3/4 で実行する TC（`{target_tc_list}` による差分絞込後の集合。差分再実行モードでない場合は spec 全体）とする**（差分再実行でそれ以外の SOQL の TC のみが対象の回は、spec 全体に AnonApex/UI の TC が存在しても本ステップは不要）。
 
-> [.claude/templates/common/sandbox-alias-check.md](../templates/common/sandbox-alias-check.md) の「メール到達安全確認」「外部システム呼び出しの確認」を Read して実施する（メールは送信処理の有無 → 送信先の判定 → 自動回避 の順で、お客様に届く可能性があり、かつ回避できない場合だけ担当者に確認する。外部システム呼び出しは、接続先が本番と同じ（または特定できない）で、許可された接続先でない場合だけ担当者に確認する。判断を得るまで Step 3/4 に進まない）。自動回避でテストデータ・通知先ユーザーを差し替えた場合は、差し替えた内容を該当 TC の証跡と test-report に記録する。
+> [.claude/templates/common/sandbox-alias-check.md](../templates/common/sandbox-alias-check.md) の「メール到達安全確認」「外部システム呼び出しの確認」を Read して実施する（メールは送信処理の有無 → 送信先の判定 → 自動回避 の順で、お客様に届く可能性があり、かつ回避できない場合だけ担当者に確認する。外部システム呼び出しは、接続先が本番と同じ（または特定できない）で、許可された接続先でない場合だけ担当者に確認する。判断を得るまで Step 3/4 に進まない）。自動回避でテストデータ・通知先ユーザー・Login As の相手を差し替えた場合は、差し替えた内容を該当 TC の証跡と test-report に記録する。送信処理があった回は、送信先の判定で決めた Login As の相手（Login As で操作する TC と相手の指定の読み方は [ui-evidence-runner.md](ui-evidence-runner.md) Step 1「③の判定」・Step 3「実ユーザ名の解決（TC 固有）」。相手を決める指定は、同 Step 3 の「データを変える操作」の基準に当たる TC のもの全部〔ui-evidence-runner が一覧に無い指定で止める TC と同じにする〕）を、Step 4 で `login_as_users` として渡す。
 
 ---
 
@@ -429,6 +429,7 @@ fi
 - `evidence_dir`: `{evidence_dir}`
 - `max_workers_ui`: `{serial}` が true の場合は `1`、それ以外は `{max_workers_ui}`（デフォルト 3）
 - `ui_cases`: `{target_tc_list}` で絞り込んだ UI 種別の TC 情報（No・観点・前提データ準備・実行アクション・テスト手順・期待結果・判定方法・証跡取得・分岐ラベル・**確認ポイント（着眼点）**・**対象画面**〔任意列。詳細は [test-spec-builder.md](test-spec-builder.md) 参照〕）。Step 2 の「後の TC がデータを変える前に取る SOQL」か 3-1 の委譲を分けた間の前提の匿名 Apex で委譲を2回に分けるときは、その回の TC だけを渡す。前提の匿名 Apex の出力（`{log_dir}/tmp/{No}_setup.txt`）に `成功    : False` か `判定: 未確認` の行がある TC は渡さない（Step 2 の末尾で前提未成立か NG になる）。3-3 の冒頭の手順でその TC の前提データの保存の前に控えた値があれば添える（オブジェクト・Id・項目か件数の絞り込み・値か「目印なし」）。その TC の前提の匿名 Apex・依存先の匿名 Apex が作ったレコード（`CREATED_RECORD` の SObject・Id）と `{T}`（`created_since` として）も添える（前の回の同じ値のレコードと分けて開くため）
+- `login_as_users`: Step 1.5 のメール到達安全確認でメールの送信処理があったときだけ渡す（委譲を2回に分けるときは両方に同じ一覧）。送信先の判定で決めた Login As の相手の一覧（元の指定と Username の組。無ければ「なし」。許可ドメイン外のまま残り、担当者がその相手での操作を認めていない指定は入れない）
 
 `ui-evidence-runner` の返却（各 TC の証跡ファイル名・**画面URL**・取得成否・Login As 降格有無）を受け取り、証跡ファイルの存在確認（完了セルフチェック）に使う。**画面URL 列（`ok: true` の行のみ）は `{log_dir}/ui_screen_urls.txt` に `{No}|{観点}|{画面URL}` 形式で追記する**（Phase F で `generate_test_report.py` が目視ハンドオフブロック生成に使う）。**追記は Bash の `>>` で行う（Write ツールでの新規保存は使わない）**。差分再実行モードで一部 TC のみ処理する場合、Write で上書きすると前回 OK 分の画面URLが失われるため、`created_records.txt`（Step 3-4）と同様に既存内容を保持したまま追記する。**ただし単純追記のみだと同一 TC を再実行するたび行が重複するため、追記前に今回処理した TC（`{ui_cases}` の No 一覧）の既存行を除去してから追記する**（TC 単位の dedup）:
 
