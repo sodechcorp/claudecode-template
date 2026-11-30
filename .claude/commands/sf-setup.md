@@ -91,7 +91,7 @@ if ! grep -qxF "$alias" .prod-aliases 2>/dev/null; then
 fi
 ```
 
-> **注意**: 「今どの組織に接続中か」というライブ状態をルート `CLAUDE.md` に固定値で記録しない。接続先は `sf org display` のライブ確認で判定するため、スナップショットを焼き込むと切り替え後に誤判定を起こす。alias と環境（開発/ステージング/本番）の対応表そのものは `CLAUDE.md` の「Salesforce組織情報」セクションに記入してよい（Step 4-2 の案内対象。`setup.sh` の「Sandbox alias 等を記入する」も同じ表を指す）。
+> **注意**: 「今どの組織に接続中か」というライブ状態をルート `CLAUDE.md` に固定値で記録しない。接続先はライブ確認（`SELECT IsSandbox FROM Organization`）で判定するため、スナップショットを焼き込むと切り替え後に誤判定を起こす。alias と環境（開発/ステージング/本番）の対応表そのものは `CLAUDE.md` の「Salesforce組織情報」セクションに記入してよい（Step 4-2 の案内対象。`setup.sh` の「Sandbox alias 等を記入する」も同じ表を指す）。
 
 認証確認後、以下をユーザーに提示する:
 

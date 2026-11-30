@@ -1,6 +1,6 @@
 # 本番 read-only 確認共通手順
 
-本番組織に対して **read-only 操作のみ**を行う前に接続先を確認する。`sandbox-alias-check.md` は Sandbox 強制（`isSandbox:false` で `exit 1`）のため本番を読むこと自体ができない。本テンプレートはその逆で「本番であることを確認した上で read-only のみ許可する」ガード。
+本番組織に対して **read-only 操作のみ**を行う前に接続先を確認する。`sandbox-alias-check.md` は Sandbox 強制（`IsSandbox` が true と確認できなければ `exit 1`）のため本番を読むこと自体ができない。本テンプレートはその逆で「本番であることを確認した上で read-only のみ許可する」ガード。
 
 ## 前提
 
@@ -33,7 +33,7 @@ sf config get target-org --json
 sf org display --json
 ```
 
-`isSandbox` / `alias` / `Username` を読み取る。
+`alias` / `username` を読み取る（本番かどうかは下の「本番判定」で組織から読む。`sf org display --json` は CLI のバージョンにより `isSandbox` を返さない）。
 
 ## 本番エイリアスの特定
 
@@ -48,7 +48,7 @@ sf org display --json
 
 ```bash
 PROD_ALIAS="<上記で特定した本番組織のエイリアス>"
-IS_SANDBOX=$(sf org display --target-org "$PROD_ALIAS" --json | python -c "import sys,json; print(json.load(sys.stdin)['result'].get('isSandbox', False))" 2>/dev/null || echo "unknown")
+IS_SANDBOX=$(sf data query --query "SELECT IsSandbox FROM Organization" --target-org "$PROD_ALIAS" --json 2>/dev/null | python -c "import sys,json; print(json.load(sys.stdin)['result']['records'][0]['IsSandbox'])" 2>/dev/null || echo "unknown")
 if [ "$IS_SANDBOX" = "unknown" ]; then
   echo "WARN: 接続確認に失敗しました。認証切れの可能性があります。sf org login web で再認証してください。"
 elif [ "$IS_SANDBOX" = "True" ]; then

@@ -22,7 +22,7 @@
 | ステージング | `project-stg` | テスト・検証 | — |
 | 本番 | `project-prod` | 本番（Claude は書き込まない。リリースは `/release` の手順で担当者が実行） | `*prod*` ✓ |
 
-> **接続先確認ルール**: 接続先は `sf org display` でセッション中にライブ確認する（固定値をここに書かない）。`isSandbox: false` 接続時のみ DML・デプロイ・force-app 書き込みを禁止する。Sandbox 接続時は DML・テスト・デプロイ可（メールが届きうる操作の前は共通ルール §Sandbox 検証時のメール到達 の確認を通す）。
+> **接続先確認ルール**: 接続先は `SELECT IsSandbox FROM Organization` でセッション中にライブ確認する（固定値をここに書かない）。`IsSandbox` が false（取得できないときを含む）の接続時のみ DML・デプロイ・force-app 書き込みを禁止する。Sandbox 接続時は DML・テスト・デプロイ可（メールが届きうる操作の前は共通ルール §Sandbox 検証時のメール到達 の確認を通す）。
 
 > ⚠️ denyパターン一致が ✓ でない本番 alias を設定した場合は、プロジェクト直下に `.prod-aliases`（1行1 alias、`#` コメント可）を作成しそのエイリアス名を追記すること（例: `gf-main`）。`.claude/hooks/pre-operation.js` が読み込みハードブロックに追加する。`settings.json` の deny ルールへの追記は `/upgrade` で上書きされ消えるため非推奨（`.prod-aliases` はプロジェクト固有ファイルのため `/upgrade` の対象外）。
 

@@ -53,9 +53,9 @@ tools:
 
 `.claude/templates/common/sandbox-alias-check.md` を Read して実施する。
 
-`isSandbox = True` でなければ以下を返して即座に中止する:
+Sandbox 判定が FATAL なら以下を返して即座に中止する:
 ```
-[FATAL] 接続先が Sandbox ではありません。本番への操作は禁止されています。
+[FATAL] 接続先が Sandbox と確認できません。本番への操作は禁止されています。
 sf config set target-org <sandbox-alias> で Sandbox に切り替えてください。
 ```
 

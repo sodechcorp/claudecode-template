@@ -10,11 +10,11 @@ Apex デバッグログを取得・解析し、バグの発生箇所・例外内
 
 ### Step 1: 前提確認
 
-1. Sandbox 接続を確認する:
+1. Sandbox 接続を確認する: [sandbox-alias-check.md](../../common/sandbox-alias-check.md) の「Sandbox 判定」を `SF_ALIAS` に `<sandbox-alias>` を入れて行い、OK であること。FATAL（本番・確認できない）では Step 2 以降（TraceFlag 設定・再現）を実行しない
    ```bash
    sf org display --target-org <sandbox-alias> --json
    ```
-   - `isSandbox: true` であること。本番（false）では Step 2 以降（TraceFlag 設定・再現）を実行しない
+   - 接続ユーザーの `username` を読む（Step 2 で使う）
    - alias が不明な場合: `sf config list --json` で `target-org` を確認する
    
 2. 既存ログの確認（直近ログがあれば再現前に取得を試みる）。症状が出た組織で見る:

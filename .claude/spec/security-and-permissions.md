@@ -10,7 +10,7 @@ hook（`pre-operation.js`）が起動できない・失敗した・30秒で終�
 
 ## 本番組織接続時の絶対ルール
 
-`sf org display` で `isSandbox: false` の場合は以下を **絶対に実行しない**（ユーザー指示があっても解除不可）。DML / デプロイ / force-app 書き込みの直前に `sf org display` でライブ確認する（毎メッセージではなく操作直前の1回）:
+接続先が本番（`SELECT IsSandbox FROM Organization` が false。取得できないときを含む）の場合は以下を **絶対に実行しない**（ユーザー指示があっても解除不可）。DML / デプロイ / force-app 書き込みの直前に [sandbox-alias-check.md](../templates/common/sandbox-alias-check.md) の「Sandbox 判定」でライブ確認する（毎メッセージではなく操作直前の1回）:
 
 - DML 操作（`sf data create/update/delete/upsert/import/bulk/resume`・Apex 匿名 DML・`sf api request rest` の GET 以外・`sf api request graphql` の mutation）
 - Apex 匿名実行（`sf apex run`・`sf api request rest` の Tooling API `executeAnonymous`）・テストの実行（`sf apex run test`・`sf logic run test`）・`sf apex tail log`（TraceFlag を作る）

@@ -34,7 +34,7 @@ echo "$CACHE_CHECK"
 
 > Sandbox 判定手順: [.claude/templates/common/sandbox-alias-check.md](../templates/common/sandbox-alias-check.md) を Read して実施。
 
-本番組織（isSandbox=false）への接続が検出された場合は**即座に中止**し、ユーザーに Sandbox 認証を案内する。
+Sandbox 判定が FATAL（本番・確認できない）なら**即座に中止**し、ユーザーに Sandbox 認証を案内する。
 
 **（MISS だった場合のみ）実施が成功したらキャッシュに書き込む**（後続の Step 2 `soql_evidence.py` ・ Step 3 `anon_apex_runner.py` が再確認を省略できるようにする。書き込み失敗は本処理を止めない）:
 

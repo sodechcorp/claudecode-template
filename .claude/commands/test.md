@@ -106,19 +106,16 @@ fi
 # 変数（SF_ALIAS 等）を後続ステップと共有する制約上、意図的にインライン複製している。
 # 共通テンプレート改修時は本ブロックとの整合を確認すること（test.md は同テンプレートの
 # 「参照元エージェント」一覧にも記載済み）。
-# 判定条件の isSandbox OR instanceUrl は test.md 固有の拡張（共通テンプレートは isSandbox のみ）。
-# 2026-06-23 導入時から意図的に付与されており、削除の要否は根拠不明のため現状維持。
 SF_ALIAS=$(sf config get target-org --json | python -c "import sys,json; print(json.load(sys.stdin)['result'][0]['value'])" 2>/dev/null || echo "")
-SF_ORG_JSON=$(sf org display --target-org "$SF_ALIAS" --json 2>/dev/null)
-IS_SANDBOX=$(echo "$SF_ORG_JSON" | python -c "import sys,json; d=json.load(sys.stdin)['result']; print(d.get('isSandbox')==True or 'sandbox.my.salesforce.com' in d.get('instanceUrl',''))" 2>/dev/null || echo "false")
+IS_SANDBOX=$(sf data query --query "SELECT IsSandbox FROM Organization" --target-org "$SF_ALIAS" --json 2>/dev/null | python -c "import sys,json; print(json.load(sys.stdin)['result']['records'][0]['IsSandbox'])" 2>/dev/null || echo "unknown")
 if [ "$IS_SANDBOX" != "True" ]; then
-  echo "[FATAL] 接続先が Sandbox ではありません ($SF_ALIAS). 本番への操作は禁止されています。"
+  echo "[FATAL] 接続先が Sandbox と確認できません ($SF_ALIAS, IsSandbox=$IS_SANDBOX). 本番への操作は禁止されています。"
   exit 1
 fi
 echo "OK: Sandbox 接続確認済み ($SF_ALIAS)"
 
 # 4.5. instanceUrl の取得（目視ハンドオフのレコードURL組み立て用。accessToken を含まないため出力可）
-INSTANCE_URL=$(echo "$SF_ORG_JSON" | python -c "import sys,json; print(json.load(sys.stdin)['result'].get('instanceUrl',''))" 2>/dev/null || echo "")
+INSTANCE_URL=$(sf org display --target-org "$SF_ALIAS" --json 2>/dev/null | python -c "import sys,json; print(json.load(sys.stdin)['result'].get('instanceUrl',''))" 2>/dev/null || echo "")
 
 # 4.6. Sandbox判定キャッシュへの書き込み（本ステップの確認結果を後続の auto-evidence-runner Step0 /
 # soql_evidence.py / anon_apex_runner.py が再利用できるようにする。実測11～20秒重複の一部を解消。

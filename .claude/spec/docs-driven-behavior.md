@@ -59,7 +59,7 @@
 ### 「デプロイして」
 1. `docs/logs/changelog.md` で最近の変更を確認
 2. 対象のメタデータを確認
-3. デプロイコマンドを提示（**本番〔`sf org display` で `isSandbox: false`〕へは Claude はデプロイしない。本番リリースは `/release` の手順で担当者が実行する**）
+3. デプロイコマンドを提示（**本番〔`IsSandbox` が false〕へは Claude はデプロイしない。本番リリースは `/release` の手順で担当者が実行する**）
    - alias の `*prod*` / `*production*` 一致（`.claude/spec/security-and-permissions.md`）と `.prod-aliases`（ルート `CLAUDE.md` の組織情報）は hook の補助判定
 
 ### スコープ外の依頼

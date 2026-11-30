@@ -8,7 +8,7 @@
 
 ## 1. instanceUrl の取得（token を含まない組織ベースURL）
 
-`sandbox-alias-check.md` の Sandbox 判定で既に `sf org display --target-org "$SF_ALIAS" --json` を実行済みの場合はその結果を使い回す（二重実行しない）。未取得の場合のみ以下を実行:
+`sandbox-alias-check.md` の Sandbox 判定で既に `INSTANCE_URL` を取得済みの場合はその値を使い回す（二重実行しない）。未取得の場合のみ以下を実行:
 
 ```bash
 INSTANCE_URL=$(sf org display --target-org "$SF_ALIAS" --json | python -c "import sys,json; print(json.load(sys.stdin)['result'].get('instanceUrl',''))" 2>/dev/null || echo "")

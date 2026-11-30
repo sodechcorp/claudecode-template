@@ -103,21 +103,17 @@ def assert_sandbox(alias: str, cache_path: str = "") -> str:
     )
     try:
         org_info = json.loads(result.stdout)["result"]
-        if "isSandbox" in org_info:
-            is_sandbox = org_info.get("isSandbox", False)
-        else:
-            # 一部の sf CLI バージョンは org display の JSON に isSandbox を
-            # 含めない。その場合は Organization.IsSandbox を直接 SOQL で確認する
-            # （本番誤操作防止のフォールバック。記憶・楽観判定はしない）。
-            q = subprocess.run(
-                [SF_BIN, "data", "query", "--target-org", alias,
-                 "--query", "SELECT IsSandbox FROM Organization", "--result-format", "json"],
-                capture_output=True, text=True, encoding="utf-8", errors="replace"
-            )
-            q_data = json.loads(q.stdout)
-            is_sandbox = q_data["result"]["records"][0]["IsSandbox"]
+        # Sandbox かは組織から直接読む（org display は CLI のバージョンにより isSandbox を
+        # 返さない。CLI の控えの値〔sf org list の isSandbox〕は今の組織と食い違った例がある）。
+        q = subprocess.run(
+            [SF_BIN, "data", "query", "--target-org", alias,
+             "--query", "SELECT IsSandbox FROM Organization", "--result-format", "json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace"
+        )
+        q_data = json.loads(q.stdout)
+        is_sandbox = q_data["result"]["records"][0]["IsSandbox"] is True
     except (json.JSONDecodeError, KeyError, IndexError):
-        raise SystemExit(f"[FATAL] org display 失敗 ({alias}). Sandbox 確認ができません。")
+        raise SystemExit(f"[FATAL] Sandbox 確認に失敗 ({alias})（org display か IsSandbox の問い合わせ）。")
 
     if not is_sandbox:
         raise SystemExit(

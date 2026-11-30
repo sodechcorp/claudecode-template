@@ -124,7 +124,11 @@ sf config get target-org
 sf org display --json
 ```
 
-`isSandbox`・`Username`・`alias` を読み取る。
+```bash
+sf data query --query "SELECT IsSandbox FROM Organization" --json
+```
+
+`username`・`alias` と、問い合わせの `IsSandbox` を読み取る（`sf org display --json` は CLI のバージョンにより `isSandbox` を返さない）。
 
 **取得に失敗した場合（sf CLI 未認証・組織未接続等）**: エラー内容をユーザーに提示し、「接続組織を確認できません。`sf org login web --alias <alias>` 等で認証済みの組織を指定してください」とテキストで依頼してから次に進む（自動リトライ・推測での続行はしない）。
 

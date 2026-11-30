@@ -13,7 +13,7 @@
 
    対象オブジェクトの件数を本番と Sandbox で並べる（本番は investigation.md の「データ量分析」「本番データ参照」の件数、無ければ本番で COUNT。`option-prod-select-reference` 準拠・許可不要）。Sandbox が本番より桁で少ないとき、または本番を読めないときは、大量件数のシナリオの判定に `[要確認: 本番データ未確認]` を付ける（Sandbox の件数で測った値は、本番の件数での時間・ガバナ使用量を表さない）。
 
-2. Sandbox でパフォーマンス計測を実施する（Apex のログの取り方は [option-apex-debug-log.md](option-apex-debug-log.md) の Step 1 の 1.（isSandbox の確認）と Step 2〜5 のとおり。Step 1 の 2. の既存ログは変更前の処理のログなので計測値に使わない。TraceFlag・DebugLevel を Tooling API で置き、計測する処理は Tooling API の executeAnonymous で実行し、終わったら TraceFlag を片付ける。`sf apex run` で実行したログはレベルが `APEX_CODE,DEBUG;APEX_PROFILING,INFO` に固定され `SOQL_EXECUTE_BEGIN`・`SOQL_EXECUTE_END` が出ないので、SOQL 1件ごとの行数・時間には使わない〔1 トランザクションの SOQL の総件数・CPU 時間は `LIMIT_USAGE_FOR_NS` に出るので読める〕）:
+2. Sandbox でパフォーマンス計測を実施する（Apex のログの取り方は [option-apex-debug-log.md](option-apex-debug-log.md) の Step 1 の 1.（Sandbox 判定）と Step 2〜5 のとおり。Step 1 の 2. の既存ログは変更前の処理のログなので計測値に使わない。TraceFlag・DebugLevel を Tooling API で置き、計測する処理は Tooling API の executeAnonymous で実行し、終わったら TraceFlag を片付ける。`sf apex run` で実行したログはレベルが `APEX_CODE,DEBUG;APEX_PROFILING,INFO` に固定され `SOQL_EXECUTE_BEGIN`・`SOQL_EXECUTE_END` が出ないので、SOQL 1件ごとの行数・時間には使わない〔1 トランザクションの SOQL の総件数・CPU 時間は `LIMIT_USAGE_FOR_NS` に出るので読める〕）:
 
    **Apex 実行時間**:
    - Apex デバッグログで `EXECUTION_FINISHED` の時間を確認する

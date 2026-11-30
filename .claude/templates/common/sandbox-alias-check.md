@@ -15,18 +15,19 @@ fi
 
 ## Sandbox 判定
 
+組織から直接読む（`sf org display --json` は CLI のバージョンにより `isSandbox` を返さず、`sf org list --json` の `isSandbox` は今の組織と食い違うことがある）。
+
 ```bash
-SF_ORG_JSON=$(sf org display --target-org "$SF_ALIAS" --json 2>/dev/null)
-IS_SANDBOX=$(echo "$SF_ORG_JSON" | python -c "import sys,json; print(json.load(sys.stdin)['result'].get('isSandbox', False))" 2>/dev/null || echo "false")
+IS_SANDBOX=$(sf data query --query "SELECT IsSandbox FROM Organization" --target-org "$SF_ALIAS" --json 2>/dev/null | python -c "import sys,json; print(json.load(sys.stdin)['result']['records'][0]['IsSandbox'])" 2>/dev/null || echo "unknown")
 if [ "$IS_SANDBOX" != "True" ]; then
-  echo "FATAL: 接続先が Sandbox ではありません ($SF_ALIAS). 本番への操作は禁止されています。"
+  echo "FATAL: 接続先が Sandbox と確認できません ($SF_ALIAS, IsSandbox=$IS_SANDBOX). 本番への操作は禁止されています。"
   exit 1
 fi
 echo "OK: Sandbox 接続確認済み ($SF_ALIAS)"
 
-# instanceUrl（accessToken を含まない組織ベースURL）も同じ JSON から取得しておく。
+# instanceUrl（accessToken を含まない組織ベースURL）も取得しておく。
 # 目視確認ハンドオフ（レコードURL組み立て）に使う。詳細: visual-confirmation-handoff.md
-INSTANCE_URL=$(echo "$SF_ORG_JSON" | python -c "import sys,json; print(json.load(sys.stdin)['result'].get('instanceUrl',''))" 2>/dev/null || echo "")
+INSTANCE_URL=$(sf org display --target-org "$SF_ALIAS" --json 2>/dev/null | python -c "import sys,json; print(json.load(sys.stdin)['result'].get('instanceUrl',''))" 2>/dev/null || echo "")
 echo "INSTANCE_URL=$INSTANCE_URL"
 ```
 
@@ -169,6 +170,6 @@ Sandbox 操作（sf apex run test / sf project deploy / SOQL 等）の直前に�
 
 > 実データへの DML・匿名Apex 実行・UI 上での書き込み操作を行うエージェントは、当該操作の直前に「メール到達安全確認」「外部システム呼び出しの確認」も実施する（実施するエージェントは各セクション末尾の一覧）。
 >
-> **例外（インライン複製）**: `test.md` の Phase A は「エイリアス取得」「Sandbox 判定」のロジックを Read 参照ではなく意図的にインライン複製している（Phase A 全体が単一 bash フェンスのハーネス直接実行で、後続ステップと `SF_ALIAS` 等の変数を共有する構成のため）。判定条件に `instanceUrl` による OR 条件を独自に追加している点も含め、本テンプレートを改修する際は `test.md` 側との整合を確認すること。
+> **例外（インライン複製）**: `test.md` の Phase A は「エイリアス取得」「Sandbox 判定」のロジックを Read 参照ではなく意図的にインライン複製している（Phase A 全体が単一 bash フェンスのハーネス直接実行で、後続ステップと `SF_ALIAS` 等の変数を共有する構成のため）。本テンプレートを改修する際は `test.md` 側との整合を確認すること。
 
 **`INSTANCE_URL` の再利用**: ユーザーへの目視確認ハンドオフ（レコードURL・画面URLの提示）が必要なエージェントは、ここで取得済みの `INSTANCE_URL` をそのまま使う（再取得しない）。組み立て方・出力フォーマットは [visual-confirmation-handoff.md](visual-confirmation-handoff.md) を参照。
