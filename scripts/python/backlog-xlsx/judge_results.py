@@ -448,6 +448,64 @@ def _result_scope(content: str) -> str:
 _UNCONFIRMED_RE = re.compile(r"^判定\s*[:：]\s*未確認(.*)$", re.MULTILINE)
 
 
+def _screen_error_result(content: str, kiki: str, apex_last):
+    """テキスト証跡の Salesforce エラー画面・ログイン画面の検知（最終ガード）。当たらなければ None。
+    観点・クエリ・実行コードに書いた文言は探さない（_evidence_outputs）。全回が成功した匿名 Apex の証跡は画面ではないため、
+    debug 出力の文言（catch した例外・入力規則のメッセージ等）は期待どおりのエラーか決められず、画面エラーにせず AI 判定に回す"""
+    sf_err = _detect_sf_error(_evidence_outputs(content), kiki)
+    if not sf_err:
+        return None
+    if apex_last is not None and re.search(r"^成功\s*:\s*True", content, re.MULTILINE) \
+            and not re.search(r"^成功\s*:\s*False|^判定\s*[:：]\s*NG", content, re.MULTILINE):
+        return _ai_pending(f"匿名 Apex の debug 出力に Salesforce のエラー文言「{sf_err}」があります。期待結果どおりの"
+                           "エラー（catch した例外・入力規則のメッセージ等）か、期待しないエラーかを判定してください。"
+                           "期待しないエラーで、原因がテスト側（前提データ・テストコード・実行ユーザー）なら NG の ng_type は"
+                           "「未実行」、実装かテスト側かを証跡から決められなければ「画面エラー」（要調査）にしてください",
+                           f"AI判定待ち（debug にエラー文言「{sf_err[:20]}」）")
+    return {"ok": False, "actual": f"画面エラー検出（{sf_err}）",
+            "reason": f"Salesforce のエラー画面が撮影されています（「{sf_err}」を検出）。"
+                       "操作手順・前提データを見直してください",
+            "ng_type": "画面エラー"}
+
+
+def _self_check_result(content: str, scope: str, apex_code: str, kiki: str, judge_method: str):
+    """匿名 Apex の自己検証出力（auto-evidence-runner Step 3-1: 結果を取り直して比較した結果。NG項目数=）での判定。
+    自己検証の出力が無いとき・期待結果が `例外なし` だけで匿名 Apex が成功しているとき（例外の有無で判定する）は None。
+    期待結果が例外なし系で照らせる値（=・N件・判定語でない引用符の値）が無いのに NG なら、期待結果の外を比べた CHECK の
+    可能性があるため AI 判定に回す。
+    例外の文字列では NG にしない（未処理の例外は anon_apex_runner.py が「判定: NG」の証跡にし、catch した例外が
+    期待どおりかは CHECK が比べる。例外を確かめる TC はコードや debug に例外の型名が出る）。全項目一致でも catch が
+    あれば、期待しない例外を catch して確認項目が途中で止まった可能性があるため AI 判定に回す"""
+    m_self = re.search(r"NG項目数=(\d+)\s*/\s*(\d+)", scope)
+    if not m_self:
+        return None
+    ran_ok = re.search(r"^成功\s*:\s*True|Executed successfully\.", content, re.MULTILINE | re.IGNORECASE)
+    if int(m_self.group(1)) > 0 and _mentions_no_error(kiki, judge_method) \
+            and not (re.search(r"[=＝]|\d+\s*件", kiki)
+                     or any(not _mentions_no_error(q, "") for q in re.findall(r"[「『]([^」』]+)[」』]", kiki))):
+        return _ai_pending("期待結果は例外なし系で照らせる値が無いのに、自己検証の出力に NG があります。CHECK の確認項目が"
+                           "観点・期待結果の範囲かを見て判定してください", "AI判定待ち（例外なし系・自己検証 NG）")
+    if ran_ok and _expects_no_error(kiki):
+        return None
+    ng_c, total_c = int(m_self.group(1)), int(m_self.group(2))
+    if ng_c == 0 and total_c > 0:
+        m_err = re.search(r"((?:FATAL_ERROR|System\.\w+Exception).{0,80})", scope)
+        if m_err or re.search(r"\bcatch\s*\(", apex_code, re.IGNORECASE):
+            caught = f"debug 出力に例外（{m_err.group(1)[:60]}）が出ています" if m_err else "実行コードが例外を catch しています"
+            return _ai_pending(f"自己検証は全{total_c}項目一致だが、{caught}。期待結果どおりの例外を確かめたものか、"
+                               "期待しない例外を catch して確認項目が途中で止まっていないかを判定してください"
+                               "（CHECK が try の外にあり、debug 出力の CHECK 行の数が期待結果の確認項目の数〔NG項目数= の分母ではない〕と一致すれば止まっていない）",
+                               "AI判定待ち（自己検証一致・例外/catch あり）")
+        return {"ok": True, "actual": f"AnonApex 自己検証 全{total_c}項目一致", "reason": ""}
+    if total_c == 0:
+        return _ai_pending("匿名 Apex の自己検証が0項目でした。期待結果に照らして実行ログを判定してください",
+                           "AI判定待ち（自己検証0項目）")
+    ng_lines = re.findall(r"CHECK\|([^\n]*\|NG)", scope)
+    detail = ng_lines[0][:80] if ng_lines else f"NG項目数={ng_c}"
+    return {"ok": False, "actual": f"AnonApex 自己検証 NG {ng_c}/{total_c}項目",
+            "reason": f"期待値と不一致: {detail}"}
+
+
 def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: str) -> dict:
     """1証跡ファイルを判定し {"ok": bool|None, "actual": str, "reason": str} を返す。"""
 
@@ -538,22 +596,10 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
     apex_code, scope, apex_last = _split_apex_evidence(content)
 
     # Salesforce エラー画面検知（最終ガード）。UI の DOM スナップショット .txt が
-    # PNG を介さず単独で判定対象になるケース（PNG なし・txt のみ）を含めてここでも検知する。
-    # 観点・クエリ・実行コードに書いた文言は探さない（_evidence_outputs）。全回が成功した匿名 Apex の証跡は画面ではないため、
-    # debug 出力の文言（catch した例外・入力規則のメッセージ等）は期待どおりのエラーか決められず、画面エラーにせず AI 判定に回す
-    sf_err = _detect_sf_error(_evidence_outputs(content), kiki)
-    if sf_err and apex_last is not None and re.search(r"^成功\s*:\s*True", content, re.MULTILINE) \
-            and not re.search(r"^成功\s*:\s*False|^判定\s*[:：]\s*NG", content, re.MULTILINE):
-        return _ai_pending(f"匿名 Apex の debug 出力に Salesforce のエラー文言「{sf_err}」があります。期待結果どおりの"
-                           "エラー（catch した例外・入力規則のメッセージ等）か、期待しないエラーかを判定してください。"
-                           "期待しないエラーで、原因がテスト側（前提データ・テストコード・実行ユーザー）なら NG の ng_type は"
-                           "「未実行」、実装かテスト側かを証跡から決められなければ「画面エラー」（要調査）にしてください",
-                           f"AI判定待ち（debug にエラー文言「{sf_err[:20]}」）")
-    if sf_err:
-        return {"ok": False, "actual": f"画面エラー検出（{sf_err}）",
-                "reason": f"Salesforce のエラー画面が撮影されています（「{sf_err}」を検出）。"
-                           "操作手順・前提データを見直してください",
-                "ng_type": "画面エラー"}
+    # PNG を介さず単独で判定対象になるケース（PNG なし・txt のみ）を含めてここでも検知する
+    r_err = _screen_error_result(content, kiki, apex_last)
+    if r_err:
+        return r_err
 
     # JSON SOQL 証跡（sf data query --json の出力）: 件数判定
     if content.strip().startswith("{"):
@@ -618,36 +664,11 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
     # 匿名 Apex の自己検証出力（auto-evidence-runner Step 3-1: 結果を取り直して比較した結果）は
     # 値照合・「例外なし」より先に判定する（期待結果の文言そのものは証跡に出ないため、値照合に回すと偽 NG になる）。
     # 期待結果が `例外なし` だけの TC は比較出力を作らない決まり（auto-evidence-runner Step 3-1）なので、一致・0項目で
-    # 匿名 Apex が成功していれば下の分岐で判定する。期待結果が例外なし系で照らせる値（=・N件・判定語でない引用符の値）が
-    # 無いのに NG なら、期待結果の外を比べた CHECK の可能性があるため AI 判定に回す。
-    # 例外の文字列では NG にしない（未処理の例外は anon_apex_runner.py が「判定: NG」の証跡にし、catch した例外が
-    # 期待どおりかは CHECK が比べる。例外を確かめる TC はコードや debug に例外の型名が出る）。全項目一致でも catch が
-    # あれば、期待しない例外を catch して確認項目が途中で止まった可能性があるため AI 判定に回す
-    m_self = re.search(r"NG項目数=(\d+)\s*/\s*(\d+)", scope)
+    # 匿名 Apex が成功していれば下の分岐で判定する（_self_check_result が None を返す）
+    r_self = _self_check_result(content, scope, apex_code, kiki, judge_method)
+    if r_self:
+        return r_self
     ran_ok = re.search(r"^成功\s*:\s*True|Executed successfully\.", content, re.MULTILINE | re.IGNORECASE)
-    if m_self and int(m_self.group(1)) > 0 and _mentions_no_error(kiki, judge_method) \
-            and not (re.search(r"[=＝]|\d+\s*件", kiki)
-                     or any(not _mentions_no_error(q, "") for q in re.findall(r"[「『]([^」』]+)[」』]", kiki))):
-        return _ai_pending("期待結果は例外なし系で照らせる値が無いのに、自己検証の出力に NG があります。CHECK の確認項目が"
-                           "観点・期待結果の範囲かを見て判定してください", "AI判定待ち（例外なし系・自己検証 NG）")
-    if m_self and not (ran_ok and _expects_no_error(kiki)):
-        ng_c, total_c = int(m_self.group(1)), int(m_self.group(2))
-        if ng_c == 0 and total_c > 0:
-            m_err = re.search(r"((?:FATAL_ERROR|System\.\w+Exception).{0,80})", scope)
-            if m_err or re.search(r"\bcatch\s*\(", apex_code, re.IGNORECASE):
-                caught = f"debug 出力に例外（{m_err.group(1)[:60]}）が出ています" if m_err else "実行コードが例外を catch しています"
-                return _ai_pending(f"自己検証は全{total_c}項目一致だが、{caught}。期待結果どおりの例外を確かめたものか、"
-                                   "期待しない例外を catch して確認項目が途中で止まっていないかを判定してください"
-                                   "（CHECK が try の外にあり、debug 出力の CHECK 行の数が期待結果の確認項目の数〔NG項目数= の分母ではない〕と一致すれば止まっていない）",
-                                   "AI判定待ち（自己検証一致・例外/catch あり）")
-            return {"ok": True, "actual": f"AnonApex 自己検証 全{total_c}項目一致", "reason": ""}
-        if total_c == 0:
-            return _ai_pending("匿名 Apex の自己検証が0項目でした。期待結果に照らして実行ログを判定してください",
-                               "AI判定待ち（自己検証0項目）")
-        ng_lines = re.findall(r"CHECK\|([^\n]*\|NG)", scope)
-        detail = ng_lines[0][:80] if ng_lines else f"NG項目数={ng_c}"
-        return {"ok": False, "actual": f"AnonApex 自己検証 NG {ng_c}/{total_c}項目",
-                "reason": f"期待値と不一致: {detail}"}
 
     # 期待結果が「例外なく完了すること」だけ（`例外なし`）の匿名 Apex 証跡は、値照合より先に例外の有無で判定する
     # （値照合に回すと「例外なし」という文言自体が証跡に無いため偽 NG になる。値を併記した期待結果は、自己検証の出力が
@@ -814,9 +835,30 @@ def _transition_hit(exp: str, content: str) -> bool:
     return _scope_contains(exp, content, scope)
 
 
-def _judge_transition(tc: dict, after_txts: list, evidence_dir: str) -> dict:
+def _before_txts(evidence_dir: str, no: str) -> list:
+    """前後比較の before の .txt（before/{No}_*.txt。サムネイルは除く）。"""
+    before_dir = os.path.join(os.path.dirname(os.path.abspath(evidence_dir)), "before")
+    if not os.path.isdir(before_dir):
+        return []
+    return [os.path.join(before_dir, fname) for fname in sorted(os.listdir(before_dir))
+            if "_resized." not in fname and _tc_prefix_match(fname, no) and fname.lower().endswith(".txt")]
+
+
+def _transition_expected(kiki: str) -> tuple:
+    """前後比較の期待結果「before:初期値 / after:変更後値」を（before の値, after の値）に分ける（末尾の括弧書きの注記は除く）。"""
+    m_before_exp = re.search(r"(?:before|変更前)\s*[:：]\s*(.+?)(?:\s*/\s*(?:after|変更後)\s*[:：]|$)",
+                             kiki, re.IGNORECASE)
+    m_after_exp  = re.search(r"(?:after|変更後)\s*[:：]\s*(.+)", kiki, re.IGNORECASE)
+    exp_before = _strip_trailing_annotation(m_before_exp.group(1).strip()) if m_before_exp else ""
+    exp_after  = _strip_trailing_annotation(m_after_exp.group(1).strip())  if m_after_exp  else kiki
+    return exp_before, exp_after
+
+
+def _judge_transition(tc: dict, after_txts: list, evidence_dir: str, before_txts: list = None,
+                      check_after: bool = True) -> dict:
     """F-7: 状態遷移前後比較判定(判定方法に「前後比較」を含むケース専用)。
-    before/{No}_*.txt と after/{soql|apex|screen}/{No}_*.txt を突き合わせる。
+    before/{No}_*.txt と after/{soql|apex|screen}/{No}_*.txt を突き合わせる（before_txts を渡せばその .txt だけと比べる。
+    check_after=False は before だけを比べる＝after の証跡が全部ほかの検査で判定済みのとき）。
     期待結果の形式: 「before:初期値 / after:変更後値」（例: before:未送信 / after:送信済）"""
     no = tc.get("No", "")
     kiki = tc.get("期待結果", "").strip()
@@ -825,34 +867,25 @@ def _judge_transition(tc: dict, after_txts: list, evidence_dir: str) -> dict:
     kiki = re.sub(r"`+", "", kiki).strip()
 
     # 期待結果を before: / after: で分解
-    m_before_exp = re.search(r"(?:before|変更前)\s*[:：]\s*(.+?)(?:\s*/\s*(?:after|変更後)\s*[:：]|$)",
-                             kiki, re.IGNORECASE)
-    m_after_exp  = re.search(r"(?:after|変更後)\s*[:：]\s*(.+)", kiki, re.IGNORECASE)
-    exp_before = _strip_trailing_annotation(m_before_exp.group(1).strip()) if m_before_exp else ""
-    exp_after  = _strip_trailing_annotation(m_after_exp.group(1).strip())  if m_after_exp  else kiki
+    exp_before, exp_after = _transition_expected(kiki)
 
     # before .txt を収集（before/ ディレクトリ）
-    before_dir = os.path.join(os.path.dirname(os.path.abspath(evidence_dir)), "before")
-    before_txts = []
-    if os.path.isdir(before_dir):
-        for fname in sorted(os.listdir(before_dir)):
-            if "_resized." in fname:
-                continue
-            if _tc_prefix_match(fname, no) and fname.lower().endswith(".txt"):
-                before_txts.append(os.path.join(before_dir, fname))
+    if before_txts is None:
+        before_txts = _before_txts(evidence_dir, no)
 
     # after DOM .txt を確認
-    after_ok = False
+    after_ok = not check_after
     after_actual = ""
-    for fpath in after_txts:
-        if exp_after and _transition_hit(exp_after, _read_text_evidence(fpath)):
-            after_ok = True
-            after_actual = f"after:「{exp_after[:20]}」あり"
-            break
-    if not after_txts:
-        after_actual = "after DOM 証跡なし"
-    elif not after_ok:
-        after_actual = f"after:「{exp_after[:20]}」なし"
+    if check_after:
+        for fpath in after_txts:
+            if exp_after and _transition_hit(exp_after, _read_text_evidence(fpath)):
+                after_ok = True
+                after_actual = f"after:「{exp_after[:20]}」あり"
+                break
+        if not after_txts:
+            after_actual = "after DOM 証跡なし"
+        elif not after_ok:
+            after_actual = f"after:「{exp_after[:20]}」なし"
 
     # before DOM .txt を確認（.txt が無い場合は PNG のみ＝参考のみ・判定は after のみで行う）
     before_ok = True
@@ -866,21 +899,54 @@ def _judge_transition(tc: dict, after_txts: list, evidence_dir: str) -> dict:
                 break
         if not before_ok:
             before_actual = f"before:「{exp_before[:20]}」なし"
-    elif not before_txts:
+    elif not before_txts and not _before_txts(evidence_dir, no):  # before の .txt はあるが全部ほかの検査で判定済み、なら出さない
         before_actual = "before DOM 未取得（PNG のみ・参考）"
 
     ok = after_ok and before_ok
     actual_parts = [p for p in [before_actual, after_actual] if p]
     actual = " / ".join(actual_parts) if actual_parts else "証跡不足"
     reason = ""
-    if not after_txts:
+    if check_after and not after_txts:
         reason = "after の .txt の証跡がありません（状態遷移が未確認）"
     elif not after_ok:
         reason = f"after に「{exp_after[:30]}」が見つかりません（状態遷移が未確認）"
     elif not before_ok:
         reason = f"before に「{exp_before[:30]}」が見つかりません（初期状態が未確認）"
     # after の .txt が無い（照らす証跡が無い）のは証跡の側の不備で、実装の NG（ng_type 空）にしない
-    return {"ok": ok, "actual": actual, "reason": reason, "ng_type": "" if after_txts else "未実行"}
+    return {"ok": ok, "actual": actual, "reason": reason, "ng_type": "" if after_txts or not check_after else "未実行"}
+
+
+def _transition_results(tc: dict, kiki: str, judge_method: str, after_txts: list, evidence_dir: str) -> list:
+    """前後比較の TC の証跡ごとの判定（AND 評価に渡す）。before/after の値の照合（_judge_transition）より先に、
+    judge_single_evidence と同じ検査を掛ける:
+    - after・before の .txt の Salesforce エラー画面・ログイン画面（当たった証跡は値の照合に使わない）。before は、期待した
+      before の値が写っていれば当てない（実装前の画面がエラー状態の TC の before〔Phase3 Before参照〕は正しい証跡）
+    - after の匿名 Apex の証跡の自己検証の出力（NG項目数=）。CHECK 行は「期待={after の値}」を必ず出すため、値の照合では
+      自己検証が NG でも after の値が見つかる。自己検証の出力がある証跡は自己検証の結果で判定し、値の照合に使わない
+    残った after・before の .txt（DOM・SOQL・自己検証の出力が無い匿名 Apex）を before/after の値で照合する
+    （after が残らなくても、before が残っていれば before だけ照合する）。"""
+    no = tc.get("No", "")
+    exp_before, _exp_after = _transition_expected(kiki)
+    results, rest, rest_before, judged_after = [], [], [], 0
+    for fpath in after_txts + _before_txts(evidence_dir, no):
+        is_after = fpath in after_txts
+        content = _read_text_evidence(fpath)
+        apex_code, scope, apex_last = _split_apex_evidence(content)
+        r = _screen_error_result(content, kiki, apex_last)
+        if r is not None and not is_after and exp_before and _transition_hit(exp_before, content):
+            r = None
+        if r is None and is_after and apex_last is not None:
+            r = _self_check_result(content, scope, apex_code, kiki, judge_method)
+        if r is not None:
+            results.append(r)
+            judged_after += is_after
+        else:
+            (rest if is_after else rest_before).append(fpath)
+    if rest or not judged_after:
+        results.append(_judge_transition(tc, rest, evidence_dir, rest_before))
+    elif rest_before and exp_before:
+        results.append(_judge_transition(tc, [], evidence_dir, rest_before, check_after=False))
+    return results
 
 
 def _add_other_ngs(result: dict, ngs: list) -> dict:
@@ -892,6 +958,30 @@ def _add_other_ngs(result: dict, ngs: list) -> dict:
         result["reason"] = (result["reason"] or result.get("actual") or "理由の記載なし") \
             + f"（他の証跡の NG: {' / '.join(others)[:200]}）"
     return result
+
+
+def _combine_results(results: list) -> dict:
+    """証跡ごとの判定の AND 評価: 全証跡 OK で OK（NG > AI 判定待ち > OK の優先順位）。"""
+    ng_results   = [r for r in results if r.get("ok") is False]
+    skip_results = [r for r in results if r.get("ok") is None]
+    ok_results   = [r for r in results if r.get("ok") is True]
+
+    if ng_results:
+        # 最初の NG の理由と ng_type を採用し、2件目以降の NG の理由を足す（分類は最初の NG のまま）
+        ng = ng_results[0]
+        actuals = " / ".join(r["actual"] for r in results)
+        return _add_other_ngs({"ok": False, "actual": actuals, "reason": ng["reason"], "ng_type": ng.get("ng_type", "")},
+                              ng_results[1:])
+
+    if skip_results:
+        # ok: None は AI 判定待ちとして伝播（要手動は judge_case 冒頭で返すためここには来ない）
+        actuals = " / ".join(r["actual"] for r in skip_results)
+        reasons = " / ".join(r.get("reason", "") for r in skip_results if r.get("reason"))
+        return {"ok": None, "ai": True, "actual": actuals, "reason": reasons}
+
+    # 全件 OK
+    actuals = " / ".join(r["actual"] for r in ok_results)
+    return {"ok": True, "actual": actuals, "reason": ""}
 
 
 def _allows_before(tc: dict) -> bool:
@@ -947,8 +1037,8 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
     # 「判定: 未確認」の証跡（auto-evidence-runner 3-3b・実行できなかった TC の扱い、ui-evidence-runner が付ける）は
     # 期待との不一致（実装バグ）ではないため、判定方法によらず TC を未実行に倒す（自動修正ループに入れない）。
     # 他の証跡の NG は未確認の証跡に依存して起きていることがある（データを作る匿名 Apex が動かなかった等）ので、
-    # 分類は未実行のまま、下で残りの証跡を判定して理由に足す（前後比較は after の .txt のどれかで判定するため、
-    # 未確認の証跡を除いた残りの結果は意味を持たず、すぐ返す）
+    # 分類は未実行のまま、下で残りの証跡を判定して理由に足す（前後比較の値の照合は after の .txt のどれかの一致で
+    # OK にするため、未確認の証跡を除いた残りの結果は意味を持たず、すぐ返す）
     unconfirmed = {}
     for fpath in all_files:
         if fpath.lower().endswith(".txt"):
@@ -966,7 +1056,7 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
         after_txts = [f for f in all_files if f.lower().endswith(".txt")
                       and os.path.normcase(os.path.dirname(os.path.abspath(f))) != before_dir]
         # 匿名 Apex の実行失敗の証跡（anon_apex_runner.py の「成功    : False」。auto-evidence-runner が前提の匿名 Apex の
-        # 失敗を写したものを含む）があれば、その証跡で判定する（前後比較は after のどれかの一致で OK にするため、
+        # 失敗を写したものを含む）があれば、その証跡で判定する（前後比較の値の照合は after のどれかの一致で OK にするため、
         # 変更が取り消されて値が変わらない TC を OK にしないよう、一致を見る前に返す）
         failed = [f for f in after_txts
                   if (re.search(r"^匿名 Apex 実行証跡", _read_text_evidence(f), re.MULTILINE)
@@ -974,7 +1064,7 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
                   or re.search(r"^SOQL 証跡（実行失敗）", _read_text_evidence(f), re.MULTILINE)]
         if failed:
             return judge_single_evidence(failed[0], kiki, judge_method, no)
-        return _judge_transition(tc, after_txts, evidence_dir)
+        return _combine_results(_transition_results(tc, kiki, judge_method, after_txts, evidence_dir))
 
     # PNG は内部で同名の .txt（DOM スナップショット）を参照して判定するため、
     # そのペア txt は除外する。ただしそれ以外の txt（複合種別 "UI + SOQL" 等で
@@ -1023,27 +1113,7 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
     if not results:
         return {"ok": False, "actual": "", "reason": f"判定可能な証跡ファイルがありません (No: {no})", "ng_type": "未実行"}
 
-    # AND 評価: 全分岐 OK で OK（NG > SKIP > OK の優先順位）
-    ng_results   = [r for r in results if r.get("ok") is False]
-    skip_results = [r for r in results if r.get("ok") is None]
-    ok_results   = [r for r in results if r.get("ok") is True]
-
-    if ng_results:
-        # 最初の NG の理由と ng_type を採用し、2件目以降の NG の理由を足す（分類は最初の NG のまま）
-        ng = ng_results[0]
-        actuals = " / ".join(r["actual"] for r in results)
-        return _add_other_ngs({"ok": False, "actual": actuals, "reason": ng["reason"], "ng_type": ng.get("ng_type", "")},
-                              ng_results[1:])
-
-    if skip_results:
-        # ok: None は AI 判定待ちとして伝播（要手動は judge_case 冒頭で返すためここには来ない）
-        actuals = " / ".join(r["actual"] for r in skip_results)
-        reasons = " / ".join(r.get("reason", "") for r in skip_results if r.get("reason"))
-        return {"ok": None, "ai": True, "actual": actuals, "reason": reasons}
-
-    # 全件 OK
-    actuals = " / ".join(r["actual"] for r in ok_results)
-    return {"ok": True, "actual": actuals, "reason": ""}
+    return _combine_results(results)
 
 
 # ── main ──────────────────────────────────────────────────────────────────────
