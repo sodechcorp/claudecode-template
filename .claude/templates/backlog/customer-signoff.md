@@ -14,8 +14,9 @@
 
 - **backlog-releaser.md Step 3.7 の責務**: 種別別の要否判定（下記表）と確認対象（🔎 目視確認のご案内ブロック）を `pending-signoff.md` に**記録するのみ**。チャットへのリマインド文言出力はしない。
 - **実際のリマインドは `/test` の完了報告が出す**: `/test` の総合判定が PASS または 条件付きPASS（要確認: 受入基準再確認で指摘あり）で確定した時点で、`pending-signoff.md` を読み、下記の文言でユーザーにリマインドする。FAIL（NG 残存）の間はリマインドしない（修正・再テストが先）。
+- **管理画面操作（`deploy_route` = `manual-operation`）は `/test` を通らない**ので、`/backlog` Phase 6 の管理画面操作の引き渡しで、Sandbox で操作したステップがあり、担当者から確認事項（manual-operation-steps.md）に問題が無い（締めの「完了」を含む）と聞いた時点で、`pending-signoff.md` があれば `/test` の完了報告と同じ要否別の文言でリマインドする（確認対象はその確認事項。全ステップを飛ばしたときは出さず、要否が必須なら `/release` で確かめる）。
 
-**保守ポータルの課題の例外**（investigation.md の頭書き `issue_source: portal`）: お客様への確認の依頼は、決まった時点で返信の下書きとして保守ポータルに渡す（`/test` の完了で Sandbox で見てもらう依頼、`/release` の完了で本番で確かめてもらう依頼。どちらも確認待ち。完了にするのは担当者。送るのは担当者。[issue-source.md](../common/issue-source.md) §4）。Backlog の課題は、下のとおり今のまま投稿も起案もしない。
+**保守ポータルの課題の例外**（investigation.md の頭書き `issue_source: portal`）: お客様への確認の依頼は、決まった時点で返信の下書きとして保守ポータルに渡す（`/test` の完了〔管理画面操作は上の時点〕で Sandbox で見てもらう依頼、`/release` の完了で本番で確かめてもらう依頼。どちらも確認待ち。完了にするのは担当者。送るのは担当者。[issue-source.md](../common/issue-source.md) §4）。Backlog の課題は、下のとおり今のまま投稿も起案もしない。
 
 **Claude は Backlog コメントを投稿しない・お客様向け文面を勝手に起案して提示しない**。お客様向け文面の起案が必要な場合はユーザーから明示依頼があった時のみ、チャットでテキスト提示する（投稿はユーザーが手動。書式は CLAUDE.md「Output Format」の「お客様宛ての文面」= 表・見出しを使わない Backlog コメント形式。確認用のレコード URL・エビデンスのスクショを添える場合の書き方も同じ行に従う）。※ PreToolUse hook で技術的にハードブロック済み。
 

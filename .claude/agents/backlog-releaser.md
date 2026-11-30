@@ -296,16 +296,16 @@ Sandbox 判定が失敗（接続切れ・alias 未設定）した場合は操作
 
 > ルール定義: [.claude/templates/backlog/customer-signoff.md](../templates/backlog/customer-signoff.md) を参照
 
-**Claude はお客様向け Backlog コメントを投稿しない**（保守ポータルの課題の返信の下書きは `/test`・`/release` のメインの会話が渡す。本エージェントは渡さない）。Claude の責務は以下のみ:
+**Claude はお客様向け Backlog コメントを投稿しない**（保守ポータルの課題の返信の下書きは `/test`・`/release`〔管理画面操作は `/backlog` Phase 6 の引き渡し〕のメインの会話が渡す。本エージェントは渡さない）。Claude の責務は以下のみ:
 
 1. Phase 1.6 の再現テスト結果エビデンス（Before/After 対）が `hypothesis-verification.md`（証跡保存先: `docs/logs/{issueID}/repro`）に保存されていることを確認
-2. **（2026-09-15変更）この時点ではチャットにリマインドを出さない**: `/test` の網羅的テストがまだ実行されておらず、動作未検証のままお客様確認を促すのは早すぎるため（詳細: [customer-signoff.md §リマインドを出すタイミング](../templates/backlog/customer-signoff.md)）。代わりに `{issue_type}` に応じた要否（下記の3区分。判定基準は customer-signoff.md の表と同一）と、Step 2a-5 で生成済みの「🔎 目視確認のご案内」ブロックへの参照を `docs/logs/{issueID}/pending-signoff.md` に記録するのみに留める:
+2. **（2026-09-15変更）この時点ではチャットにリマインドを出さない**: `/test` の網羅的テスト（管理画面操作は担当者の操作と確認事項の確認）がまだで、動作未検証のままお客様確認を促すのは早すぎるため（詳細: [customer-signoff.md §リマインドを出すタイミング](../templates/backlog/customer-signoff.md)）。代わりに `{issue_type}` に応じた要否（下記の3区分。判定基準は customer-signoff.md の表と同一）と、Step 2a-5 で生成済みの「🔎 目視確認のご案内」ブロック（管理画面操作は manual-operation-steps.md の「確認事項」）への参照を `docs/logs/{issueID}/pending-signoff.md` に記録するのみに留める:
    - **バグ**、または権限・FLS・レイアウト・RecordType・共有ルール変更を含む「追加要望」「その他」: 要否 = 必須
    - **追加要望**（権限等変更を含まない場合）: 要否 = UAT実施予定がある場合のみ
    - **その他**（権限等変更を含まない場合）: 要否 = 任意（リマインド省略可）
 3. **サイン取得の報告を待たずに Step 3.8 以降へ進む**（ブロッキングしない。「サイン取得＝業務上の完了条件」と「本セッションの完了条件」は別物として扱う）:
    - **この時点で既にユーザーから「サイン取得済み」「サイン不要」の報告がある場合**: そのまま本 Step の 4. へ進む（pending-signoff.md は作成しない）
-   - **まだ報告がない場合**（通常はこちら）: `docs/logs/{issueID}/pending-signoff.md` に「対象: {issue_type} / 要否: {上記3区分} / 確認対象（目視確認のご案内へのリンク）/ リマインド未実施」を記録する。Step 4 完了報告の「残作業」には実行を促す文言ではなく「[ ] お客様確認サイン（`/test` の総合判定確定後にリマインドされます）」とだけ記載する（今すぐの行動を求めない）
+   - **まだ報告がない場合**（通常はこちら）: `docs/logs/{issueID}/pending-signoff.md` に「対象: {issue_type} / 要否: {上記3区分} / 確認対象（目視確認のご案内へのリンク。管理画面操作は manual-operation-steps.md の「確認事項」）/ リマインド未実施」を記録する。Step 4 完了報告の「残作業」には実行を促す文言ではなく「[ ] お客様確認サイン（`/test` の総合判定確定後〔管理画面操作は操作の引き渡しで確認事項を確かめた後〕にリマインドされます）」とだけ記載する（今すぐの行動を求めない）
 4. ユーザーから報告を受けた場合（本 Step 内・別セッションのいずれでも）、`pending-signoff.md` が存在すれば削除する（対応完了のため）。
 
 ---
@@ -472,7 +472,7 @@ children:
 ### 残作業
 - [ ]（Sandbox 接続の場合）`/test {issueID}` で網羅テストを実施する
 - [ ]（管理画面操作の場合）管理画面操作手順書（docs/logs/{issueID}/manual-operation-steps.md）に従い担当者が Sandbox で操作を実施する（この後 backlog.md 側がステップごとに逐次提示する）
-- [ ]（`pending-signoff.md` がある場合）お客様確認サイン（`/test` の総合判定確定後にリマインドされます。Step 3.7 参照）
+- [ ]（`pending-signoff.md` がある場合）お客様確認サイン（`/test` の総合判定確定後〔管理画面操作は操作の引き渡しで確認事項を確かめた後〕にリマインドされます。Step 3.7 参照）
 - [ ]（approach-plan.md「### 今回対象外とする要求・入口」が「なし」以外の場合）お客様に、要望から外した点と理由を伝える（[CLAUDE.md §要望への対応範囲の取捨選択](../CLAUDE.md#要望への対応範囲の取捨選択全エージェント共通) 5.）: {要求・入口} — {理由}（1件1行で転記。お客様向けの文面は依頼があった場合のみ起案する — customer-signoff.md）
 - [ ] 本番反映が必要な場合は /release {issueID} を実行する
 - 上記以外に残作業が無ければ「残作業なし」と記載する

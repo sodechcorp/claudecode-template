@@ -87,6 +87,7 @@ Backlog には今までどおり何も書かない（hook が止める）。ポ�
 | `/backlog` Phase 2（問い合わせ）で回答が決まったとき | 返信の下書き（回答。`status`＝`WAITING_CUSTOMER`）・対応の案「回答の作成」 |
 | `/backlog` Phase 5 の PASS | 対応の案「実装と確認」 |
 | `/backlog` Phase 6 の終わり | 対応の案「Sandbox への反映」（管理画面の操作のときは「操作手順の作成」） |
+| `/backlog` Phase 6 の管理画面の操作の引き渡しで、Sandbox で操作し、確認事項に問題が無いと聞いたとき | お客さんの確認が要る課題（`pending-signoff.md` がある）は、Sandbox で見てもらう依頼の返信の下書き（`/test` の終わりと同じ。中身は manual-operation-steps.md の確認事項を元に。管理画面の操作は `/test` を通らない） |
 | `/test` の終わり（総合判定が PASS・条件付き PASS） | 対応の案「テスト・証跡」。お客さんの確認が要る課題（`pending-signoff.md` がある）は、Sandbox で見てもらう依頼の返信の下書き（`status`＝`WAITING_CUSTOMER`。メールの件名は「ご確認をお願いします」。ポータルの古い版〔件名が「対応が完了しました」〕では `WAITING_ANSWER`） |
 | `/release` で手順書を作ったとき | 対応の案「本番の準備」 |
 | `/release` で担当者が本番に出したと言ったとき | 本番で確かめてもらう依頼の返信の下書き（`status`＝`WAITING_CUSTOMER`） |
