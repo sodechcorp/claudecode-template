@@ -66,7 +66,7 @@ grep -n -A 10 -B 10 "<エラー文言の固有部分>" <Step 2 でヒットし�
 
 ### Step 4: Sandbox での条件再現
 
-Step 3 で特定した条件を使って、Sandbox で故意にエラーを再現できるか匿名 Apex（データの作成・更新を含む。実行前の確認と rollback は [backlog-investigator.md](../../../agents/backlog-investigator.md)「調査原則」の「Sandbox のデータは変えずに確かめる」のとおり）で確認する（`option-apex-debug-log` と組み合わせると効果的）。画面側の処理（LWC・Aura・Visualforce の表示、画面フローの画面、重複ルールの Allow＋Alert の警告）や操作ユーザーの権限で決まる条件と、レコードトリガーフローの非同期パス・スケジュール済みパス、時間ベースワークフロー・プロセスビルダーのスケジュール済みアクションで出るエラーは匿名 Apex では再現できないため、再現しなくても発生源から外さない（バグは Phase 1.6 が画面で再現する）。
+Step 3 で特定した条件を使って、Sandbox で故意にエラーを再現できるか匿名 Apex（データの作成・更新を含む。実行前の確認と rollback は [backlog-investigator.md](../../../agents/backlog-investigator.md)「調査原則」の「Sandbox のデータは変えずに確かめる」のとおり）で確認する（`option-apex-debug-log` と組み合わせると効果的）。画面側の処理（LWC・Aura・Visualforce の表示、画面フローの画面、重複ルールの Allow＋Alert の警告）や操作ユーザーの権限で決まる条件と、レコードトリガーフローの非同期パス・スケジュール済みパス、時間ベースワークフロー・プロセスビルダーのスケジュール済みアクション・エスカレーションルールのアクションで出るエラーは匿名 Apex では再現できないため、再現しなくても発生源から外さない（バグは Phase 1.6 が画面で再現する）。
 
 ## 出力
 

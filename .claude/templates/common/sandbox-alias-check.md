@@ -40,7 +40,7 @@ echo "INSTANCE_URL=$INSTANCE_URL"
 
 ### Step 1: メール送信処理の有無
 
-今回実行する操作が起動する処理（test-spec の実行アクション、`investigation.md`「## スコープ」に挙がった処理＝実行経路・保存時に連動するトリガー/フロー、変更対象ファイル）について、以下を `force-app/` から Grep する（大文字小文字を区別しない）。「## スコープ」は時期で中身が違う: Phase 3 より前（Phase 1.6 の再現確認等）は「方針決定前に読んだ処理」と、名前・起動条件だけ挙げた「方針決定後に全量読むもの」の**両方**が対象（後者は名前で force-app のファイルを特定して中身を Grep する）。Phase 3 より後は「### スコープ内の全量読込（Phase 3）」も対象。どの時期でも、今回の操作で保存するオブジェクトのトリガー・レコードトリガーフロー・ワークフロー・承認プロセスが「## スコープ」に無ければ、force-app から Grep で洗い出して対象に加える（安全側）:
+今回実行する操作が起動する処理（test-spec の実行アクション、`investigation.md`「## スコープ」に挙がった処理＝実行経路・保存時に連動するトリガー/フロー、変更対象ファイル）について、以下を `force-app/` から Grep する（大文字小文字を区別しない）。「## スコープ」は時期で中身が違う: Phase 3 より前（Phase 1.6 の再現確認等）は「方針決定前に読んだ処理」と、名前・起動条件だけ挙げた「方針決定後に全量読むもの」の**両方**が対象（後者は名前で force-app のファイルを特定して中身を Grep する）。Phase 3 より後は「### スコープ内の全量読込（Phase 3）」も対象。どの時期でも、今回の操作で保存するオブジェクトのトリガー・レコードトリガーフロー・ワークフロー・承認プロセス・下の表のルール（自動レスポンス・割り当て・エスカレーション）が「## スコープ」に無ければ、force-app から Grep で洗い出して対象に加える（安全側）:
 
 | 種類 | 検出パターン |
 |---|---|
@@ -49,19 +49,21 @@ echo "INSTANCE_URL=$INSTANCE_URL"
 | ワークフロー・メールアラート | `*.workflow-meta.xml` の `<alerts>`（起動条件が今回の操作に該当するもの） |
 | 承認プロセス | `*.approvalProcess-meta.xml`（申請・承認・却下で通知が飛ぶ） |
 | 自動レスポンス | `*.autoResponseRules-meta.xml`（ケース・リードの作成時） |
+| 割り当てルール | `*.assignmentRules-meta.xml` の `<template>`（割り当て先への通知。割り当てルールを使う保存のとき） |
+| エスカレーションルール | `*.escalationRules-meta.xml` の `<notifyCaseOwner>true</notifyCaseOwner>` / `<notifyTo>` / `<notifyEmail>` / `<assignedToTemplate>`（ケースの保存から規定の時間の後に送られる。保存を確定する操作では対象） |
 
-組織の地図があれば、Grep の前に `python scripts/python/sf-lineage/lineage.py save <操作で保存するオブジェクト>` を引く。保存で動く処理（そこから呼ぶクラス・フローの分も3段まで）と、書き込み・積み上げ集計で波及した先のオブジェクトの保存で動く処理のうち、メールを送るものに ✉ が付く（親への積み上げの先のワークフローが送るメールなど、Grep で見落としやすい連鎖も出る）。✉ の付いた処理は「該当あり」の候補にして Step 2 に進む。承認プロセス・自動レスポンスの通知は `save` には出ないので、上の表の Grep で確かめる。地図に ✉ が無くても Grep は省かない（地図は候補。[option-lineage-map.md](../backlog/options/option-lineage-map.md)）
+組織の地図があれば、Grep の前に `python scripts/python/sf-lineage/lineage.py save <操作で保存するオブジェクト>` を引く。保存で動く処理（そこから呼ぶクラス・フローの分も3段まで）と、書き込み・積み上げ集計で波及した先のオブジェクトの保存で動く処理のうち、メールを送るものに ✉ が付く（親への積み上げの先のワークフローが送るメールなど、Grep で見落としやすい連鎖も出る）。✉ の付いた処理は「該当あり」の候補にして Step 2 に進む。承認プロセス・自動レスポンス・割り当てルール・エスカレーションルールの通知は `save` には出ないので、上の表の Grep で確かめる。地図に ✉ が無くても Grep は省かない（地図は候補。[option-lineage-map.md](../backlog/options/option-lineage-map.md)）
 
 - **該当なし** → 「メール送信処理なし」と記録し、確認なしで進む
-- 保存時に連動するフロー・承認プロセスが force-app に取得されていない可能性がある場合（`investigation.md`「## スコープ」で組織側に存在を確認済みのものが force-app に無い等）は、「該当あり」として Step 2 に進む（安全側）
+- 保存時に連動するフロー・承認プロセス・上の表のルールが force-app に取得されていない可能性がある場合（`investigation.md`「## スコープ」で組織側に存在を確認済みのものが force-app に無い等）は、「該当あり」として Step 2 に進む（安全側）
 
 ### Step 2: 送信先の判定
 
 送信処理がある場合、今回のテストで送信先になりうるアドレスを洗い出す:
 
 - テストで使うレコードのメール項目（取引先責任者・リード・Email 型のカスタム項目）
-- 通知先ユーザー（承認者・レコード所有者・キュー／公開グループのメンバー・メールアラートの受信者設定）
-- メールアラート・Apex に直接書かれたアドレス
+- 通知先ユーザー（承認者・レコード所有者・キュー／公開グループのメンバー・メールアラートの受信者設定・割り当て先・エスカレーションの通知先）。アドレスは推し量らず Sandbox から読む: ユーザーは `SELECT Id, Email FROM User WHERE Id IN (...)`、ルールの `<assignedTo>`（`<assignedToType>` が User のもの）・`<notifyTo>` に書かれた名前はユーザー名（Sandbox では末尾に Sandbox 名が付くので、force-app の名前の末尾に別の Sandbox 名が付いていれば外して `Username LIKE '{名前}%'`）、キュー（`<assignedToType>` が Queue）は DeveloperName で引き（`SELECT Id, Email, DoesSendEmailToMembers FROM Group WHERE Type = 'Queue' AND DeveloperName = '{名前}'`）、キュー・公開グループのメンバーは `SELECT UserOrGroupId FROM GroupMember WHERE GroupId = '{Id}'` でたどる。LIKE で複数のユーザーが引けたときは全員を照合し（1人でも許可ドメイン外なら外）、引けない通知先は許可ドメイン外として扱う
+- メールアラート・Apex・エスカレーションの `<notifyEmail>` に直接書かれたアドレス
 
 各アドレスを **許可ドメイン** と照合する:
 - 既定: `sodech.com`、および末尾が `.invalid`（Sandbox 作成時に付与される無効化サフィックス）
