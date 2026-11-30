@@ -111,7 +111,7 @@ cat1/2/3 の差分更新フェーズおよび sf-org-analyst の横断補完フ�
 | ユーザー総数・プロファイル別人数 | `org-profile.md`（cat1 Phase 1-2 実測） | requirements・その他本文 |
 | レポート/ダッシュボード件数 | `data/reports-dashboards.md` 本文テーブル | data/_index.md・org-profile |
 | オブジェクト総数（カスタム/標準別） | `catalog/custom/`・`catalog/standard/` のファイル数（分類定義は cat2 Phase 1「オブジェクト分類定義」） | `catalog/_index.md` 種別集計・`catalog/_data-model.md` 全体統計・`org-profile.md` 構成サマリ |
-| case 詳細件数・増分件数 | `knowledge/cases/*.md` の実ファイル数（Glob）／ `knowledge/case-index.md` の実エントリ数 | `docs/_README.md` の case 索引記載・増分件数 |
+| case 詳細件数・増分件数 | `knowledge/cases/*.md` の実ファイル数（Glob。`_` で始まる `_README.md` は除く）／ `knowledge/case-index.md` の実エントリ数 | `docs/_README.md` の case 索引記載・増分件数 |
 
 **優先順位**: 専用集計ファイル > 個別定義書の集計テーブル > プロズ/用途欄/所見欄。同一ファイル内は 集計テーブル > 本文。
 
