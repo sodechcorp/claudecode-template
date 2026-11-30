@@ -599,9 +599,9 @@ async (page) => {
   // 例: CopyQuoteByCustomer フローを起動する場合
   //   await page.goto(currentUrl.replace('/s/', '/s/') + '?flowName=CopyQuoteByCustomer');
   // before（/test ではスクショはエビデンスの TC だけ・DOM は前後比較の TC だけ — ui-evidence-runner.md Step 1「エビデンスの TC」）
-  await page.screenshot({path: '/絶対パス/evidence/before/{No}_before.png', fullPage: true, animations: 'disabled', scale: 'css'});
+  await page.screenshot({path: '/絶対パス/evidence/before/{No}_xxx_before.png', fullPage: true, animations: 'disabled', scale: 'css'});
   const beforeText = await getPageText(page);
-  const beforeSaved = await saveText(page, beforeText, '/絶対パス/evidence/before/{No}_before.txt');
+  const beforeSaved = await saveText(page, beforeText, '/絶対パス/evidence/before/{No}_xxx_before.txt');
   // （フロー操作）
   await page.screenshot({path: '/絶対パス/evidence/after/screen/{No}_xxx.png', fullPage: true, animations: 'disabled', scale: 'css'});
   const afterText = await getPageText(page);

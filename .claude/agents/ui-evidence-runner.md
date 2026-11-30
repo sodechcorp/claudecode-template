@@ -121,7 +121,7 @@ mkdir -p "{evidence_dir}/after/screen"
 mkdir -p "{evidence_dir}/before"
 ```
 
-今回の `{ui_cases}` の TC の前の回の証跡（`after/screen/` と `before/` の `{No}_` で始まるファイル）を消す（名前が今回と違うと残って今回の証跡と一緒に判定され、今回撮れなかった TC は前の回の証跡で判定されるため。前の回の分は auto-evidence-runner が退避済み）。1件ずつ消し、1件が消せなくても残りを続け、最後に残ったファイルを出す:
+今回の `{ui_cases}` の TC の前の回の証跡（`after/screen/` の `{No}_` で始まるファイルと、`before/` の `{No}_` で始まり `_before.` を含むこのエージェントの before。`before/` のほかのファイルは auto-evidence-runner が委譲の前（委譲を2回に分けたときはその間）に取った SOQL の before で、前の回の分は auto-evidence-runner の Step 1 が消している）を消す（名前が今回と違うと残って今回の証跡と一緒に判定され、今回撮れなかった TC は前の回の証跡で判定されるため。前の回の分は auto-evidence-runner が退避済み）。1件ずつ消し、1件が消せなくても残りを続け、最後に残ったファイルを出す:
 ```bash
 python -c "
 import glob, os, sys
@@ -130,7 +130,7 @@ if not (os.path.isdir(sys.argv[1]) and os.path.isdir(sys.argv[2])):
     print('[FATAL] 証跡のフォルダが見つかりません:', sys.argv[1], sys.argv[2])
     sys.exit(2)
 def ls():
-    return [f for no in nos for d in sys.argv[1:3] for f in glob.glob(os.path.join(glob.escape(d), glob.escape(no) + '_*'))]
+    return [f for no in nos for d, pat in ((sys.argv[1], '_*'), (sys.argv[2], '_*_before.*')) for f in glob.glob(os.path.join(glob.escape(d), glob.escape(no) + pat))]
 for f in ls():
     try:
         os.remove(f)
@@ -182,7 +182,7 @@ for f in ls():
 
 ## Step 1.5: frontdoor 認証（ログイン）
 
-`playwright-sf-screen-ops.md` の「frontdoor 認証」に従い `FRONTDOOR_URL` を取得し（alias は `{alias}` を使う）、すぐ同節のログイン用のコードブロックで `page` を開いて着地を確かめる（下の `--path` はこの取得の前に決める）。以後の Step 2A・2B・3 はこの `page` のセッションを使い、`FRONTDOOR_URL` を開き直さない（1回しか開けない）。ログインできていなければ、画面操作（Login As を含む）を行わず、UI TC ごとに `{evidence_dir}/after/screen/{No}_{観点サニタイズ}.txt` を `printf '%s\n' '判定: 未確認 — 画面にログインできず（{理由}）、結果を確認していない' > "{その .txt}"` で書き（前回の証跡が残っていても `judge_results.py` が理由付きの NG〔未実行〕にする）、NG（備考に `[ログイン未完了: {理由}]`）にして返す（Login As 不可の要手動にしない）。
+`playwright-sf-screen-ops.md` の「frontdoor 認証」に従い `FRONTDOOR_URL` を取得し（alias は `{alias}` を使う）、すぐ同節のログイン用のコードブロックで `page` を開いて着地を確かめる（下の `--path` はこの取得の前に決める）。以後の Step 2A・2B・3 はこの `page` のセッションを使い、`FRONTDOOR_URL` を開き直さない（1回しか開けない）。ログインできていなければ、画面操作（Login As を含む）を行わず、UI TC ごとに `{evidence_dir}/after/screen/{No}_{観点サニタイズ}.txt` を `printf '%s\n' '判定: 未確認 — 画面にログインできず（{理由}）、結果を確認していない' > "{その .txt}"` で書き（`{理由}` は1行にし、`'` は「」に置き換える。前回の証跡が残っていても `judge_results.py` が理由付きの NG〔未実行〕にする）、NG（備考に `[ログイン未完了: {理由}]`）にして返す（Login As 不可の要手動にしない）。
 
 **`--path` 最適化（テスト時短・任意。判定できなければ省略してよい）**: Step 1 の分類結果でグループ②（逐次）に 1 件以上 TC がある場合のみ判定する（グループ①は各 TC が個別 URL へ直接遷移するため対象外。グループ③は Login As 遷移を別途挟むため対象外）。グループ②の 1 件目 TC の `対象画面` 列が空でなく、`docs/knowledge/test-prerequisites.md`（「基盤手順の読込」節の read-before で存在すれば読込済み）§ 1 の「対象画面」列に同名の既知エントリがあり、かつ「URL（コミュニティ/組織）」列が `/` 始まりの相対パスを記載している場合、その値を `--path` に渡す。一致なし・値が空欄・グループ②が 0 件のいずれかに該当する場合は `--path` を省略する（この場合は現状と同じ動作になるだけで、退行にはならない）。
 
