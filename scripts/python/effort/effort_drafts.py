@@ -24,8 +24,12 @@ from datetime import date
 from pathlib import Path
 
 
-# 課題キー（GF-12・LINK_MS-3）の形。キーは記録の置き場のパスになるので、../ や C:/ を渡させない
-KEY = re.compile(r"^[A-Z][A-Z0-9_]*-\d+$")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from similar_cases import KEY_PATTERN  # noqa: E402
+
+# 課題キー（GF-12・LINK_MS-3・Planner の PLN-2ra88m3h。cases_index.py と同じ形）。キーは記録の置き場のパスになるので、../ や C:/ を渡させない
+# （形は英大文字で始まり、英数字・`_`・`-` だけ。`.`・`/`・`\`・`:` を含まない）
+KEY = re.compile(KEY_PATTERN)
 
 
 def _path(key: str) -> Path:
@@ -66,7 +70,7 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     cmd, key, rest = argv[1], argv[2], list(argv[3:])
-    if not KEY.match(key):
+    if not KEY.fullmatch(key):
         print(f"[ERROR] 課題キーの形ではありません: {key}（例: GF-12）", file=sys.stderr)
         return 2
     state = _load(key)

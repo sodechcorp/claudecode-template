@@ -42,7 +42,10 @@ TYPES = [
     "原因の切り分けが中心",
     "その他",
 ]
-KEY = re.compile(r"[A-Z][A-Z0-9_]*-\d+")
+# 課題キー（cases_index.py・effort_drafts.py も同じものを使う）: 数字の番号（GF-123）か、小文字か数字を含む英数字（AiInside の PLN-2ra88m3h）か、
+# 小文字か `_` を含み `_`・`-` も入る Planner の ID（PLN-BckPq__Q・PLN-hvmvh-Iw・PLN-IZXs-1EZ）。GF-XXX のような雛形の書き方・GF-12-3 のような数字だけの続きは当てない
+KEY_PATTERN = r"[A-Z][A-Z0-9_]*-(?:\d+|(?=[A-Za-z0-9]*[a-z0-9])[A-Za-z0-9]+|(?=[A-Za-z0-9_-]*[a-z_])[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9_])"
+KEY = re.compile(KEY_PATTERN)
 
 
 def tokens(s):

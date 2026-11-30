@@ -34,13 +34,15 @@ build の作り方:
       （`"cases から自動で作った行"`）を付け、次に作り直すときは、目印のある行を捨てて作り直す。
       日付の列は、前に作った行（目印のある行）があればその日付、無ければ今の索引の同じ課題の最初の行の日付（最初に載った日）、
       どちらも無ければ 更新日（無ければ 生成日）
-    - cases のある課題の、目印の無い行（移す前の索引の行・古い版のメンバーが直接足した行）: 値がすべて cases の見出し部分の値と同じなら
-      捨てる（cases に入っている）。1つでも違う・cases に無い値があれば、その行をそのまま残す（消さない・混ぜない）
+    - cases のある課題の、目印の無い行（移す前の索引の行・古い版のメンバーが直接足した行）: 値がすべて cases の見出し部分に入っていれば
+      捨てる（同じ値・cases の値の一部・用語や対象の語の組が cases の語に含まれる・工数の数が同じ。_same_value）。
+      1つでも入っていない値があれば、その行をそのまま残す（消さない・混ぜない）
     - cases の無い課題の行（cases ができる前の行）: そのまま残す。同じ課題の行が2つ以上あれば、中身の違う行はすべて残す（同じ行は1つ）
     - docs/knowledge/archive/case-index-archive.md にある課題（ファイルの中のどの表の行でも）: 載せない（手でアーカイブした課題を戻さない）
     - 日付の新しい順。中身が同じなら書き込まない。行が 200 を超えたら知らせの1行を出す
     - 書く前の確かめ: 今の索引にある課題キーがすべて新しい表か archive にあり、残すべき文がすべて新しいファイルにあり、
-      今の索引の行（目印のある行を除く）の空でないセル（日付・課題ID・詳細を除く）が、新しい索引かその課題の cases にあることを確かめる。
+      今の索引の行（目印のある行と、上の判定で cases に入っているとみなして捨てた行を除く）の空でないセル（日付・課題ID・詳細を除く）が、
+      新しい索引かその課題の cases にあることを確かめる。
       欠けていれば書かずに終了コード 3（何も消さない）
     - 読めない cases（UTF-8・UTF-16 以外）は飛ばして名前を出す（ほかの課題の作り直しは続ける。その課題の古い行があれば残す）
 改行コード（CRLF/LF）は今の索引に合わせる。日本語は表示しない（Windows のコンソールで化けるため。課題キーと件数だけ出す）。
@@ -53,16 +55,15 @@ import statistics
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from similar_cases import cells  # noqa: E402
+from similar_cases import KEY_PATTERN, cells  # noqa: E402
 
 INDEX = pathlib.Path("docs/knowledge/case-index.md")
 CASES = pathlib.Path("docs/knowledge/cases")
 ARCHIVE = pathlib.Path("docs/knowledge/archive/case-index-archive.md")
 LIMIT = 200
 
-# 課題キー: 数字の番号（GF-123）か、小文字か数字を含む英数字（AiInside の PLN-2ra88m3h）か、小文字か `_` を含み `_`・`-` も入る
-# Planner の ID（PLN-BckPq__Q・PLN-hvmvh-Iw・PLN-IZXs-1EZ）。GF-XXX のような雛形の書き方・GF-12-3 のような数字だけの続きは当てない
-KEY = re.compile(r"[A-Z][A-Z0-9_]*-(?:\d+|(?=[A-Za-z0-9]*[a-z0-9])[A-Za-z0-9]+|(?=[A-Za-z0-9_-]*[a-z_])[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9_])")
+# 課題キー（定義は similar_cases.KEY_PATTERN。effort_drafts.py も同じものを使う）
+KEY = re.compile(KEY_PATTERN)
 
 MARKER = "<!-- scripts/python/effort/cases_index.py build が cases から作る。手で直さない（直すのは cases の見出し部分） -->"
 # cases から作った行の「詳細」のリンクの題（表示は変わらない）。目印の無い行は、移す前の行・手で足した行として消さずに扱う
@@ -457,8 +458,8 @@ def build(args):
     for key, _, c, line in old_rows:
         if (key is not None and key in archived) or line.strip() in new_lines:
             continue
-        if key in made and is_generated(c):
-            continue  # cases から作った行（中身は cases にある）
+        if key in made and (is_generated(c) or absorbed(c, case_fields[key])):
+            continue  # cases から作った行・値がすべて cases にあるとみなして捨てた行（上の捨て方と同じ判定。食い違うと止まり続ける）
         blob = norm_text(case_text.get(key, ""))
         for _, field, v in value_cells(c):
             nv = norm_text(v)

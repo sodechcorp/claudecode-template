@@ -34,6 +34,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -205,8 +206,14 @@ def main(argv: list[str]) -> int:
         print(f"[docs_sync] 取り込みなどの途中（{busy}）なので、何もしません（コミットもしていません）。解消してから、もう一度実行してください")
         return 3
     if PENDING.exists() and not confirmed:
+        try:
+            bk = str(json.loads(PENDING.read_text(encoding="utf-8"))["backup"])
+        except (ValueError, KeyError, TypeError, OSError):
+            bk = "{控え}"  # 印が読めない（控えは docs/logs/_records-backup-* の新しいもの）
         print("[docs_sync] 記録の形の移行（migrate_records.py）の差分をまだ確かめていないので送りません（コミットもしていません）。"
-              "確かめたら docs_sync.py --migration-confirmed \"記録の形の移行\" で送る／戻すなら migrate_records.py --restore {控え}")
+              f"確かめる: git status --short -- docs と git diff --stat -- docs（控え: {bk}）。"
+              "よければ python scripts/python/docs-sync/docs_sync.py --migration-confirmed \"記録の形の移行\" で送る／"
+              f"戻すなら python scripts/python/docs-sync/migrate_records.py --restore {bk}")
         return 4
     sym = git("symbolic-ref", "-q", "--short", "HEAD")
     branch = sym.stdout.strip()

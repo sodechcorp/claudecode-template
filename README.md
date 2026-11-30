@@ -96,7 +96,7 @@ clone 後の初期化順（正本: `/sf-setup` 実行後の案内）: `/sf-setup
 
 - テンプレート更新: `/upgrade`（`.claude/` / `scripts/` のみ更新。プロジェクト固有ファイルは保護される）
 - プロジェクト同期: 自動（`/backlog`・`/test`・`/release`・`/sf-memory`・`/sf-design` の終わりに `scripts/python/docs-sync/docs_sync.py` が `docs/`（設計書・知見・cases など。`logs/`・個人の設定は入れない）・`CLAUDE.md` を取り込んでから送る。索引 `docs/knowledge/case-index.md` は送る前に cases から作り直す〔`scripts/python/effort/cases_index.py`〕。手で送るときも同じスクリプトを実行する。`/git-sync` は廃止）
-- 記録の形の移行: 課題の記録を1課題1ファイル（cases）にまとめる前の案件は、`/upgrade` のあとに `scripts/python/docs-sync/migrate_records.py` が、decisions.md の課題のエントリと effort-log.md の見込みを cases に移し、索引を今の形に作り直す（控えを取り、差分を見せてから `docs_sync.py --migration-confirmed "記録の形の移行"` で送る。それまで `docs_sync.py` は送らない。やめるときは `--restore {控え}` で戻す〔移したあとに変わったファイルがあれば何も戻さない〕）。移行の前の形の索引は、ふだんの作り直し（`docs_sync.py`・`/backlog`・cat6）では変えない。effort-log.md は PC ごとのファイルなので、メンバーごとに自分の PC で1回流す（要るときは `/upgrade` と `docs_sync.py` が「記録の形の移行が要ります」と知らせる）。移せない行のある effort-log.md は消さずに `docs/logs/effort-log.migrated.md` に残す
+- 記録の形の移行: 課題の記録を1課題1ファイル（cases）にまとめる前の案件は、`/upgrade` のあとに `scripts/python/docs-sync/migrate_records.py` が、decisions.md の課題のエントリと effort-log.md の見込みを cases に移し、索引を今の形に作り直す（控えを取り、差分を見せてから `docs_sync.py --migration-confirmed "記録の形の移行"` で送る。それまで `docs_sync.py` は送らず、新しい移行も始めない〔Git に送る記録が変わらなかった移行は確認待ちにしない〕。やめるときは `--restore {控え}` で戻す〔移したあとに変わったファイルがあれば何も戻さない〕）。移行の前の形の索引は、ふだんの作り直し（`docs_sync.py`・`/backlog`・cat6）では変えない。effort-log.md は PC ごとのファイルなので、メンバーごとに自分の PC で1回流す（要るときは `/upgrade` と `docs_sync.py` が「記録の形の移行が要ります」と知らせる）。移せない行のある effort-log.md は消さずに `docs/logs/effort-log.migrated.md` に残す
 
 > セットアップ詳細・前提ツール一覧・トラブルシュートは社内テンプレートガイド（wiki）を参照。
 
