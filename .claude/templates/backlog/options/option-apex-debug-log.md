@@ -22,7 +22,7 @@ Apex デバッグログを取得・解析し、バグの発生箇所・例外内
    sf apex log list --target-org <症状が出た組織の alias> --json
    ```
    - 課題の発生時刻に近いログがあれば `sf apex log get --log-id <logId> --target-org <同じ alias> > {tmp_dir}/apex_debug.log` で取得 → Step 4 の「重要箇所を抽出」から解析する
-   - 関係するログがなければ Step 2 へ。Step 3 の匿名 Apex で再現できない症状・Step 3 の参照先で実行しないもの（未試行とするもの）なら Step 2 以降は行わない（バグは Phase 1.6 が画面で再現する）
+   - 関係するログがなければ Step 2 へ。Step 3 の匿名 Apex で再現できない症状・Step 3 の参照先で実行しないもの（未試行とするもの）なら Step 2 以降は行わない（バグは Phase 1.6 が画面で再現し、操作ユーザの Apex ログも取る）
 
 ### Step 2: TraceFlag 設定（ログ有効化）
 
