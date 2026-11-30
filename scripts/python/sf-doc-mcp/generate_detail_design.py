@@ -1199,16 +1199,16 @@ _TECH_REPL = [
     # boolean変数が括弧で補足されているケース: （isXxx）（hasXxx）
     (_re.compile(r'[（(](?:is|has)[A-Z]\w*[）)]'), ''),
     # boolean条件文: "isXxxがtrueの場合は" → 変数名を除去し条件の結果のみ残す
-    (_re.compile(r'(?:is|has)[A-Z]\w*が(?:false|true|null)(?:の場合[はに]?)?'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])(?:is|has)[A-Z]\w*が(?:false|true|null)(?:の場合[はに]?)?'), ''),
     # 単独のboolean変数（isXxx / hasXxx）を除去
-    (_re.compile(r'(?<![A-Za-z])(?:is|has)[A-Z][A-Za-z]+(?![A-Za-z])'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])(?:is|has)[A-Z][A-Za-z0-9_]+(?![A-Za-z0-9_])'), ''),
     # 小文字始まりのcamelCase技術名（コンポーネント名等）が日本語助詞の前にある場合
-    (_re.compile(r'(?<![A-Za-z])[a-z][a-zA-Z]{3,}(?=[をがはにでへのもと])'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[a-z][a-zA-Z]{3,}(?=[をがはにでへのもと])'), ''),
     # 大文字始まりの長いCamelCaseクラス名が日本語に隣接する場合（VisaApplicationTypeMaster等）
-    (_re.compile(r'[A-Z][a-zA-Z0-9]{6,}(?=[ぁ-ん一-龥ァ-ヶーをがはにでへのもと]|により|によって)'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z][a-zA-Z0-9]{6,}(?=[ぁ-ん一-龥ァ-ヶーをがはにでへのもと]|により|によって)'), ''),
     # クラス名.メソッド名 を除去
-    (_re.compile(r'[A-Z][A-Za-z0-9]+\.[A-Za-z]\w+\([^)]*\)'), ''),
-    (_re.compile(r'[A-Z][A-Za-z0-9]+\.[A-Za-z]\w+'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z]\w+\([^)]*\)'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z]\w+'), ''),
     # Apex トリガーイベント文脈（処理前/後）を除去
     (_re.compile(r'[^\s。]{2,20}(?:作成|更新|削除)時（処理前（(?:新規|更新|削除)）(?:/処理後（(?:新規|更新|削除)）)?）[にので]?'), ''),
     # 技術的なサーバーサイド表現を簡潔な日本語に
@@ -1265,11 +1265,11 @@ _TECH_REPL_BIZ = [
     (_re.compile(r':\w+'), ''),
     (_re.compile(r'[A-Z]{2,6}→\d{3}→[A-Z]{2,6}'), ''),
     (_re.compile(r'[（(](?:is|has)[A-Z]\w*[）)]'), ''),
-    (_re.compile(r'(?:is|has)[A-Z]\w*が(?:false|true|null)(?:の場合[はに]?)?'), ''),
-    (_re.compile(r'(?<![A-Za-z])(?:is|has)[A-Z][A-Za-z]+(?![A-Za-z])'), ''),
-    (_re.compile(r'(?<![A-Za-z])[a-z][a-zA-Z]*[A-Z][a-zA-Z]*(?=[をがはにでへのもと])'), ''),
-    (_re.compile(r'[A-Z][A-Za-z0-9]+\.[A-Za-z]\w+\([^)]*\)'), ''),
-    (_re.compile(r'[A-Z][A-Za-z0-9]+\.[A-Za-z]\w+'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])(?:is|has)[A-Z]\w*が(?:false|true|null)(?:の場合[はに]?)?'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])(?:is|has)[A-Z][A-Za-z0-9_]+(?![A-Za-z0-9_])'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[a-z][a-zA-Z]*[A-Z][a-zA-Z]*(?=[をがはにでへのもと])'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z]\w+\([^)]*\)'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z]\w+'), ''),
     (_re.compile(r'のサーバーサイドロジック'), ''),
     (_re.compile(r'のメインコンポーネント'), ''),
     (_re.compile(r'単一責務クラス'), 'クラス'),
@@ -1284,7 +1284,7 @@ _TECH_REPL_BIZ = [
     # Apex クラス名（Controller/Service/Handler/Manager/Batch/Trigger で終わるもの）
     (_re.compile(r'\b[A-Z][A-Za-z0-9]{2,}(?:Controller|Service|Handler|Manager|Batch|Trigger)\b'), ''),
     # 残ったCamelCase英語（日本語助詞に挟まれていない単独の英単語）
-    (_re.compile(r'(?<![ぁ-ん一-龥ァ-ヶーa-z_])([A-Z][a-zA-Z]{3,})(?![ぁ-ん一-龥ァ-ヶーa-z_])'), ''),
+    (_re.compile(r'(?<![ぁ-ん一-龥ァ-ヶーA-Za-z0-9_])([A-Z][a-zA-Z]{3,})(?![ぁ-ん一-龥ァ-ヶーA-Za-z0-9_])'), ''),
     # 括弧内が技術識別子の場合のみ除去（全大文字略語 PDF/VIP・日本語注記は保持）
     (_re.compile(r'（([A-Z@#][^）]{0,60})）'), _strip_tech_paren),
     (_re.compile(r'\(([A-Z@#][^)]{0,60})\)'), _strip_tech_paren),
@@ -2304,7 +2304,7 @@ _RE_ORPHAN_PARTICLE = _re.compile(r'[ 　][をはがにでとのやもへ][ 　]
 _RE_REL_FIELD   = _re.compile(r'[A-Za-z][A-Za-z0-9_]*__r\.[A-Za-z_]\w*')  # User_portal__r.Field
 _RE_DOT_CHAIN   = _re.compile(r'\b[A-Z][A-Za-z0-9]+(?:\.[A-Za-z_]\w*)+\b')  # ClassName.method（括弧なし）
 _RE_URL_QUERY   = _re.compile(r'\?[a-zA-Z_]\w*(?:=[^\s。、）)]*)?')         # ?appkbn=0/1
-_RE_LOWER_CAMEL = _re.compile(r'(?<![A-Za-z_])[a-z]+[A-Z][a-zA-Z]+(?![A-Za-z_])')  # lowerCamelCase
+_RE_LOWER_CAMEL = _re.compile(r'(?<![A-Za-z0-9_])[a-z]+[A-Z][a-zA-Z]+[A-Za-z0-9_]*(?![A-Za-z0-9_])')  # lowerCamelCase
 
 
 def _strip_tech_identifiers(text: str) -> str:
