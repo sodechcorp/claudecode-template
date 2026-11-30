@@ -8,7 +8,8 @@
 先に確かめること（当てはまれば何もしない）:
     - 取り込み・rebase・cherry-pick の途中、または競合したままのファイルがある → 3（解消してから）
     - 記録の形の移行（migrate_records.py）を流したあと、まだ確かめていない（docs/logs/_records-migration-pending.json がある）→ 4。
-      差分を確かめたら --migration-confirmed を付けて送る（送れたら印を消す）。戻すなら migrate_records.py --restore
+      差分を確かめたら --migration-confirmed を付けて送る（送れたら印を消す。送り先が無い案件では、送るものが無いので確かめ済みとして印だけ消す）。
+      戻すなら migrate_records.py --restore
 
 すること（force は使わない）:
     0. 索引（docs/knowledge/case-index.md）を cases から作り直す（scripts/python/effort/cases_index.py build。送り先が無くても行う〔コミットはしない〕）。
@@ -211,7 +212,7 @@ def main(argv: list[str]) -> int:
         except (ValueError, KeyError, TypeError, OSError):
             bk = "{控え}"  # 印が読めない（控えは docs/logs/_records-backup-* の新しいもの）
         print("[docs_sync] 記録の形の移行（migrate_records.py）の差分をまだ確かめていないので送りません（コミットもしていません）。"
-              f"確かめる: git status --short -- docs と git diff --stat -- docs（控え: {bk}）。"
+              f"確かめる: git status --short -- docs と git diff --stat -- docs（コミット済みなら git diff --stat @{{u}} -- docs。控え: {bk}）。"
               "よければ python scripts/python/docs-sync/docs_sync.py --migration-confirmed \"記録の形の移行\" で送る／"
               f"戻すなら python scripts/python/docs-sync/migrate_records.py --restore {bk}")
         return 4
@@ -239,7 +240,12 @@ def main(argv: list[str]) -> int:
 
     if not upstream:
         note = "。索引は作り直しました（コミットはしていません）" if index_status in ("written", "created") else ""
-        print(f"[docs_sync] 送り先（upstream）が無いので送りません（コミットもしていません。git push -u origin {branch} で送り先を決められます）{note}")
+        print(f"[docs_sync] 送り先（upstream）が無いので送りません（コミットもしていません。git push -u origin {branch} で送り先を決められます。"
+              f"手元のコミットを送らずに決めるなら git branch --set-upstream-to=origin/{branch}）{note}")
+        if confirmed and PENDING.exists():
+            # 送るものが無いので、確かめ済みとして印だけ消す（消さないと、この案件ではふだんの記録も索引の作り直しもずっと止まる）
+            PENDING.unlink()
+            print("[docs_sync] 記録の形の移行は確かめ済みにしました（確認待ちの印を消しました。送り先を決めたら、ふだんの docs_sync が送ります）")
         migrate_notice()
         return 4
 

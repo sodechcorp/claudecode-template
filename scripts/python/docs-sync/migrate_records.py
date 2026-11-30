@@ -12,10 +12,11 @@ decisions.md に課題のエントリを書いた・自分の PC に effort-log.
 すること（2回目からは、移すものが無いので何もしない）:
     0. 読むファイル（decisions.md・索引・archive・effort-log.md・cases）に読めないもの（UTF-8・UTF-16 でない）があれば、何も変えずに 5 で止まる
     1. 控えを取る: docs/decisions.md・docs/knowledge/・docs/logs/effort-log.md（と前の回に残した effort-log.migrated*.md）を
-       docs/logs/_records-backup-{日時}/ に写す（docs/logs/ は Git に入らない）。終わったら（途中で止まっても）、変えたファイルの一覧（manifest.json）を
-       控えに書き（--restore が使う）、確かめるまで docs_sync.py が送らないための印 docs/logs/_records-migration-pending.json を置く
-       （docs_sync.py が送る範囲のファイルが何も変わらなかったとき〔effort-log.md だけ・何も変わらない〕は置かない）。
-       前の移行の印があるあいだは、移行を始めない（何も変えずに 4。送るか戻すかしてから流し直す）。
+       docs/logs/_records-backup-{日時}/ に写す（docs/logs/ は Git に入らない）。控えを取ったら、何かを変える前に、確かめるまで docs_sync.py が
+       送らないための印 docs/logs/_records-migration-pending.json を置く（強制終了で途中のまま止まっても、確かめないまま送られないように）。
+       終わったら（Ctrl+C・エラーで途中で止まっても）、変えたファイルの一覧（manifest.json）を控えに書き（--restore が使う）、
+       docs_sync.py が送る範囲のファイルが何も変わらなかったとき〔effort-log.md だけ・何も変わらない〕は印を外す。
+       前の移行の印があるあいだは、移行を始めない（何も変えずに 6。送るか戻すかしてから流し直す）。
        古い控えは、新しい3つと30日たっていないもの・確認待ちのものを残して片付ける
     2. docs/decisions.md の課題のエントリ（見出し `## …` の先頭の課題キー。`## GF-12: …`・`## GF-327 追加要望: …`・`## GF-12・GF-13: …`、
        先頭に無ければ末尾の括弧の中〔括弧の入れ子も1つとして〕 `## 2026-05-01: … (GF-12)`）を、その課題の cases の「## 調査・検討の経緯」の末尾に
@@ -30,7 +31,8 @@ decisions.md に課題のエントリを書いた・自分の PC に effort-log.
        今の形の索引（印のあるもの）では、移す前に cases がまだ無かった課題の行だけを使う（cases のある課題の古い行は、cases と値が違うから残した行なので足さない）
     4. docs/logs/effort-log.md の見込み工数を、その課題の cases の見出し部分に `見込み工数:` として足す（ファイルの中のすべての表を読む。範囲は中央の値）。
        表の見出し・区切りを除くすべての行と表の外の文（古い雛形の前書きを除く）を、移すか、移せない理由に数える
-       （列の数が見出しと違う・課題ID の欄が課題キーでない・課題ID の列が無い・見込みの列が無い・値が読めない・注記つきの値・同じ課題の行が2つ以上・cases が無い・表の外の文）。
+       （列の数が見出しと違う・課題ID の欄が課題キーでない・課題ID の列が無い・見込みの列が無い・値が読めない・注記つきの値・同じ課題の行が2つ以上・cases が無い・
+       cases に別の見込みがある〔ほかのメンバーが先に移した見込みと数が違う。値がある項目は変えないので足せない〕・表の外の文）。
        1つでもあれば effort-log.md を消さずに docs/logs/effort-log.migrated.md（前の回のものがあれば -2・-3 を付けた名前）に名前を変えて残す（全部移せたときだけ消す）
     5. docs/knowledge/cases/_README.md が古い決まり（重要案件だけ・既存はスキップ など）なら、テンプレートの雛形に置き換える
     6. 索引を今の形に作り直す（scripts/python/effort/cases_index.py build --convert。移す前の形の索引を変えるのはここだけ。
@@ -39,10 +41,12 @@ decisions.md に課題のエントリを書いた・自分の PC に effort-log.
 課題キーとみなすのは、cases・索引・docs/logs/ のフォルダ名に出てくるプロジェクトキー（`-` より前）のものだけ（FR-036・TC-005 などの採番を課題と取り違えない）。
 手がかりが1つも無い案件では、decisions.md のエントリは移さない。プロジェクトキーが分かっているのに移せないエントリ（その課題の cases・索引の行・作業場が無い）は、
 --check が `notice: decisions_unmatched` の行で知らせる（最後の行は必ず `needed: …`）。
---restore は、移したあとに変わったファイルが1つでもあれば何も戻さない。ただし変わったのが索引だけで、その違いが cases から作った行だけ
-（/backlog などの作り直し。控えの形に戻しても何も失わない）なら戻す。確認待ちの印は、戻した控えを指しているときだけ消す。
+--restore は、移したあとに変わったファイルが1つでもあれば何も戻さない。ただし変わったのが索引だけで、その違いが cases から作った行
+（目印の題があり、その課題の cases が今もあるもの。/backlog などの作り直し。控えの形に戻しても何も失わない）だけなら戻す。
+確認待ちの印は、戻した控えを指しているときだけ消す。控えに manifest.json が無い（一覧を書く前に強制終了した）ときは戻さない（控えと見比べて手で直す）。
 終了コード: 0 … 済み・移すものが無い・全部戻した / 3 … 戻すときに、移したあとで変わったファイルがあった（何も戻さない） /
-            4 … 途中で止まった（索引を作り直せなかったときも）・前の移行が確認待ち（何も変えない） / 5 … 読めないファイルがある（何も変えない） / 2 … 使い方の誤り
+            4 … 途中で止まった（索引を作り直せなかったときも） / 5 … 読めないファイルがある（何も変えない） /
+            6 … 前の移行が確認待ち（何も変えない。送るか戻すかしてから流し直す） / 2 … 使い方の誤り
 """
 
 from __future__ import annotations
@@ -502,8 +506,23 @@ def effort_records(files: dict) -> tuple[dict, collections.Counter, list[str], l
             unread["値が読めない"] += 1
             unread_keys.append(key)
         else:
-            ok.append(key)
+            cur = case_estimate(files[key])
+            if cur is not None and cur != cases_index.estimate(vals[0]):
+                # cases に別の見込みが既にある（ほかのメンバーが先に移したもの など）。値がある項目は変えないので、黙って捨てずに残す
+                unread["cases に別の見込みがある"] += 1
+                unread_keys.append(key)
+            else:
+                ok.append(key)
     return out, unread, ok, unread_keys
+
+
+def case_estimate(path: pathlib.Path) -> float | None:
+    """cases の見出し部分の見込み工数（数）。無い・読めなければ None。"""
+    try:
+        text, _ = cases_index.read_text(path)
+    except cases_index.Unreadable:
+        return None
+    return cases_index.estimate(cases_index.parse_fields(text.splitlines()).get("見込み工数"))
 
 
 def estimate_text(v: str) -> str:
@@ -618,15 +637,20 @@ def same_path(a: str, b: pathlib.Path) -> bool:
 
 
 def index_regenerable_only(backup: pathlib.Path) -> bool:
-    """今の索引にあって控えの索引に無いものが、cases から作った行（目印のある行）だけか。
-    それなら控えの形に戻しても何も失わない（cases は残り、次の移行で索引に載る）。"""
+    """今の索引にあって控えの索引に無いものが、cases から作った行（目印のある行で、その課題の cases が今もあるもの＝build が捨てる行と同じ判定）だけか。
+    それなら控えの形に戻しても何も失わない（cases は残り、次の移行で索引に載る）。目印があっても cases の無い課題の行（行を写して直したもの）は失うので戻さない。"""
     try:
         cur = cases_index.parse_index(INDEX)
         bk = cases_index.parse_index(backup / "knowledge" / INDEX.name)
     except cases_index.Unreadable:
         return False
+    files = cases_index.case_files()
     bk_lines = {line.strip() for _, line in bk["rows"]}
-    if any(not cases_index.is_generated(c) and line.strip() not in bk_lines for c, line in cur["rows"]):
+
+    def regenerable(c: list[str]) -> bool:
+        return cases_index.is_generated(c) and len(c) > 1 and c[1] in files
+
+    if any(not regenerable(c) and line.strip() not in bk_lines for c, line in cur["rows"]):
         return False
     bk_text = {t.strip() for t in bk["text"]}
     return all(not t.strip() or t.strip() in bk_text for t in cur["text"])
@@ -635,7 +659,9 @@ def index_regenerable_only(backup: pathlib.Path) -> bool:
 def restore(backup: pathlib.Path) -> int:
     mf = backup / "manifest.json"
     if not mf.exists():
-        print(f"[migrate_records] 控えに manifest.json がありません（{backup.as_posix()}）。戻せません")
+        print(f"[migrate_records] 控えに manifest.json がありません（{backup.as_posix()}。変えたファイルの一覧を書く前に強制終了した移行）。"
+              "何を変えたかが分からないので戻しません。控えと見比べて手で直す（git status --short -- docs・git diff -- docs）か、"
+              "そのままでよければ python scripts/python/docs-sync/docs_sync.py --migration-confirmed \"記録の形の移行\" で送ってください")
         return 2
     files = json.loads(mf.read_text(encoding="utf-8"))["files"]
     paths = tracked_paths(backup)
@@ -685,12 +711,15 @@ def run_cases_index(cmd: list[str], values: dict | None = None) -> subprocess.Co
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
-def run_set(values: dict, only_missing: bool = True) -> None:
+def run_set(values: dict, only_missing: bool = True) -> int:
+    """cases の見出し部分に値を書く。戻り値は書き換えた cases の数（set の written:。値が既にあって変えなかったものは数えない）。"""
     if not values:
-        return
+        return 0
     p = run_cases_index(["set"] + (["--only-missing"] if only_missing else []), values)
     if p.returncode != 0:
         raise RuntimeError(p.stdout + p.stderr)
+    m = re.search(r"^written:\s*(\d+)", p.stdout, re.M)
+    return int(m.group(1)) if m else 0
 
 
 def index_values() -> dict[str, dict]:
@@ -714,20 +743,30 @@ def index_values() -> dict[str, dict]:
     return values
 
 
+def mark_pending(backup: pathlib.Path, stamp: str) -> None:
+    """確かめるまで docs_sync.py が送らないための印を置く（控えを取った直後、何かを変える前に置く。強制終了しても確かめないまま送られないように）。"""
+    PENDING.write_text(json.dumps({"backup": backup.as_posix(), "at": stamp}, ensure_ascii=False), encoding="utf-8")
+
+
 def finish(backup: pathlib.Path, stamp: str) -> list[str]:
-    """変えたファイルの一覧（manifest.json）を控えに書き、docs_sync.py が送る範囲のファイルが変わっていれば確認待ちの印を置く。
-    送る範囲が何も変わらなければ（effort-log.md だけ・何も変わらない）印を置かない（ふだんの記録が送られなくならないように）。
+    """変えたファイルの一覧（manifest.json）を控えに書く。docs_sync.py が送る範囲のファイルが変わっていれば確認待ちの印を残し（無ければ置き）、
+    送る範囲が何も変わらなければ（effort-log.md だけ・何も変わらない）印を外す（ふだんの記録が送られなくならないように）。
     戻り値は、送る範囲の変わったファイル。"""
     write_manifest(backup)
     files = json.loads((backup / "manifest.json").read_text(encoding="utf-8"))["files"]
     scoped = sorted(f for f in files if docs_sync.in_scope(f))
     if scoped:
-        PENDING.write_text(json.dumps({"backup": backup.as_posix(), "at": stamp}, ensure_ascii=False), encoding="utf-8")
+        mark_pending(backup, stamp)
+    else:
+        pend = pending_backup()
+        if pend is not None and (not pend or same_path(pend, backup)):
+            PENDING.unlink()
     return scoped
 
 
-def report_end(backup: pathlib.Path, scoped: list[str]) -> None:
-    """終わりの案内。最後の行は必ず「戻すとき」（upgrade.md は最後の行の --restore を使う）。"""
+def report_end(backup: pathlib.Path, scoped: list[str], kept_note: str = "") -> None:
+    """終わりの案内。最後の行は必ず「戻すとき」（upgrade.md は最後の行の --restore を使う）。
+    kept_note は、effort-log.md の移せなかった行の案内（確認待ちにしないときも、この1行で伝わるように添える）。"""
     removed = prune_backups(backup)
     if removed:
         print(f"[migrate_records] 古い控えを片付けた {len(removed)} 件（新しい {KEEP_BACKUPS} つと {BACKUP_MIN_AGE_DAYS} 日たっていないものは残す）")
@@ -735,7 +774,7 @@ def report_end(backup: pathlib.Path, scoped: list[str]) -> None:
         print('[migrate_records] 確かめてから送ってください: python scripts/python/docs-sync/docs_sync.py --migration-confirmed "記録の形の移行"'
               "（それまで docs_sync は送りません）")
     else:
-        print("[migrate_records] Git に送る記録は変わっていないので、確認待ちにはしていません（ふだんの docs_sync がそのまま送ります）")
+        print("[migrate_records] Git に送る記録は変わっていないので、確認待ちにはしていません（ふだんの docs_sync がそのまま送ります）" + kept_note)
     print(f"[migrate_records] 戻すとき: python scripts/python/docs-sync/migrate_records.py --restore {backup.as_posix()}")
 
 
@@ -788,21 +827,23 @@ def migrate(pat, reasons: list[str], backup: pathlib.Path, prefixes: set[str], s
     values = {k: v for k, v in idx_values.items() if k in files and v}
     run_set(values)
 
-    # 4. effort-log の見込み工数を cases へ
+    # 4. effort-log の見込み工数を cases へ（足した数は set が書き換えた数。cases に同じ見込みが既にあった行は数えない）
     effort, unread, ok, unread_keys = effort_records(files)
-    run_set({k: {"見込み工数": estimate_text(effort[k][0])} for k in ok})
-    effort_note = "なし"
+    added = run_set({k: {"見込み工数": estimate_text(effort[k][0])} for k in ok})
+    effort_note, kept_note = "なし", ""
     if EFFORT_LOG.exists():
         if unread:
             kept = next_kept_path()
             EFFORT_LOG.replace(kept)
-            effort_note = (f"見込み工数を足した {len(ok)} 件・移せなかった行 {sum(unread.values())} 件（"
+            effort_note = (f"見込み工数を足した {added} 件・移せなかった行 {sum(unread.values())} 件（"
                            + "・".join(f"{k} {v}" for k, v in unread.items())
                            + f"）→ 消さずに {kept.as_posix()} に名前を変えて残した"
                            + (f"（課題: {' '.join(unread_keys[:20])}）" if unread_keys else ""))
+            kept_note = (f"。effort-log.md の移せなかった行 {sum(unread.values())} 件は {kept.as_posix()} に残した"
+                         "（要るものだけ cases_index.py set で cases の「見込み工数」に書く）")
         else:
             EFFORT_LOG.unlink()
-            effort_note = f"見込み工数を足した {len(ok)} 件・全部移せたので effort-log.md は消した"
+            effort_note = f"見込み工数を足した {added} 件・全部移せたので effort-log.md は消した"
 
     # 5. cases/_README.md
     readme = "そのまま"
@@ -836,7 +877,7 @@ def migrate(pat, reasons: list[str], backup: pathlib.Path, prefixes: set[str], s
         print("[migrate_records] 変わったファイル（git status --short -- docs）:")
         print(st.stdout.rstrip() or "  なし")
         print(ds.stdout.rstrip())
-    report_end(backup, finish(backup, stamp))
+    report_end(backup, finish(backup, stamp), kept_note)
     return 4 if build_failed else 0
 
 
@@ -926,11 +967,12 @@ def main(argv: list[str]) -> int:
     pend = pending_backup()
     if pend is not None and not args.dry_run:
         # 前の移行をまだ確かめていない。新しく移すと印が新しい控えに替わり、前の回の分が確かめないまま送られうるので、始めない
+        # （終了コードは「途中で止まった」の 4 と分けて 6。読み違えて次の手順に進み、前の回の分を確かめないまま送らないように）
         print(f"[migrate_records] 前の移行が確認待ちです（控え: {pend or PENDING.as_posix() + ' が読めません'}）。何も変えていません。"
-              "差分（git status --short -- docs・git diff --stat -- docs）を確かめて送るか戻すかしてから、流し直してください")
+              "差分（git status --short -- docs・git diff --stat -- docs。コミット済みなら git diff --stat @{u} -- docs）を確かめて送るか戻すかしてから、流し直してください")
         print('[migrate_records] 送るとき: python scripts/python/docs-sync/docs_sync.py --migration-confirmed "記録の形の移行"')
         print(f"[migrate_records] 戻すとき: python scripts/python/docs-sync/migrate_records.py --restore {pend or '{控え}'}")
-        return 4
+        return 6
     if not reasons:
         print("[migrate_records] 移すものはありません（移行済み）")
         return 0
@@ -963,14 +1005,16 @@ def main(argv: list[str]) -> int:
         shutil.copy2(EFFORT_LOG, backup / "effort-log.md")
     for name in kept_names(EFFORT_LOG.parent):
         shutil.copy2(EFFORT_LOG.parent / name, backup / name)
+    # 何かを変える前に印を置く（強制終了で途中のまま止まっても、ふだんの docs_sync が確かめないまま送らない。送る範囲が変わらなければ finish が外す）
+    mark_pending(backup, stamp)
     try:
         return migrate(pat, reasons, backup, prefixes, stamp)
-    except Exception as e:  # noqa: BLE001 — 何で止まっても、控えと戻し方を出す
+    except (Exception, KeyboardInterrupt) as e:  # noqa: BLE001 — 何で止まっても（Ctrl+C でも）、一覧を書いて控えと戻し方を出す
         print(f"[migrate_records] 途中で止まりました（{type(e).__name__}: {str(e)[:300]}）")
         try:
             scoped = finish(backup, stamp)
         except Exception:  # noqa: BLE001 — 一覧を書けなくても、確かめるまで送らない側に倒す
-            PENDING.write_text(json.dumps({"backup": backup.as_posix(), "at": stamp}, ensure_ascii=False), encoding="utf-8")
+            mark_pending(backup, stamp)
             scoped = ["?"]
         report_end(backup, scoped)
         return 4
