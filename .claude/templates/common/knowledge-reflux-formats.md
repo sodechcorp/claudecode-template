@@ -137,4 +137,4 @@
 - `docs/knowledge/pitfalls.md` → `docs/knowledge/archive/pitfalls-archive.md`
 - `docs/knowledge/case-index.md` → `docs/knowledge/archive/case-index-archive.md`
 
-閾値を超えた古い（＝ファイル末尾側の）エントリ・行を、書き換えずに上記アーカイブ先の**先頭**に移し、元ファイルからは削除する（先頭挿入運用と対称に、アーカイブ側も最新超過分が先頭に来る。自動の同期〔`docs_sync.py`〕の3者マージで、他の担当者の元ファイルからも消える）。`case-index.md` の行を移しても `cases/{issueKey}.md` 本体は削除しない（`cases_index.py build` は case-index-archive.md にある課題を索引に戻さない）。
+`decisions.md`・`pitfalls.md` は、閾値を超えた古い（＝ファイル末尾側の）エントリ・行を、書き換えずに上記アーカイブ先の**先頭**に移し、元ファイルからは削除する（先頭挿入運用と対称に、アーカイブ側も最新超過分が先頭に来る。自動の同期〔`docs_sync.py`〕の3者マージで、他の担当者の元ファイルからも消える）。`case-index.md` は索引を直接書き換えない: 古い行を書き換えずに `case-index-archive.md` の表のいちばん上（表の見出しと区切りの行のすぐ下。無ければ索引と同じ見出しの表を作る）に写すだけにし、`python scripts/python/effort/cases_index.py build` を流す（archive にある課題は索引に載せないので、次の作り直しで索引から外れる。`docs_sync.py` が送る前にも流す）。`cases/{issueKey}.md` 本体は削除しない。

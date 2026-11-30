@@ -124,7 +124,7 @@ Slack / メール / 外部サービスへのメッセージ送信・機密情報
 
 指示パターン別の詳細手順: [docs-driven-behavior.md](.claude/spec/docs-driven-behavior.md) 参照
 
-**実装後**: `docs/catalog/` / `docs/design/` の該当ファイルを更新（存在する場合のみ・提案でなく実行）。`docs/logs/changelog.md` のいちばん上の記録の行の直前（新しい行が上。記録が無ければ見出し・説明・コメント行の下）に変更サマリを1行入れる（日付・変更内容・関連課題ID）。保守課題で方針確定したら、課題の記録 `docs/knowledge/cases/{課題キー}.md`（書式は [cases-format.md](.claude/templates/common/cases-format.md)。無ければ作る）の「## 採用方針」「## 調査・検討の経緯」に書く。課題に紐づかない判断は `docs/decisions.md` に最上部追記（降順・書式は [knowledge-reflux-formats.md](.claude/templates/common/knowledge-reflux-formats.md) §decisions.md エントリ）。docs が存在しない場合: 「命名は SF 慣例に従います」と伝え、作業後に `/sf-memory` を提案。
+**実装後**: `docs/catalog/` / `docs/design/` の該当ファイルを更新（存在する場合のみ・提案でなく実行）。`docs/logs/changelog.md` のいちばん上の記録の行の直前（新しい行が上。記録が無ければ見出し・説明・コメント行の下）に変更サマリを1行入れる（日付・変更内容・関連課題ID）。保守課題で方針確定したら、課題の記録 `docs/knowledge/cases/{課題キー}.md`（書式は [cases-format.md](.claude/templates/common/cases-format.md)。無ければ作る）の「## 採用方針」「## 調査・検討の経緯」に書く（`### decisions.md から移した記録:` の小節は書き換えずに残す）。課題に紐づかない判断は `docs/decisions.md` に最上部追記（降順・書式は [knowledge-reflux-formats.md](.claude/templates/common/knowledge-reflux-formats.md) §decisions.md エントリ）。docs が存在しない場合: 「命名は SF 慣例に従います」と伝え、作業後に `/sf-memory` を提案。
 
 **`[要確認]` 解消**: 作業中に読んだ docs ファイルに `[要確認]` マーカーがあり、会話・実装・調査で答えが判明した場合は、その場でマーカーを解消して実値に書き換える。後回しにしない。
 

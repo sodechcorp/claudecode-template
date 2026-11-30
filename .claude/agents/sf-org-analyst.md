@@ -271,7 +271,7 @@ cat1 が `docs/overview/org-profile.md` に残置した `**[資料未確認]**` 
 
    b. **docs/ 全体での F-OLD 参照置換**: `Grep "{F-OLD}" docs/` で残存箇所を列挙し、**以下を除外した上で** Edit で `F-OLD` → `F-NEW` に一括置換:
       - `docs/.sf/feature_ids.yml`（台帳本体は scan_features.py 管理、手出し禁止）
-      - `docs/logs/changelog.md`・`docs/knowledge/case-index.md` 等の歴史記録（F-OLD を「記録として」言及している文脈は残す）
+      - `docs/logs/changelog.md`・`docs/knowledge/cases/*.md`（課題の記録）等の歴史記録（F-OLD を「記録として」言及している文脈は残す）。`docs/knowledge/case-index.md` は Edit しない（cases の見出し部分から `cases_index.py build` が作り直すので、索引だけを直しても・除外しても効かない。cases を残せば索引も残る）
       - 除外判定: 行に `deprecated` / `changelog` / `変更前` 等の歴史文脈語を含む場合は置換しない
       - `docs/.sf/feature_groups.yml` の `feature_ids:` 配列行（`^\s*-\s*F-OLD\s*$` パターン）は **置換対象に含める**（cat5 差分更新モードは手動編集を保持する設計のため、ここで F-NEW に書き換えても次回 cat5 実行で巻き戻らない）
 

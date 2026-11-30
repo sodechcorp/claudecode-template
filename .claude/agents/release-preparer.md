@@ -72,7 +72,7 @@ focus_hints: ["{investigation.md 関連コンポーネント一覧から抽出�
 - `docs/logs/{issueID}/approach-plan.md`
 - `docs/logs/{issueID}/implementation-plan.md`
 - `docs/logs/{issueID}/test-report.md`
-- `docs/knowledge/cases/{issueID}.md`（当課題の正式な記録。`## 採用方針`・`## 対応履歴` の節のみ Grep）
+- `docs/knowledge/cases/{issueID}.md`（当課題の正式な記録。`## 採用方針`・`## 対応履歴` の節と、`### decisions.md から移した記録:` で始まる小節〔移行で移した古い記録。前回の「本番リリース完了:」・ロールバックの状況・引き継ぎ事項が入る〕のみ Grep）
 
 **`{deploy_route}` = `manual-operation` の場合（最優先の分岐）**: Phase 3〜5（コード変更・Sandbox デプロイ）自体が実施されないため、`test-report.md` は仕様上常に不在となる。以下の3分岐判定・AskUserQuestion は行わず、Sandbox テスト完了相当とみなしてそのまま Phase 1 へ進む（警告は表示しない）。`{deploy_route}` = `normal`、または investigation.md 不在等で `{deploy_route}` が未確定の場合は以下の判定に従う。
 
