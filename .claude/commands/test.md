@@ -71,7 +71,7 @@ fi
 # オプション（/test {issueID} [--full] [--force] [--serial]）— アシスタントが起動引数から置換
 #   --force 指定時 → FORCE_SPEC=true / 未指定 → false
 #   --serial 指定時 → FORCE_SERIAL=true / 未指定 → false（低速組織・API 制限時の全逐次フォールバック。Phase C の serial パラメータに渡す）
-#   --full は Phase C 冒頭の差分対象の算出で使う（--force で test-spec.md を作り直した回も全量実行）
+#   --full は Phase C 冒頭の差分対象の算出で使う（--force で test-spec.md を作り直した回・追加ラウンドの分を書き足した回も全量実行）
 FORCE_SPEC="{force_spec}"
 FORCE_SERIAL="{force_serial}"
 
@@ -202,7 +202,19 @@ python -c "import PIL" 2>/dev/null || {
 
 ### Phase B: テスト仕様の展開
 
-**B-0: 組織の地図で回帰の候補を出す（main thread。地図の部品があるときだけ。`test-spec.md` が既にあり再生成しないときは省く）**: `{impl_plan_path}`（無ければ investigation.md）の変更対象のうち、項目・クラス・LWC・フローを地図の書き方（`Obj__c.Field__c`・クラス名・`LWC:名前`・フロー名）にして引き、`{log_dir}/lineage-regression.md` に保存する。test-spec-builder は Bash を持たないので、ここで引いて渡す（引き方・読み方の決まりは [option-lineage-map.md](../templates/backlog/options/option-lineage-map.md)）。
+**追加ラウンドの分の確認（main thread）**: `/backlog` の追加ラウンド（backlog.md §同一セッション内の追加対応）で足した要求・変更の TC が、既にある `test-spec.md` に無いかを確かめる。
+```bash
+# implementation-plan.md の「追加ラウンド{N}」の最大の N と、test-spec.md を作った・書き足したときの N（.test-spec-round。無ければ 0）を比べる
+PLAN_ROUND=$(grep -a -o '追加ラウンド[0-9][0-9]*' "{log_dir}/implementation-plan.md" 2>/dev/null | grep -a -o '[0-9][0-9]*$' | sort -n | tail -1)
+SPEC_ROUND=$(grep -a -o '^[0-9][0-9]*' "{log_dir}/.test-spec-round" 2>/dev/null | head -1)
+if [ -f "{spec_path}" ] && [ "${PLAN_ROUND:-0}" -gt "${SPEC_ROUND:-0}" ]; then
+  echo "[INFO] test-spec.md に追加ラウンド${PLAN_ROUND} の分がありません（今あるのは追加ラウンド${SPEC_ROUND:-0} までの分）。今回は全量実行します（--force の回でなければ test-spec-builder が書き足す）。"
+fi
+echo "PLAN_ROUND=${PLAN_ROUND:-0}"
+```
+`[INFO]` が出た回は、test-spec-builder に `add_round: true` を渡す（`--force` の回は渡さない。作り直しが追加ラウンドの分も作る）。
+
+**B-0: 組織の地図で回帰の候補を出す（main thread。地図の部品があるときだけ。`test-spec.md` が既にあり、再生成も追加ラウンドの分の書き足しもしないときは省く）**: `{impl_plan_path}`（無ければ investigation.md）の変更対象のうち、項目・クラス・LWC・フローを地図の書き方（`Obj__c.Field__c`・クラス名・`LWC:名前`・フロー名）にして引き、`{log_dir}/lineage-regression.md` に保存する。test-spec-builder は Bash を持たないので、ここで引いて渡す（引き方・読み方の決まりは [option-lineage-map.md](../templates/backlog/options/option-lineage-map.md)）。
 ```bash
 if [ -f scripts/python/sf-lineage/lineage.py ]; then
   { python scripts/python/sf-lineage/lineage.py who {変更した部品・項目…} --depth 2
@@ -223,11 +235,18 @@ fi
 - `spec_path`: `{spec_path}`（出力先）
 - `pattern_map_path`: `.claude/templates/backlog/test-pattern-map.md`
 - `force`: `${FORCE_SPEC:-false}`（`--force` 指定時は true）
+- `add_round`: `true`（上の「追加ラウンドの分の確認」で `[INFO]` が出た回だけ。`--force` の回とそれ以外は省略）
 - `validation_report_path`: `{log_dir}/validation-report.md`（Phase 3.5 regression-guard の逆参照結果。軸3消費者リスト source・省略可）
 - `evidence_dir`: `{evidence_dir}`（`/backlog` Phase 3.5 の Before 証跡 `before/` の有無確認に使う）
 - `lineage_path`: `{log_dir}/lineage-regression.md`（B-0 で作れたときだけ。軸2の回帰 TC・軸3の消費者リストの候補。省略可）
 
-`test-spec-builder` が `test-spec.md` を生成し、網羅性セルフチェックを完了させる。返却に `[WARN]` 行（investigation.md 不在による軸1・軸3スキップ、軸3 消費者リスト source 不在等）が含まれる場合は内容を保持し、完了報告の「未確認事項」欄に転記する。
+`test-spec-builder` が `test-spec.md` を生成し、網羅性セルフチェックを完了させる。返却に `[WARN]` 行（investigation.md 不在による軸1・軸3スキップ、軸3 消費者リスト source 不在等）が含まれる場合は内容を保持し、完了報告の「未確認事項」欄に転記する。追加ラウンドの分を書き足した回は、返却の `[追加]`・`[変更]`・`[削除]` の行を担当者にそのまま示す。
+
+test-spec-builder が `test-spec.md` を作った・書き足した（`[SKIP]` 以外の完了報告を返した）ら、どのラウンドまでの分かの印を書く（`[SKIP]` の回と、完了報告を返さず止まった回は書かない。Phase C はこの印が前回の判定より新しければ全量実行にする）:
+```bash
+# 「追加ラウンドの分の確認」と同じ数え方で、今の implementation-plan.md の N を書く（追加ラウンドが無ければ空 = 0）
+grep -a -o '追加ラウンド[0-9][0-9]*' "{log_dir}/implementation-plan.md" 2>/dev/null | grep -a -o '[0-9][0-9]*$' | sort -n | tail -1 > "{log_dir}/.test-spec-round"
+```
 
 `target=` 必須ルールのバックストップ自己チェック（test-spec-builder Step 3 軸0 の抜け漏れ検知）:
 ```bash
@@ -245,7 +264,7 @@ fi
 > **「観点」列はエビデンス Excel・判定ログに verbatim 転記される**: 自然文1文・ラベル（日本語表示名）優先・接頭ラベル（要求充足=①②…、回帰=`回帰`、共有コンポーネント consumer fan-out=`横展開`）必須。詳細と良い例・悪い例は `test-spec-builder.md` §「観点」列の記述ルールを参照。  
 > **網羅性は三軸**（軸1 要求充足／軸2 変更点回帰／軸3 共有コンポーネント consumer fan-out）。軸3は共有データ取得メソッド／共通ユーティリティを変更した場合、その全呼び出し元（入口／画面／フロー）で報告症状が再発しないかを各入口 1 TC で検証する。起動ゲートは `test-spec-builder.md` §軸3 を参照。
 
-既に `test-spec.md` が存在する場合は生成をスキップする（`--force` 指定時は再生成）。スキップ時も軸0（判定方法のフォーマット検証）のみ再実施される（詳細は `test-spec-builder.md` §Step 0 参照）。
+既に `test-spec.md` が存在する場合は生成をスキップする（`--force` 指定時は再生成、`add_round` を渡した回は追加ラウンドの分の書き足し）。スキップ時も軸0（判定方法のフォーマット検証）のみ再実施される（詳細は `test-spec-builder.md` §Step 0 参照）。
 
 ---
 
@@ -254,8 +273,8 @@ fi
 > **[ハーネス直接実行（差分対象の算出）]**
 
 ```bash
-# Phase B の後で算出する（Phase B で test-spec.md を作った回は全量実行にするため）
-FORCE_FULL="{force_full}"   # --full 指定時、または Phase B で test-spec.md を作った（--force・既存なしからの生成）とき → 1 / それ以外 → 空（アシスタントが置換。作り直した TC を全て撮り直す）
+# Phase B の後で算出する（Phase B で test-spec.md を作った・追加ラウンドの分を書き足した回は全量実行にするため）
+FORCE_FULL="{force_full}"   # --full 指定時、または Phase B で test-spec.md を作った（--force・既存なしからの生成）・追加ラウンドの分を書き足した（add_round）とき → 1 / それ以外 → 空（アシスタントが置換。作り直した TC を全て撮り直す。追加ラウンドは force-app が変わっているので、前回 OK の TC も撮り直す）
 EVIDENCE_DIR="{evidence_dir}"
 SPEC_PATH="{spec_path}"
 JUDGMENT_PATH="{judgment_path}"
@@ -266,6 +285,13 @@ JUDGMENT_PATH="{judgment_path}"
 # マーカーは全量採取の完了後（下の証跡ファイルの存在確認）で消す（Phase C が途中で止まっても次回も全量実行になるように）。
 if [ -f "${EVIDENCE_DIR}/.png-cleaned" ]; then
   echo "[INFO] 証跡PNGが削除済み（cleanup_evidence.py 実行済み）を検出。差分再実行モードは使わず今回は全量実行します。"
+  FORCE_FULL=1
+fi
+
+# 1.5 test-spec.md を作った・追加ラウンドの分を書き足した後、まだ判定まで終えていない（印が前回の判定より新しい）なら全量実行
+# （{force_full} の置き換えが抜けた・Phase B の後で止まって /test をやり直した回も、追加ラウンドの前の証跡で前回 OK の TC を流用しないように）
+if [ -f "$JUDGMENT_PATH" ] && [ "{log_dir}/.test-spec-round" -nt "$JUDGMENT_PATH" ]; then
+  echo "[INFO] test-spec.md を作った・書き足した後の判定がまだありません。今回は全量実行します。"
   FORCE_FULL=1
 fi
 
@@ -303,7 +329,7 @@ if [ -f "$JUDGMENT_PATH" ] && [ "${FORCE_FULL:-}" != "1" ]; then
     echo "[INFO] 影響範囲の TC は今回の実行対象には含まれません（Phase F で NG があった場合のみ、次回再テストの判断材料として提示されます）。"
   fi
 else
-  echo "[INFO] 全量実行モード（初回・--full 指定・test-spec.md を作った回のいずれか）"
+  echo "[INFO] 全量実行モード（初回・--full 指定・test-spec.md を作った回・追加ラウンドの分を書き足した回のいずれか）"
 fi
 echo "TARGET_TC_LIST=$TARGET_TC_LIST"
 ```
