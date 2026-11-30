@@ -145,7 +145,12 @@ apex_dir = proj / 'docs' / 'design' / 'apex'
 if apex_dir.exists():
     for md in apex_dir.rglob('*.md'):
         txt = md.read_text(encoding='utf-8', errors='ignore')
-        by_name    = _norm(_bare(md)) in vf_norms
+        nk  = _norm(_bare(md))
+        # cat4-common.md Phase 2.0b と同じ条件（同名の Apex クラス・トリガーの設計書は名前では数えない）
+        src_row = re.search(r'^\|\s*ソースファイル\s*\|([^\n]*)', txt, re.M)
+        src_row = src_row.group(1) if src_row else ''
+        own_apex = '.page' not in src_row and nk in {_norm(s) for s in re.findall(r'(\w+)\.(?:cls|trigger)\b', src_row)}
+        by_name    = nk in vf_norms and not own_apex
         by_content = bool(re.search(r'^\|\s*実装種別\s*\|\s*Visualforce(?!\s*(?:Controller|コントローラ))', txt, re.M))
         if by_name or by_content:
             residuals.append(md.as_posix())

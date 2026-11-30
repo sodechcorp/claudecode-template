@@ -229,7 +229,11 @@ for md in sorted(apex_dir.rglob('*.md')) if apex_dir.exists() else []:
     bare = _bare(md)
     nk   = _norm(bare)
     txt  = md.read_text(encoding='utf-8', errors='ignore')
-    by_name    = nk in vf_api_norms
+    # 同名の Apex クラス・トリガーの設計書（ソースファイルの行が同名の .cls / .trigger を指し、.page を指さない）は apex/ が正しい置き場所なので、名前では候補にしない
+    src_row = re.search(r'^\|\s*ソースファイル\s*\|([^\n]*)', txt, re.M)
+    src_row = src_row.group(1) if src_row else ''
+    own_apex = '.page' not in src_row and nk in {_norm(s) for s in re.findall(r'(\w+)\.(?:cls|trigger)\b', src_row)}
+    by_name    = nk in vf_api_norms and not own_apex
     by_content = bool(re.search(r'^\|\s*実装種別\s*\|\s*Visualforce(?!\s*(?:Controller|コントローラ))', txt, re.M))
     if not (by_name or by_content):
         continue
