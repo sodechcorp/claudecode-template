@@ -726,7 +726,9 @@ fi
 バグ以外で option-multi-cause-hypothesis・option-counter-evidence-search・option-apex-debug-log・option-error-message-reverse-lookup・option-cross-record-comparison を実行した場合:
 - 原因仮説の表に書く仮説がある → 上の種別の形の後に、バグの場合と同じ列の「### 原因仮説（多角分析）」の表と「**採用仮説（最有力）**: H{N}（理由: ...）」を置く。option の結果の ### はその後に書く
 - 表に書く仮説が無い（原因仮説ではない見立てへの反証探索・差分の無いレコード比較・発生源の特定だけの逆引き等）→ 表を作らず、option の結果の ### だけを書く（§出力 の H{N} の所には、確かめた見立てをそのまま書く）
-- 「※ Phase 1.6 で Sandbox 検証するまで暫定」と再現条件は書かない（Phase 1.6 はバグだけ。option-reproduction-step-detail を実行した場合の再現条件を除く）
+- 「※ Phase 1.6 で Sandbox 検証するまで暫定」と再現条件は書かない（Phase 1.6 はバグだけ。下の option-reproduction-step-detail を実行した場合の再現条件を除く）
+
+バグ以外で option-reproduction-step-detail を実行した場合: 上の種別の形の後（原因仮説の表・採用仮説があればその下。option の結果の ### より前）に、バグの場合と同じ箇条書きの「再現条件」を書く
 
 ## 影響範囲
 
