@@ -11,6 +11,8 @@
    - バッチ処理・バルク処理（大量 DML）
    - 複雑な SOQL（多数の結合・条件）
 
+   対象オブジェクトの件数を本番と Sandbox で並べる（本番は investigation.md の「データ量分析」「本番データ参照」の件数、無ければ本番で COUNT。`option-prod-select-reference` 準拠・許可不要）。Sandbox が本番より桁で少ないとき、または本番を読めないときは、大量件数のシナリオの判定に `[要確認: 本番データ未確認]` を付ける（Sandbox の件数で測った値は、本番の件数での時間・ガバナ使用量を表さない）。
+
 2. Sandbox でパフォーマンス計測を実施する（Apex のログの取り方は [option-apex-debug-log.md](option-apex-debug-log.md) の Step 1 の 1.（isSandbox の確認）と Step 2〜5 のとおり。Step 1 の 2. の既存ログは変更前の処理のログなので計測値に使わない。TraceFlag・DebugLevel を Tooling API で置き、計測する処理は Tooling API の executeAnonymous で実行し、終わったら TraceFlag を片付ける。`sf apex run` で実行したログはレベルが `APEX_CODE,DEBUG;APEX_PROFILING,INFO` に固定され `SOQL_EXECUTE_BEGIN`・`SOQL_EXECUTE_END` が出ないので、SOQL 1件ごとの行数・時間には使わない〔1 トランザクションの SOQL の総件数・CPU 時間は `LIMIT_USAGE_FOR_NS` に出るので読める〕）:
 
    **Apex 実行時間**:
@@ -32,9 +34,11 @@
 
 ## 出力
 
-test-report.md に追記:
+test-report.md に追記（手順1で要確認になったシナリオの判定には `[要確認: 本番データ未確認]` を添える）:
 
 ## パフォーマンステスト結果
+
+対象の件数（オブジェクトごとに1行）: {オブジェクト名} 本番 {N} 件（読めなければ「未確認」）/ Sandbox {N} 件
 
 | シナリオ | 計測値 | 目安値 | 判定 | 対応 |
 |---|---|---|---|---|
