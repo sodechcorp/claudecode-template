@@ -29,27 +29,28 @@ release-preparer Phase 1 のマニフェスト確定を待たず、以下の手�
 ```bash
 cd "{project_dir}" && mkdir -p "{tmp_dir}/org-drift-tier0"
 # LWC（LightningComponentResource は Tooling API のみで取得可能。Source にコンポーネント本文が入る）
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Source, FilePath FROM LightningComponentResource WHERE LightningComponentBundle.DeveloperName = '{バンドル名}'" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{バンドル名}.uat.json"
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Source, FilePath FROM LightningComponentResource WHERE LightningComponentBundle.DeveloperName = '{バンドル名}'" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{バンドル名}.prod.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Source, FilePath FROM LightningComponentResource WHERE LightningComponentBundle.DeveloperName = '{バンドル名}' AND LightningComponentBundle.NamespacePrefix = null" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{バンドル名}.lwc.uat.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Source, FilePath FROM LightningComponentResource WHERE LightningComponentBundle.DeveloperName = '{バンドル名}' AND LightningComponentBundle.NamespacePrefix = null" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{バンドル名}.lwc.prod.json"
 # Apex クラス（Body は Tooling API のみで取得可能）
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Body FROM ApexClass WHERE Name = '{クラス名}'" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{クラス名}.uat.json"
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Body FROM ApexClass WHERE Name = '{クラス名}'" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{クラス名}.prod.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Body FROM ApexClass WHERE Name = '{クラス名}' AND NamespacePrefix = null" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{クラス名}.cls.uat.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Body FROM ApexClass WHERE Name = '{クラス名}' AND NamespacePrefix = null" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{クラス名}.cls.prod.json"
 # Apex トリガー
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Body FROM ApexTrigger WHERE Name = '{トリガー名}'" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{トリガー名}.uat.json"
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Body FROM ApexTrigger WHERE Name = '{トリガー名}'" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{トリガー名}.prod.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Body FROM ApexTrigger WHERE Name = '{トリガー名}' AND NamespacePrefix = null" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{トリガー名}.trigger.uat.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Body FROM ApexTrigger WHERE Name = '{トリガー名}' AND NamespacePrefix = null" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{トリガー名}.trigger.prod.json"
 ```
 > フィールド名・リレーション名がエラーになる場合は `sf sobject describe --sobject LightningComponentResource --use-tooling-api --target-org "$SF_ALIAS"` で実際のスキーマを確認してから再実行する（API バージョン差異の可能性）。
+> 名前空間の条件（`NamespacePrefix = null`）は、管理パッケージに同じ名前の部品があると2件返り、手順3 が後の1件だけで比べてしまうため（管理パッケージの Apex・Aura の本文は `(hidden)` で返る）。組織に名前空間がある（`sfdx-project.json` の `namespace` が空でない）場合は `= null` を `= '{名前空間}'` にする。保存名に種別（`.lwc.`・`.cls.`・`.trigger.`・`.aura.`・`.page.`・`.component.`）を入れるのは、同じ名前で種別が違う部品（LWC `preCheck` と Apex クラス `PreCheck` など。Windows のファイル名は大文字・小文字を区別しない）が上書きし合わないため。
 
 Aura と Visualforce も同じように取る（Aura は1つのバンドルに部品・コントローラー・ヘルパー等の複数の定義があるので、`DefType` ごとに比べる）:
 ```bash
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT DefType, Source FROM AuraDefinition WHERE AuraDefinitionBundle.DeveloperName = '{バンドル名}'" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{バンドル名}.aura.uat.json"
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT DefType, Source FROM AuraDefinition WHERE AuraDefinitionBundle.DeveloperName = '{バンドル名}'" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{バンドル名}.aura.prod.json"
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Markup FROM ApexPage WHERE Name = '{ページ名}'" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{ページ名}.page.uat.json"
-cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Markup FROM ApexPage WHERE Name = '{ページ名}'" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{ページ名}.page.prod.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT DefType, Source FROM AuraDefinition WHERE AuraDefinitionBundle.DeveloperName = '{バンドル名}' AND AuraDefinitionBundle.NamespacePrefix = null" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{バンドル名}.aura.uat.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT DefType, Source FROM AuraDefinition WHERE AuraDefinitionBundle.DeveloperName = '{バンドル名}' AND AuraDefinitionBundle.NamespacePrefix = null" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{バンドル名}.aura.prod.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Markup FROM ApexPage WHERE Name = '{ページ名}' AND NamespacePrefix = null" --target-org "$SF_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{ページ名}.page.uat.json"
+cd "{project_dir}" && sf data query --use-tooling-api -q "SELECT Markup FROM ApexPage WHERE Name = '{ページ名}' AND NamespacePrefix = null" --target-org "$PROD_ALIAS" --json > "{tmp_dir}/org-drift-tier0/{ページ名}.page.prod.json"
 ```
 （Visualforce コンポーネントは `ApexPage` を `ApexComponent` に、保存先の `.page.` を `.component.` に替える〔同じ名前のページと上書きし合わないため〕。比べ方は LWC と同じく、空白をそろえて一致するか）
 
-**3. UAT側・本番側の `Source` / `Body` / `Markup` を比較する**（`{対象}` は手順2の保存名の `.uat.json`・`.prod.json` より前。例: `{バンドル名}.aura`）:
+**3. UAT側・本番側の `Source` / `Body` / `Markup` を比較する**（`{対象}` は手順2の保存名の `.uat.json`・`.prod.json` より前。例: `{バンドル名}.lwc`・`{クラス名}.cls`・`{バンドル名}.aura`）:
 ```bash
 cd "{project_dir}" && python -c "import json,sys,difflib,re; R=lambda f: {(r.get('FilePath') or r.get('DefType') or '(本文)'): (r.get('Source') or r.get('Body') or r.get('Markup') or '') for r in json.load(open(f,encoding='utf-8'))['result']['records']}; N=lambda s: [re.sub('[ \t]+',' ',l).strip(' \t') for l in s.splitlines() if l.strip(' \t')]; u,p=R(sys.argv[1]),R(sys.argv[2]); d=[k for k in sorted(set(u)|set(p)) if (k in u)!=(k in p) or N(u.get(k,''))!=N(p.get(k,''))]; print('どちらにも無い' if not (u or p) else 'UAT のみ存在' if not p else '本番のみ存在' if not u else '内容相違' if d else '一致'); [print('\n'.join(difflib.unified_diff(N(p.get(k,'')),N(u.get(k,'')),'本番 '+k,'UAT '+k,n=0,lineterm=''))) for k in d if u and p]" "{tmp_dir}/org-drift-tier0/{対象}.uat.json" "{tmp_dir}/org-drift-tier0/{対象}.prod.json"
 ```
@@ -62,7 +63,7 @@ cd "{project_dir}" && python -c "import json,sys,difflib,re; R=lambda f: {(r.get
 | **未リリース積み残し（最重要警告）** | UAT に存在するコンポーネントが本番に存在しない |
 | **未リリース積み残しの疑い（最重要警告）** | UAT と本番で内容が異なり、UAT 側の差分が今回のリリース対象の変更を含む/含みうる |
 | 他者変更あり・要確認 | UAT と本番で内容が異なる（本番にのみ存在する場合を含む）が、差分が今回のリリース内容と無関係（Tier1/2 の観点と合流） |
-| 要確認（どちらの組織にも無い） | どちらにも無いのに force-app に在る（問い合わせの種別・名前の誤りを疑い、force-app のフォルダ〔種別〕・名前どおりに取り直して判定し直す。それでも無ければこの判定のまま記録する） |
+| 要確認（どちらの組織にも無い） | どちらにも無いのに force-app に在る（問い合わせの種別・名前・名前空間の条件〔手順2 の注記〕の誤りを疑い、force-app のフォルダ〔種別〕・名前どおりに取り直して判定し直す。それでも無ければこの判定のまま記録する） |
 | 差分なし | UAT と本番が一致（force-app にも無いものがどちらにも無い場合を含む） |
 
 **5. 「未リリース積み残し」「未リリース積み残しの疑い」が1件でもある場合**、release-plan.md 冒頭に最重要警告として記録する。**Tier0 で見つかったコンポーネントを資材マニフェストへ自動追加しない**（誤検知・スコープ外の可能性があるため）。完了報告で「マニフェストに含めるべきか」をユーザーに明示的に確認する。
