@@ -34,6 +34,9 @@ sf data query --query "SELECT Id, Name, Username FROM User WHERE Username = '<�
   --target-org <sandbox-alias> --json
 
 # DebugLevel は BugInvestigation があればその Id を使い、無ければ作る（DeveloperName は重複できない）
+# フローが通った要素・決定の結果・代入した値まで見るとき（フローは動くのに期待した分岐・値にならない症状・仮説を確かめるとき）だけ、
+# DeveloperName・MasterLabel を BugInvestigationFlow、Workflow を FINER にして同じ手順で使う
+# （Workflow=INFO で出るのは、動いたフローと失敗した要素まで。FINER はレコード1件ごとに行が増えるので、大量件数の処理・計測には使わない）
 sf data query --use-tooling-api --query "SELECT Id FROM DebugLevel WHERE DeveloperName = 'BugInvestigation'" \
   --target-org <sandbox-alias> --json
 sf data create record --use-tooling-api --sobject DebugLevel \
@@ -68,7 +71,7 @@ sf api request rest --target-org <sandbox-alias> \
   "/services/data/v62.0/tooling/executeAnonymous/?anonymousBody=$(python -c "import sys, urllib.parse; print(urllib.parse.quote(open(sys.argv[1], encoding='utf-8-sig').read(), safe=''))" {tmp_dir}/reproduce_bug.apex)"
 ```
 
-Tooling API の executeAnonymous で実行する（`sf apex run` はログのレベルを `APEX_CODE,DEBUG;APEX_PROFILING,INFO` に固定して送るため Step 2 の DebugLevel が効かず、`SOQL_EXECUTE_BEGIN`・`DML_BEGIN`・`VALIDATION_FAIL` がログに出ない）。応答の `compiled`・`compileProblem` でコンパイルエラー（`Unexpected token '<EOF>'` なら本文が空＝ファイルの読み込みの失敗）、`success`・`exceptionMessage` で未処理の例外を見る。`sf api request rest`（sf CLI では beta）が使えない（コマンドが無い・本文が長すぎて失敗する等）ときは `sf apex run --file {tmp_dir}/reproduce_bug.apex --target-org <sandbox-alias> --json` で実行し、Step 4 ではこの3つのイベントが出ないものとして読む（出ていないことを「実行されなかった」「0件」と読まない）。
+Tooling API の executeAnonymous で実行する（`sf apex run` はログのレベルを `APEX_CODE,DEBUG;APEX_PROFILING,INFO` に固定して送るため Step 2 の DebugLevel が効かず、`SOQL_EXECUTE_BEGIN`・`DML_BEGIN`・`VALIDATION_FAIL` とフローのイベント（`FLOW_` で始まるもの）がログに出ない）。応答の `compiled`・`compileProblem` でコンパイルエラー（`Unexpected token '<EOF>'` なら本文が空＝ファイルの読み込みの失敗）、`success`・`exceptionMessage` で未処理の例外を見る。`sf api request rest`（sf CLI では beta）が使えない（コマンドが無い・本文が長すぎて失敗する等）ときは `sf apex run --file {tmp_dir}/reproduce_bug.apex --target-org <sandbox-alias> --json` で実行し、Step 4 ではこれらのイベントが出ないものとして読む（出ていないことを「実行されなかった」「0件」と読まない）。
 
 再現後、すぐに Step 4 へ進む（TraceFlag の有効期限内に取得）。
 
@@ -81,20 +84,28 @@ sf apex log list --target-org <sandbox-alias> --json
 # ログを取得（最新のログIDを指定）
 sf apex log get --log-id <logId> --target-org <sandbox-alias> > {tmp_dir}/apex_debug.log
 
-# 重要箇所を抽出
-grep -E "(FATAL_ERROR|EXCEPTION_THROWN|SOQL_EXECUTE_BEGIN|CODE_UNIT_STARTED|USER_DEBUG|DML_BEGIN|VALIDATION_FAIL)" {tmp_dir}/apex_debug.log | head -100
+# 重要箇所を抽出（時系列。各イベントの1行目だけ）
+grep -E "^[^|]*[|](FATAL_ERROR|EXCEPTION_THROWN|SOQL_EXECUTE_BEGIN|SOQL_EXECUTE_END|CODE_UNIT_STARTED|USER_DEBUG|DML_BEGIN|VALIDATION_FAIL|VF_PAGE_MESSAGE|FLOW_CREATE_INTERVIEW_BEGIN|FLOW_START_INTERVIEW_BEGIN|FLOW_ELEMENT_BEGIN|FLOW_RULE_DETAIL|FLOW_ASSIGNMENT_DETAIL|FLOW_ELEMENT_FAULT|FLOW_[A-Z_]*ERROR)" {tmp_dir}/apex_debug.log | head -100
+# 例外・失敗・画面に返した文言の行は、上が100行で切れても全部出す（文言が複数行にまたがるものは続きの行まで。入力規則は止めた規則の VALIDATION_RULE の行も）
+awk '/^[0-9]+:[0-9]+:[0-9.]+ [(][0-9]+[)][|]/ { p = /^[^|]*[|](FATAL_ERROR|EXCEPTION_THROWN|VALIDATION_FAIL|VF_PAGE_MESSAGE|FLOW_ELEMENT_FAULT|FLOW_[A-Z_]*ERROR)/; if (/^[^|]*[|]VALIDATION_RULE[|]/) r = $0; if (/^[^|]*[|]VALIDATION_FAIL/) print r } p' {tmp_dir}/apex_debug.log
 ```
 
 解析の着眼点:
 | ログイベント | 着眼点 |
 |---|---|
-| `EXCEPTION_THROWN` | 例外クラス・メッセージ・スタックトレース → 発生箇所の特定 |
-| `FATAL_ERROR` | ガバナ制限超過・未ハンドル例外 → 根本原因 |
-| `CODE_UNIT_STARTED` | Trigger/Flow/Apex の実行開始 → 呼び出し順序の確認 |
-| `SOQL_EXECUTE_BEGIN` | 実行された SOQL・件数 → 0件返却・ガバナ消費の確認 |
+| `EXCEPTION_THROWN` | 例外クラス・メッセージ・行番号（`[N]`。どのクラスの行かとスタックトレースはこの行に無い）→ 発生箇所の特定 |
+| `FATAL_ERROR` | ガバナ制限超過・未ハンドル例外（スタックトレースは続きの行。2つ目のコマンドが出す）→ 根本原因 |
+| `CODE_UNIT_STARTED` | Trigger/Flow/Apex の実行開始 → 呼び出し順序の確認（レコードトリガーフローは `Flow:` の後にオブジェクトが出るだけで、フローの名前は出ない。標準オブジェクトは `Flow:Product2` のような API 名、カスタムオブジェクトは `01I` で始まる Id で、ログを取った組織の Tooling API の `SELECT DeveloperName FROM CustomObject WHERE Id = '{Id}'` で `__c` を除いた名前を引く） |
+| `SOQL_EXECUTE_BEGIN`・`SOQL_EXECUTE_END` | 実行された SOQL（BEGIN）と返った件数（直後の END の `Rows:`）→ 0件返却・ガバナ消費の確認 |
 | `USER_DEBUG` | 開発者が仕込んだデバッグ出力 → 変数値・条件分岐の状態 |
-| `VALIDATION_FAIL` | Validation Rule 名 → UI エラーの発生源 |
+| `VALIDATION_FAIL` | 入力規則で保存が止まった（規則の名前はこの行に無く、2つ目のコマンドがこの行の前に出す `VALIDATION_RULE` の行の最後にある）→ UI エラーの発生源 |
 | `DML_BEGIN` | INSERT/UPDATE 件数 → DML が実行されたか |
+| `FLOW_CREATE_INTERVIEW_BEGIN`・`FLOW_START_INTERVIEW_BEGIN` | 動いたフロー → どのフローが走ったか。START の行の名前はフローの表示ラベル（API 名ではなく、同じラベルのフローもある。レコード1件につき1行）。API 名は、直前の CREATE の行の `300` で始まる Id を、ログを取った組織の Tooling API の `SELECT DeveloperName FROM FlowDefinition WHERE Id = '{Id}'` で引く。フローの中の検索・更新は `SOQL_EXECUTE_BEGIN`・`DML_BEGIN` に出ない（出ていないことを「実行されなかった」と読まない） |
+| `FLOW_ELEMENT_FAULT`・`FLOW_ELEMENT_ERROR` | 失敗した要素（行の最後の2つ＝種別と API 名。ERROR の文言が複数行なら続きの行の最後）。FAULT は障害パスに進んだ（文言は常に `Fault path taken.` で理由は出ない）、ERROR は障害パスが無く失敗した → フローのどの要素で失敗したか |
+| `VF_PAGE_MESSAGE` | 画面に返した文言（フローのカスタムエラー・Apex の addError・必須項目の未入力で保存を止めたもののほか、VF のコントローラの ApexPages.addMessage でも出る。どこから出たかはこの行に無い）→ エラーメッセージの発生源 |
+| `FLOW_ELEMENT_BEGIN`・`FLOW_RULE_DETAIL`・`FLOW_ASSIGNMENT_DETAIL` | 通った要素の種別と名前・決定の結果ごとの成立（結果名の次の true/false）・代入した値（要素・結果の名前は API 名。Workflow が FINER のログにだけ出る〔FLOW_ELEMENT_BEGIN は FINE から〕。Step 2 では BugInvestigationFlow）→ フローがどの分岐に進み、何を入れたか |
+
+フローの要素の行（`FLOW_ELEMENT_BEGIN`・`FLOW_RULE_DETAIL`・`FLOW_ASSIGNMENT_DETAIL`・`FLOW_ELEMENT_FAULT`・`FLOW_ELEMENT_ERROR`）にはフローの名前が無く、直前の START のフローとは限らない（そのログの中で始まっていないフローの行も出る）。どのフローかは、イベント名の次の欄のインタビューの Id が同じ START の行で決める。Id の無い FAULT・ERROR は、行頭の時刻（括弧の前の文字列。`15:01:11.2` と `15:01:11.218` は別の時刻）がそのまま同じ START の行で決める。どちらもフローが1つに決まらなければフロー不明と書く。
 
 ### Step 5: TraceFlag の後片付け
 
@@ -116,21 +127,22 @@ investigation.md「## 根本原因 / 要件の本質」の末尾（次の「## �
 - ログ取得日時: {YYYY-MM-DD HH:MM}
 - 再現操作: {何を行ったか}
 - 対象ユーザー: {Username / Profile}（匿名 Apex で再現した場合は接続ユーザー）
-- 実行方法: {executeAnonymous（Tooling API）／sf apex run（SOQL_EXECUTE_BEGIN・DML_BEGIN・VALIDATION_FAIL は記録されない）}
+- 実行方法: {executeAnonymous（Tooling API）／sf apex run（SOQL_EXECUTE_BEGIN・DML_BEGIN・VALIDATION_FAIL・フローのイベントは記録されない）}
 
 #### 重要ログ抜粋
 
 ```
-{EXCEPTION_THROWN / FATAL_ERROR / CODE_UNIT_STARTED の該当行}
+{Step 4 の2つ目のコマンドの出力と、関係する CODE_UNIT_STARTED・FLOW_START_INTERVIEW_BEGIN の行・仮説の根拠にした行}
 ```
 
 #### 発見事項
 
 | 項目 | 内容 |
 |---|---|
-| 例外発生箇所 | {クラス名:行番号} |
+| 例外発生箇所 | {クラス名:行番号（クラスが決まらなければ行番号だけ）} |
 | 例外メッセージ | {メッセージ} |
 | 実行されなかった処理 | {CODE_UNIT が現れなかった箇所} |
+| 動いたフロー・失敗した要素 | {フローの API 名（決まらなければフロー不明） / 失敗した要素の種別・名前} |
 | SOQL で 0 件返却 | {クエリ内容 + 0件の理由仮説} |
 
 #### 仮説への影響
@@ -151,8 +163,10 @@ investigation.md「## 根本原因 / 要件の本質」の末尾（次の「## �
 ```
 Agent:
 ログファイル {tmp_dir}/apex_debug.log を読み、以下の情報を抽出して返してください:
-1. EXCEPTION_THROWN / FATAL_ERROR の行（前後3行含む）
+1. EXCEPTION_THROWN / FATAL_ERROR / VALIDATION_FAIL（直前の VALIDATION_RULE の行も）/ VF_PAGE_MESSAGE / FLOW_ELEMENT_FAULT / FLOW_ELEMENT_ERROR の行（前後3行。文言が複数行にまたがるものは続きの行まで）
 2. CODE_UNIT_STARTED の一覧（クラス名のみ）
-3. SOQL_EXECUTE_BEGIN で 0 行返却のクエリ
+3. 0 行返却のクエリ（SOQL_EXECUTE_BEGIN の直後の SOQL_EXECUTE_END が Rows:0 のもの）
 4. USER_DEBUG の全出力
+5. 動いたフローの一覧（FLOW_START_INTERVIEW_BEGIN の行頭の時刻〔括弧の前の文字列のまま〕・インタビューの Id・表示ラベルと、直前の FLOW_CREATE_INTERVIEW_BEGIN の 300 で始まる Id）
+6. FLOW_ELEMENT_BEGIN・FLOW_RULE_DETAIL・FLOW_ASSIGNMENT_DETAIL の行（あれば、絞らずに行のまま）
 ```

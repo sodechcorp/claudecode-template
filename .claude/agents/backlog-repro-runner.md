@@ -188,7 +188,7 @@ Step 5-5 の判定直後に仮説ごと随時記録していくため、ルー�
 
 - `mcp__playwright__browser_console_messages` — JS エラー・LWC コンポーネントエラーを `{証跡保存先}/logs/H{N}_console.txt` に Write（エラーがない場合も「エラーなし」と記載する）
 - `mcp__playwright__browser_network_requests` — status ≥ 400 のリクエストを `{証跡保存先}/logs/H{N}_network.txt` に Write（該当リクエストがない場合も「該当なし」と記載する）
-- Apex デバッグログ — 5-2 で TraceFlag を置く直前に控えた時刻以降に操作ユーザで残ったログを `sf data query --query "SELECT Id, Operation, StartTime FROM ApexLog WHERE LogUserId = '<UserId>' AND StartTime >= <控えた時刻> ORDER BY StartTime" --target-org "$SF_ALIAS" --json` で一覧し、1件ずつ `sf apex log get --log-id <logId> --target-org "$SF_ALIAS" > "{証跡保存先}/logs/H{N}_apex_<logId>.log"` で保存して、option-apex-debug-log.md Step 4 の「重要箇所を抽出」の grep（`head` は付けない）の出力を、ログの Id・Operation の見出し行とともに Bash の `>>` で `{証跡保存先}/logs/H{N}_apex.txt` に追記する（ログが無ければ `echo "ログなし" >` で作る。Apex・フロー・入力規則などが動かない画面の表示だけではログは残らない）
+- Apex デバッグログ — 5-2 で TraceFlag を置く直前に控えた時刻以降に操作ユーザで残ったログを `sf data query --query "SELECT Id, Operation, StartTime FROM ApexLog WHERE LogUserId = '<UserId>' AND StartTime >= <控えた時刻> ORDER BY StartTime" --target-org "$SF_ALIAS" --json` で一覧し、1件ずつ `sf apex log get --log-id <logId> --target-org "$SF_ALIAS" > "{証跡保存先}/logs/H{N}_apex_<logId>.log"` で保存して、option-apex-debug-log.md Step 4 の「重要箇所を抽出」の2つのコマンド（grep の `head` は付けない。読み方は同 Step 4 の「解析の着眼点」）の出力を、ログの Id・Operation の見出し行とともに Bash の `>>` で `{証跡保存先}/logs/H{N}_apex.txt` に追記する（ログが無ければ `echo "ログなし" >` で作る。Apex・フロー・入力規則などが動かない画面の表示だけではログは残らない）
 
 ### 5-5. 判定と記録
 
