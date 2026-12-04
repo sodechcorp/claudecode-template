@@ -213,7 +213,7 @@ def to_text_evidence(data: dict, out_path: str, query: str, label: str = "", no:
 
 
 def write_failure_evidence(out_path: str, query: str, label: str = "", no: str = "", error: str = "") -> None:
-    """SOQL 実行が SystemExit（Sandbox外接続・API エラー・通信エラー等）で失敗した場合の
+    """SOQL 実行が SystemExit（Sandbox外接続・API エラー・通信エラー等）か想定外の例外で失敗した場合の
     証跡テキストを保存する。to_text_evidence に到達しない異常系でも証跡 txt 自体は
     必ず生成し、judge_results.py が「証跡ファイルが見つかりません」
     （ng_type: 未実行 = 再テストのみで対応可）と誤判定しないようにする。
@@ -355,9 +355,12 @@ def run_one_soql_case(access_token: str, instance_url: str, api_version: str,
         total = to_text_evidence(data, out_path, q["query"], q["label"], q["no"])
         return {"no": q["no"], "label": q["label"], "ok": True,
                 "count": total, "out": out_path, "error": ""}
-    except SystemExit as e:
-        error_msg = str(e)
-        write_failure_evidence(out_path, q["query"], q["label"], q["no"], error_msg)
+    except (SystemExit, Exception) as e:  # 想定外の例外（応答の形の異常・証跡を書けない等）も、この TC の失敗にして続ける
+        error_msg = str(e) if isinstance(e, SystemExit) else f"[FATAL] スクリプトの例外: {type(e).__name__}: {e}"
+        try:
+            write_failure_evidence(out_path, q["query"], q["label"], q["no"], error_msg)
+        except Exception as e2:
+            error_msg += f"（失敗の証跡も書けない: {type(e2).__name__}: {e2}）"
         return {"no": q["no"], "label": q["label"], "ok": False,
                 "count": None, "out": out_path, "error": error_msg}
 

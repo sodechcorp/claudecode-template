@@ -161,7 +161,7 @@ if not os.path.isdir(os.path.join(ev, 'after')):
     print('[FATAL] evidence_dir が見つかりません:', ev)
     sys.exit(2)
 def ls():
-    return [f for no in nos for f in [g for d in ('after/soql', 'after/apex', 'after/screen', 'before') for g in glob.glob(os.path.join(glob.escape(ev), d, glob.escape(no) + '_*'))] + glob.glob(os.path.join(glob.escape(tmp), glob.escape(no) + '_setup*.txt'))]
+    return [f for no in nos for f in [g for d in ('after/soql', 'after/apex', 'after/screen', 'before') for g in glob.glob(os.path.join(glob.escape(ev), d, glob.escape(no) + '_*'))] + glob.glob(os.path.join(glob.escape(tmp), glob.escape(no) + '_setup*.txt')) + glob.glob(os.path.join(glob.escape(tmp), glob.escape(no) + '_check.txt'))]
 for f in ls():
     try:
         os.remove(f)
@@ -224,14 +224,16 @@ python "{project_dir}/scripts/python/backlog-xlsx/soql_evidence.py" \
 
 ### 実行できなかった TC の扱い（Step 2・Step 3 共通）
 
-`[NG] {No} ({観点}): …` 行のうち `SOQL 実行失敗`・`Apex コンパイルエラー`・`JSON パース失敗`・`想定外の形状` の TC と、`Apex 実行時例外` のうち表の `Apex 実行時例外` の行に当たる TC は、クエリ・匿名 Apex（実行時例外はテストのデータ準備の後の部分）が実行されていないか結果を受け取れておらず、実装の結果を期待結果と比べていない。そのままにすると `judge_results.py` が実装バグ（`ng_type` 空）の NG にし、`/test` Phase F-2 が実装の自動修正に回すため、エラーの原因で分けて扱う:
+`[NG] {No} ({観点}): …` 行のうち `SOQL 実行失敗`・`Apex コンパイルエラー`・`JSON パース失敗`・`想定外の形状`・`スクリプトの例外` の TC（どの見出しかは `({観点}): ` に続く最初の行〔例外のメッセージより前〕で決め、例外のメッセージの中の文言では決めない）と、`Apex 実行時例外` のうち表の `Apex 実行時例外` の行に当たる TC は、クエリ・匿名 Apex（実行時例外はテストのデータ準備の後の部分）が実行されていないか結果を受け取れておらず、実装の結果を期待結果と比べていない。そのままにすると `judge_results.py` が実装バグ（`ng_type` 空）の NG にし、`/test` Phase F-2 が実装の自動修正に回すため、エラーの原因で分けて扱う:
 
 | エラーの原因 | 扱い |
 |---|---|
 | 今回の実装で追加・変更した項目・メソッド・クラス（`{log_dir}/implementation-plan.md` の変更対象）を、implementation-plan.md か force-app のとおりに使っている（回帰 TC が変更前の使い方を確かめている場合を含む）のに通らない（項目が無い・参照できない・書けない、メソッドが無い・引数が合わない等） | 直さない（実装・デプロイ・権限の不足として NG のまま Phase F-2 に回す） |
 | それ以外のテスト側の誤り（存在しない・書けない項目、implementation-plan.md にも force-app にも合わない呼び方、記法・型の誤り等） | 直して、その TC だけ再実行する。SOQL は `{spec_path}` の「実行アクション」のクエリ（写し `soql-spec.md` を使う回は写しも）、匿名 Apex は `{No}_anon.apex`（3-3b・3-3c の2回目は `{No}_check.apex`、前提の匿名 Apex は `{No}_setup.apex`・`{No}_setup2.apex`）を直す。確かめる対象・条件と期待結果は変えない |
-| 通信エラー・API 制限・応答の形の異常（`JSON パース失敗`・`想定外の形状`） | 直さずに、その TC だけ再実行する |
+| 通信エラー・API 制限・応答の形の異常（`JSON パース失敗`・`想定外の形状`）・実行の環境の異常（`スクリプトの例外`。sf が見つからない等） | 直さずに、その TC だけ再実行する（今回の Phase C で〔cases ファイルをまたいで〕2件以上の TC で `スクリプトの例外` の型とメッセージが同じ〔sf が見つからない等、TC によらない原因〕なら再実行せず、Step 2 の `[FATAL]` と同じく報告して止まる） |
 | `Apex 実行時例外` で、処理を起動する前のデータ準備（データ準備の DML がそのまま処理の起動になる TC はその DML）の、テストの匿名 Apex 自身の DML・SOQL で起きたもの（スタックトレースが `AnonymousBlock` の行だけで、スタックトレースにもメッセージにも `Class.`・`Trigger.`・`execution of`・`CANNOT_EXECUTE_FLOW_TRIGGER` が無い。どの文かは `AnonymousBlock: line N` で `{No}_anon.apex`・`{No}_setup.apex` を見て確かめる）のうち、原因が次のどれかで: その DML のオブジェクトの validationRules にメッセージと同じ文言がある入力規則・必須項目・参照の絞り込み条件・重複ルール・選択リストの値・テストの実行より前から組織にあるデータ（マスタ等。このテスト・別の TC・前提の匿名 Apex と、その保存で動く処理が作るものは除く）を取る問い合わせで行が無い、原因のもの（その入力規則・重複ルール・参照の絞り込み条件と、それが参照するもの〔項目（親側の項目・数式・既定値を含む）・一致ルール・カスタムメタデータ・カスタム設定・カスタム権限〕、その項目とそれが使うグローバル値セット、問い合わせたレコード〔カスタムメタデータ・カスタム設定を含む〕）が implementation-plan.md の変更対象でも今回の実装が書き込むものでもなく、DML のときはそのオブジェクトの保存で動く処理（トリガーとそこから呼ぶクラス、フローとそこから呼ぶサブフロー・Apex アクション。`lineage.py save` か force-app でたどる）にも、それが読むカスタムメタデータ・カスタム設定・カスタム表示ラベルにも変更対象が無いもの。spec の「前提・データ準備」（参照する `test-prerequisites.md` § 2 のレシピを含む）に書かれた値が原因のもの・期待結果がその例外の TC・どれに当たるか決められないものは当たらない | データ準備の値・問い合わせを直して、その TC だけ再実行する（確かめる対象・条件と期待結果は変えない） |
+
+`[NG]` 行の末尾（エラーが複数行なら最後の行の末尾）に `（失敗の証跡も書けない: …）` が付いた TC があれば、表によらず再実行せず、Step 2 の `[FATAL]` と同じくそのエラーを報告して止まる（その TC は証跡が無く、残りの証跡だけで判定されうる。匿名 Apex は実行済みのことがあり、再実行するとデータを重ねる。証跡の置き場所に書けるようにしてから /test をやり直す）。
 
 再実行は、SOQL は Step 2 のコマンドの `--target-tc` を再実行する TC（カンマ区切り）にし、匿名 Apex は再実行する TC だけを入れた別の cases ファイル（例: `{log_dir}/tmp/anon_retry_cases.json`。`anon_cases.json` は 3-3b が `out` を読むため書き換えない）で 3-3（3-3b）のコマンドを実行する。やり直した後のエラーも同じ表で分け（直した後に実装の中の例外など、表の1行目や表に当たらないエラーになったら、未確認を足さずにそのまま NG にする）、通算2回やり直しても表の「直す」「再実行する」の行に当たるエラーのまま実行できなければ、証跡（3-3b・3-3c・3-3d の2回目は1回目の証跡。2回目の出力は足さない。前提の匿名 Apex は `{log_dir}/tmp/{No}_setup*.txt`）の末尾に最後のエラーで `判定: 未確認 — {エラーの要旨}のため{クエリ／匿名 Apex}を実行できなかった` と1行足す（`judge_results.py` が NG〔未実行〕にする）。それ以外の匿名 Apex の実行時例外は、実装の処理で起きた例外と区別できないため直さない（NG のまま Phase F-2 に回す）。
 
@@ -417,7 +419,7 @@ fi
 
 ## Step 4: UI 証跡（種別 = UI）— ui-evidence-runner に委譲
 
-種別 = UI のケースが1件以上ある場合のみ、`ui-evidence-runner` に委譲する（0件なら起動しない）。Step 2「後の TC がデータを変える前に取る SOQL」のうち TC-yyy が UI のものは、委譲の前（委譲を2回に分けるときはその間）に取る。3-3・3-3d で `{T}` を控えていなければ（匿名 Apex を実行しない回）、委譲の前に 3-3 の冒頭と同じく控える。UI の TC の操作・前後比較の before:・after: が、その TC の前提の匿名 Apex で動くトランザクションの外の処理の結果に依るときは（操作・before: が依るのが 3-1 の目印の無い否定側だけのときは待たない。after: が依るときは待つ）、委譲の前に Step 2「保存で動く処理の結果を確かめる SOQL」と同じく待つ（`判定: 未確認` の行はその TC の `{log_dir}/tmp/{No}_setup.txt` の末尾に足す。Step 2 の末尾で前提未成立になる）。Step 2「保存で動く処理の結果を確かめる SOQL」で、UI の保存で動く AsyncApexJob に出ない処理が既にあるレコードに書き込むか、レコードを作る・削除する（その保存で新しく作るレコードの Id で絞れるものを除く）ものは、その保存を含む委譲の前にその項目の値（作る・削除するものは同じ絞り込みでの件数）を SOQL で控える。3-1 で委譲を分けた間に実行すると決めた前提の匿名 Apex がある UI の TC は、委譲をその TC の前で2回に分け、間で（Step 2「後の TC がデータを変える前に取る SOQL」をその間で取るものは取ってから）実行する（待ちと控える値は上と同じ）。
+種別 = UI のケースが1件以上ある場合のみ、`ui-evidence-runner` に委譲する（0件なら起動しない）。Step 2「後の TC がデータを変える前に取る SOQL」のうち TC-yyy が UI のものは、委譲の前（委譲を2回に分けるときはその間）に取る。3-3・3-3d で `{T}` を控えていなければ（匿名 Apex を実行しない回）、委譲の前に 3-3 の冒頭と同じく控える。UI の TC の操作・前後比較の before:・after: が、その TC の前提の匿名 Apex で動くトランザクションの外の処理の結果に依るときは（操作・before: が依るのが 3-1 の目印の無い否定側だけのときは待たない。after: が依るときは待つ）、委譲の前に Step 2「保存で動く処理の結果を確かめる SOQL」と同じく待つ（`判定: 未確認` の行はその TC の `{log_dir}/tmp/{No}_setup.txt` の末尾に足す。Step 2 の末尾で前提未成立になる）。Step 2「保存で動く処理の結果を確かめる SOQL」で、UI の保存で動く AsyncApexJob に出ない処理が既にあるレコードに書き込むか、レコードを作る・削除する（その保存で新しく作るレコードの Id で絞れるものを除く）ものは、その保存を含む委譲の前にその項目の値（作る・削除するものは同じ絞り込みでの件数）を SOQL で控える。3-1 で委譲を分けた間に実行すると決めた前提の匿名 Apex がある UI の TC は、委譲をその TC の前で2回に分け、間で（Step 2「後の TC がデータを変える前に取る SOQL」をその間で取るものは取ってから）実行する（待ちと控える値は上と同じ。exit code・「実行できなかった TC の扱い」は 3-3 と同じ）。
 
 **実行順序（空撮り防止）**: UI TC が AnonApex TC の作成データに依存する場合（前提・データ準備が同一 No 系統の AnonApex 生成データを参照している等）、必ず Step 3（AnonApex。3-3c を除く）の後に Step 4 を実行する（本エージェントは元々 Step 3 → Step 4 の順で進行するためこの順序は自然に満たされる）。**`{target_tc_list}` を使った差分再実行で UI TC のみを指定した場合の対処**: 依存する AnonApex TC を `{target_tc_list}` に含めて Step 3 の実行対象にする判断は Step 1「差分再実行時の依存関係の考慮」で行う（`{target_tc_list}` をそのまま ui-evidence-runner に委譲メモとして渡すだけでは、Playwright 専任で Sandbox へのデータ作成手段を持たない ui-evidence-runner 側では対処しようがないため。依存元 TC を実際に再実行してデータを作り直すのは本エージェント自身の責務とする）。
 

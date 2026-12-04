@@ -225,7 +225,7 @@ def to_text_evidence(apex_result: dict, out_path: str, label: str = "", no: str 
 
 
 def write_failure_evidence(out_path: str, label: str = "", no: str = "", error: str = "") -> None:
-    """匿名 Apex 実行が SystemExit（コンパイルエラー・実行時例外・レスポンス異常等）で
+    """匿名 Apex 実行が SystemExit（コンパイルエラー・実行時例外・レスポンス異常等）か想定外の例外で
     失敗した場合の証跡テキストを保存する。to_text_evidence に到達しない異常系でも
     証跡 txt 自体は必ず生成し、judge_results.py が「証跡ファイルが見つかりません」
     （ng_type: 未実行 = 再テストのみで対応可）と誤判定しないようにする。
@@ -274,9 +274,12 @@ def run_one_anon_case(alias: str, case: dict) -> dict:
         return {"no": case["no"], "label": case["label"], "ok": True,
                 "out": case["out"], "error": "",
                 "compiled": r.get("compiled"), "success": r.get("success")}
-    except SystemExit as e:
-        error_msg = str(e)
-        write_failure_evidence(case["out"], case["label"], case["no"], error_msg)
+    except (SystemExit, Exception) as e:  # 想定外の例外（sf が見つからない・証跡を書けない等）も、この TC の失敗にして続ける
+        error_msg = str(e) if isinstance(e, SystemExit) else f"[FATAL] スクリプトの例外: {type(e).__name__}: {e}"
+        try:
+            write_failure_evidence(case["out"], case["label"], case["no"], error_msg)
+        except Exception as e2:
+            error_msg += f"（失敗の証跡も書けない: {type(e2).__name__}: {e2}）"
         return {"no": case["no"], "label": case["label"], "ok": False,
                 "out": case["out"], "error": error_msg,
                 "compiled": None, "success": None}
