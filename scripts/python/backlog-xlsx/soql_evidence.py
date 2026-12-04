@@ -378,11 +378,12 @@ def run_queries_parallel(access_token: str, instance_url: str, api_version: str,
 
     targets = []
     for q in queries:
-        if "要手動" in q.get("auto", ""):
-            print(f"[SKIP] {q['no']}: 要手動のためスキップ")
+        if any(w in q.get("auto", "") for w in ("要手動", "対象外")):
+            # auto-evidence-runner.md Step 1: 要手動・対象外は証跡取得をスキップ（judge_results.py も証跡を見ずに SKIP・対象外にする）
+            print(f"[SKIP] {q['no']}: 要手動・対象外のためスキップ")
             continue
         if target_tc is not None and q["no"] not in target_tc:
-            print(f"[SKIP] {q['no']}: 差分対象外（前回 OK）")
+            print(f"[SKIP] {q['no']}: 差分対象外（前回の証跡を流用）")
             continue
         targets.append(q)
 

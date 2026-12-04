@@ -1190,7 +1190,8 @@ def main():
             if prev.get("spec_sig") != spec_sig:
                 print(f"[RE-JUDGE] {no}: {tc.get('観点', '')} → 期待結果・判定方法が前回から変わっているため再判定します")
             elif any(w in tc.get("自動化可否", "") for w in ("要手動", "対象外")):
-                # auto-evidence-runner は実行しないので撮り直されず、流用すると古い row_sig が残って毎回撮り直しの対象に入る
+                # auto-evidence-runner は実行しないので撮り直されず、流用すると前回 OK のまま残り、resolve_target_tcs.py が
+                # 前回の状態と今の自動化可否の食い違いで毎回差分対象に入れる
                 print(f"[RE-JUDGE] {no}: {tc.get('観点', '')} → 自動化可否が要手動・対象外のため再判定します")
             elif prev_fp is not None and current_fp is not None and current_fp <= prev_fp:
                 # row_sig の無い前回の結果（row_sig を足す前）は今の行で撮ったものとして足す（撮り直しの判定は次の回から効く）

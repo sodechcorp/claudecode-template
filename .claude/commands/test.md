@@ -280,7 +280,7 @@ SPEC_PATH="{spec_path}"
 JUDGMENT_PATH="{judgment_path}"
 
 # 1. 証跡PNG削除マーカーの検出（cleanup_evidence.py 実行済みなら差分再実行モードを使わない）
-# 前回に SKIP（要手動）がある等で差分モードに入ると、PNG 削除済みの前回 OK の TC が
+# 行を書き換えた・TC を足した・要手動・対象外から自動に戻した等で差分モードに入ると、PNG 削除済みの前回 OK の TC が
 # 証跡ファイル不在の偽 NG になるため、マーカーがあれば全量実行へ倒す。
 # マーカーは全量採取の完了後（下の証跡ファイルの存在確認）で消す（Phase C が途中で止まっても次回も全量実行になるように）。
 if [ -f "${EVIDENCE_DIR}/.png-cleaned" ]; then
@@ -308,13 +308,18 @@ if [ -f "$JUDGMENT_PATH" ] && [ "${FORCE_FULL:-}" != "1" ]; then
   echo "[INFO] 前回の判定結果を検出。差分再実行モードを使用します（test-spec.md の行を書き換えていない前回 OK の TC は再実行しません）。"
   echo "[INFO] 全量再実行する場合は --full オプションを指定してください。"
 
-  # 差分対象 = 前回 NG ∪ 前回 SKIP ∪ 前回結果に存在しない TC（test-spec.md に後から追加した TC）
+  # 差分対象 = 前回 NG ∪ 前回 SKIP・対象外 ∪ 前回結果に存在しない TC（test-spec.md に後から追加した TC）
   #   ∪ 前回の判定後に test-spec.md の行を書き換えた TC（証跡が書き換え前の行で撮られているため。行のどの列も証跡の作り方に効く。
-  #     書き換えを確かめられない旧版の判定結果〔spec_sig なし〕は全 TC、row_sig の無い判定結果は期待結果・判定方法・種別だけで見る）。
+  #     書き換えを確かめられない旧版の判定結果〔spec_sig なし〕は全 TC、row_sig の無い判定結果は期待結果・判定方法・種別だけで見る）
+  #   のうち、今の自動化可否が自動の TC。前回 SKIP・対象外を入れるのは、要手動・対象外から自動に戻した TC を row_sig の無い判定結果でも撮るため。
+  # 今の自動化可否が要手動・対象外の TC は、前回の状態が今と合わないもの（自動から書き換えた・要手動と対象外を入れ替えた・要手動・対象外で足した新規）と、
+  # row_sig のある判定結果で行を書き換えたものだけを入れる（撮らないが、差分対象が空だと下の Phase D-2 から続ける近道で Phase D を飛ばし、
+  # 前回の判定〔状態・理由・観点〕が残るため）。
+  # 要手動のまま（前回 SKIP）・対象外のまま（前回 対象外）の TC は入れない（撮るものが無いのに回次だけ進み、AI判定だけ残った回が近道に入らないため）。
   # 前回「AI判定」のまま残った TC（Phase D-2 が中断された等）は書き換えていなければ証跡を撮り直さず、Phase D・D-2 で判定だけやり直す
   # （撮り直す TC がほかに無ければ Phase D-2 から続ける。前回の判定の後に証跡採取を始めていた〔after_R{判定の回次} がある〕ときは証跡が消えている場合があり、
   #   force-app を変えていた〔再実装〕ときは証跡が古いので、全件で撮り直す）。
-  # 書き換えていない前回 OK・AI判定・対象外のみ除外する（SKIP を除外すると--full まで解消されず残留し、新規 TC を除外すると
+  # 自動の TC で除外するのは書き換えていない前回 OK・AI判定だけ（自動に戻した前回 SKIP・対象外を除外すると--full まで解消されず残留し、新規 TC を除外すると
   # 証跡未採取のまま judge_results.py で「証跡ファイルが見つかりません」の偽 NG になるため）。
   TARGET_TC_LIST=$(python "$(pwd -W)/scripts/python/backlog-xlsx/resolve_target_tcs.py" --judgment "$JUDGMENT_PATH" --spec "$SPEC_PATH" 2>/dev/null || echo "")
   PREV_AI=$(python -c "import json; print(json.load(open(r'$JUDGMENT_PATH', encoding='utf-8')).get('ai_pending', 0))" 2>/dev/null || echo "0")
@@ -323,9 +328,9 @@ if [ -f "$JUDGMENT_PATH" ] && [ "${FORCE_FULL:-}" != "1" ]; then
   if [ -z "$TARGET_TC_LIST" ] && [ "$PREV_AI" -gt 0 ] && [ ! -d "${EVIDENCE_DIR}/after_R${JUDGED_ROUND}" ] && [ -z "$FA_CHANGED" ]; then
     echo "[INFO] 撮り直す TC は無く、前回の判定に AI判定待ちが ${PREV_AI} 件あります。証跡採取（auto-evidence-runner）と Phase D を行わず、前回の判定・証跡のまま Phase D-2 から続けます（前回の判定の後で管理画面の設定を変えた・force-app を変えずに再デプロイした場合は --full で実行し直してください）。"
   elif [ -z "$TARGET_TC_LIST" ]; then
-    echo "[INFO] 前回 NG・SKIP・新規 TC と、行を書き換えた TC なし。TARGET_TC_LIST が空のため、実装上の制約により今回は全 TC を再実行します（「空リスト＝対象なし」と「未指定＝全件」を区別する仕組みが未実装。本当にスキップしたい場合は --full を使わず本セッションを終了してください）。"
+    echo "[INFO] 前回 NG・新規 TC、要手動・対象外から自動に戻した TC と、行を書き換えた TC なし（要手動・対象外のままの TC は撮りません）。TARGET_TC_LIST が空のため、実装上の制約により今回は全 TC を再実行します（「空リスト＝対象なし」と「未指定＝全件」を区別する仕組みが未実装。本当にスキップしたい場合は --full を使わず本セッションを終了してください）。"
   else
-    echo "[INFO] 差分対象（前回 NG・SKIP・新規 TC と、行を書き換えた TC）: $TARGET_TC_LIST"
+    echo "[INFO] 差分対象（前回 NG・新規 TC、要手動・対象外から自動に戻した TC と、行を書き換えた TC。要手動・対象外のままの TC は除く）: $TARGET_TC_LIST"
     echo "[INFO] 影響範囲の TC は今回の実行対象には含まれません（Phase F で NG があった場合のみ、次回再テストの判断材料として提示されます）。"
   fi
 else
@@ -643,7 +648,7 @@ task_description: 「/test 自動修正起動: {issueID} の修正後 Sandbox �
 派生事項    : {backlog-implementer が返した派生事項。無ければ行ごと省略}
 
 次のステップ（別セッションで実施）:
-  /test {issueID} を再実行してください（差分モード: 前回 NG・SKIP・新規 TC と、test-spec.md の行を書き換えた TC を再テスト）。
+  /test {issueID} を再実行してください（差分モード: 前回 NG・新規 TC、要手動・対象外から自動に戻した TC と、test-spec.md の行を書き換えた TC を再テスト）。
   次回 /test 起動時に今回の judgment-result.json と証跡が自動的に次の回次として退避されます。
   ⚠ 差分モードは今回の修正が前回 OK だった他 TC に影響していないか（回帰）までは検出しません。
     修正がバグ再現 TC 以外のコンポーネントにも及ぶ場合は --full での全件再テストを検討してください。
@@ -807,7 +812,7 @@ python "$(pwd -W)/scripts/python/backlog-xlsx/share_evidence.py" --project-dir "
 {実装バグ NG が Phase F-2 で自動修正・再デプロイされた場合}
 自動修正: 完了（Phase F-2）
   修正 TC: {auto_fix_tcs}
-  次のステップ: 別セッションで /test {issueID} を再実行してください（差分モード: 前回 NG・SKIP・新規 TC と、test-spec.md の行を書き換えた TC を再テスト）。
+  次のステップ: 別セッションで /test {issueID} を再実行してください（差分モード: 前回 NG・新規 TC、要手動・対象外から自動に戻した TC と、test-spec.md の行を書き換えた TC を再テスト）。
                次回 /test 起動時に今回の証跡が自動的に次の回次として退避されます。
                ⚠ 差分モードは今回の修正が前回 OK だった他 TC に影響していないか（回帰）までは検出しません。
                  修正がバグ再現 TC 以外のコンポーネントにも及ぶ場合は --full での全件再テストを検討してください。
