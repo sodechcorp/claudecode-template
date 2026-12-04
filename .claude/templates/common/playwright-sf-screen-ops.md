@@ -413,7 +413,7 @@ async (page) => {
 
 ```bash
 sf data query --target-org "$SF_ALIAS" \
-  -q "SELECT Id, Username, Name, Email, Contact.Email, Profile.Name FROM User WHERE Profile.Name = '{プロファイル名}' AND IsActive = true ORDER BY LastLoginDate DESC NULLS LAST"
+  -q "SELECT Id, Username, Name, Email, Contact.Email, Profile.Name, ContactId FROM User WHERE Profile.Name = '{プロファイル名}' AND IsActive = true ORDER BY LastLoginDate DESC NULLS LAST"
 ```
 
 `sandbox-alias-check.md`「メール到達安全確認」（Step 2・3。Sandbox でデータを変える操作を行う相手の `Email` と、コミュニティユーザーは `Contact.Email` を照合する）で相手を決めてある指定は、選び直さずそのユーザーを使う。名前・ユーザー名で指定された相手は Name・Username が一致するものを選ぶ。プロファイルだけで指定された相手は、接続ユーザー（`sf org display --target-org "$SF_ALIAS" --json | python -c "import sys,json; print(json.load(sys.stdin)['result']['username'])"`）以外の先頭を選ぶ（接続ユーザーしか当たらないときは接続ユーザー）。相手を特定できない（名前で指定された相手が当たらない・同じ名前が複数当たる、プロファイルで当たるユーザーがいない）ときは推測で選ばない。メインの会話ならユーザーに1回聞く（パスワード不要）。サブエージェントは聞けないので、その相手での操作を行わず、扱いは呼び出し元の手順に従う。
@@ -550,13 +550,7 @@ async (page) => {
 ```bash
 # コミュニティ Contact（外部ユーザー）を SOQL で確認する
 sf data query --target-org "$SF_ALIAS" \
-  -q "SELECT Id, Username, Name, Email, Contact.Email, Profile.Name, ContactId, IsActive FROM User
-      WHERE (Profile.Name LIKE '%Customer%'
-         OR Profile.Name LIKE '%コミュニティ%'
-         OR Profile.Name LIKE '%Community%'
-         OR Profile.Name LIKE '%Partner%'
-         OR Profile.Name LIKE '%Portal%')
-      AND IsActive = true LIMIT 10"
+  -q "SELECT Id, Username, Name, Email, Contact.Email, Profile.Name, ContactId, IsActive FROM User WHERE IsActive = true AND ContactId != null LIMIT 10"
 ```
 
 `ContactId` が存在するユーザーはコミュニティ外部ユーザー。相手を決めてある指定（上の「実ユーザ名の解決」）は、この一覧から選び直さず `SELECT Id, ContactId FROM User WHERE Username = '{決めた相手の Username}'` の ContactId を使う。
@@ -636,12 +630,12 @@ async (page) => {
 ### ユーザー種別の判定フロー
 
 ```
-対象ユーザーのプロファイルを確認
+対象ユーザーの ContactId を確認（「実ユーザ名の解決」の結果、無ければ対象の組織（--target-org）で SELECT ContactId FROM User WHERE Id = '{Id}'。プロファイル名は組織ごとに違うので見ない）
 │
-├─ 社内プロファイル（標準 / システム管理者 / カスタム内部）
+├─ ContactId なし（社内ユーザー）
 │  → 通常 Login As（servlet.su 直接遷移 → 失敗時のみ ManageUsers → ユーザに代わってログイン）
 │
-└─ 外部プロファイル（Customer Community / Partner / コミュニティ / Portal 系）
+└─ ContactId あり（コミュニティ外部ユーザー）
    → コミュニティ Login As（Contact ページ → ユーザーとしてログイン）
 ```
 
