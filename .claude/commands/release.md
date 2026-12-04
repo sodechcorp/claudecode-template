@@ -84,7 +84,7 @@ issue_title: {件名}
 
 `release-preparer` の完了報告をユーザーに提示する（下の `release_plan_generated` が `true` の場合は、先に `docs/logs/{issueID}/release-plan.md` を Read し、完了報告のリリース対象の件数・バックアップの状態と件数・警告が手順書〔リリース対象メタデータ・事前記録・最重要警告ブロック〕と食い違えば、その項目に手順書の値を並べて添える〔完了報告の記載は消さない〕。完了報告にだけある、release-preparer.md Phase 4 の9. の項目に当たる警告は、1. の前に最重要警告ブロックの末尾へ「（完了報告にのみ記載）」を付けて書き足す〔1. と Step 2b の再開はブロックだけを見るため〕）。
 
-**作業のまとまり**: 手順書ができたら（`release_plan_generated` が `true`）、「本番の準備」のまとまりを終える（[issue-source.md](../templates/common/issue-source.md) §5: 担当者が手で本番の準備〔確認・バックアップ・手順書〕をしたらかかる時間で控え → `portal` なら対応の案 → cases の「## 対応履歴」に足して Git に送る）。
+**作業単位の記録**: 手順書ができたら（`release_plan_generated` が `true`）、作業単位を記録する（[issue-source.md](../templates/common/issue-source.md) §5）。本番の準備（確認・バックアップ・手順書）と本番への反映は作業単位にしない（主な作業の行に入っている）ので、足すのは本番での手作業・データ遡及の作業単位があるときだけ（担当者が手でやったらかかる時間で控え → `portal` なら対応の案 → cases の「## 対応履歴」に足す）。足す行が無くても、案件の記録を Git に送る手順（[cases-format.md](../templates/common/cases-format.md) §対応履歴の 5.）は行う。
 
 完了報告に含まれる `release_plan_generated` の値で分岐する（`test-report.md` 不在時に続行を希望しなかった場合など、release-preparer が前提未達で中断した場合は `false` になる。この場合 `docs/logs/{issueID}/release-plan.md` が過去実行分として残っていても今回生成されたものではないため参照しない）:
 - **`false` の場合**: 完了報告の提示のみで終了する（以降の手順は行わない）

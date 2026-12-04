@@ -1,10 +1,10 @@
-"""課題の「作業のまとまり」ごとの対応の案（日付・時間・何をどう対応したか）を手元に控える。
+"""課題の「作業単位」ごとの対応の案（日付・時間・何をどう対応したか）を手元に控える。
 
 保守ポータルに渡す対応の案と、docs/knowledge/cases/{key}.md の「## 対応履歴」の行に、同じ区切り・同じ文を使うための控え。
-時間は測った時間ではなく「そのまとまりを担当者が手でやったらかかる時間」（見積と同じ物差し。呼ぶ側が決める）。
+時間は測った時間ではなく「その作業単位を担当者が手でやったらかかる時間」（見積と同じ物差し。呼ぶ側が決める）。
 
 使い方（プロジェクトのルートで。{key} は課題キー）:
-    python scripts/python/effort/effort_drafts.py add {key} "調査" 1.5 "原因の調査: …（根拠）" [--date 2026-11-26]
+    python scripts/python/effort/effort_drafts.py add {key} "レポートの作成" 1 "レポートの作成: …（根拠）" [--date 2026-11-26]
     python scripts/python/effort/effort_drafts.py total {key}                        # 控えた時間の合計
     python scripts/python/effort/effort_drafts.py pending {key} --for portal|cases    # まだ渡していない／書いていない控え
     python scripts/python/effort/effort_drafts.py mark-sent {key} --to portal|cases {id}...  # 渡した（ポータル）・書いた（cases）の印
@@ -78,7 +78,7 @@ def main(argv: list[str]) -> int:
     if cmd == "add":
         work_date = _take(rest, "--date") or date.today().isoformat()
         if len(rest) < 3 or not rest[0].strip() or not rest[2].strip():
-            print("[ERROR] まとまりの名前・時間・内容を渡してください", file=sys.stderr)
+            print("[ERROR] 作業単位の名前・時間・内容を渡してください", file=sys.stderr)
             return 2
         try:
             hours = float(rest[1])

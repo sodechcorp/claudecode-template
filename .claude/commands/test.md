@@ -26,18 +26,18 @@ Salesforce 保守課題の実装後テストを全自動実行し、エビデン
 
 Phase A は `/test` 起動時に一度だけ実行し、確定した変数を `{log_dir}/.test-context.json` に書き出す（Phase A 手順8・自己防衛のため書き込み失敗は無視）。長時間セッションで `/compact` が発生した後に Phase B 以降から会話を再開する場合は、このファイルが存在すれば `project_dir` / `xlsx_folder` / `evidence_dir` / `spec_path` / `judgment_path` / `alias` / `instance_url` を読み込んで復元し、Phase A を再実行しない（Sandbox 判定は re-run しても結果が変わらないため）。ファイルが存在しない場合は Phase A から実行する。どちらの場合も Step 0 の Read はやり直す。
 
-## 課題の読み先・作業のまとまり
+## 課題の読み先・作業単位の記録
 
 `docs/logs/{issueID}/investigation.md` の頭書きの `issue_source:` を `{issue_source}` にする（無ければ [issue-source.md](../templates/common/issue-source.md) §1 で決める。保守ポータルの設定が無ければ `backlog` で、聞かずに今までどおり）。
 
-- **作業のまとまり**（読み先に関係なく）: 完了報告の前（総合判定が PASS・条件付き PASS のとき）に「テスト・証跡」のまとまりを終える（[issue-source.md](../templates/common/issue-source.md) §5: 担当者が手でテスト・証跡を取ったらかかる時間で控え → `portal` なら対応の案 → cases の「## 対応履歴」に足して Git に送る）
+- **作業単位の記録**（読み先に関係なく）: 完了報告の前（総合判定が PASS・条件付き PASS のとき）に、作業単位を記録する（[issue-source.md](../templates/common/issue-source.md) §5）。テスト・証跡は作業単位にしない（主な作業の行に入っている）ので、ふつうは足す行が無い。自動修正（`auto_fix_mode`）で直した部品があり、その作業単位がまだ記録されていなければ、ここで記録する。足す行が無くても、案件の記録を Git に送る手順（[cases-format.md](../templates/common/cases-format.md) §対応履歴の 5.）は行う
 
 `portal` のときだけ、さらに次を行う（`backlog` のときは行わない）:
 
-- 「テスト・証跡」の対応の案は上のまとまりを終えるときに渡す（issue-source.md §5・§6）
+- 自動修正の作業単位の対応の案は、上の作業単位の記録のときに渡す（issue-source.md §5・§6）
 - Backlog MCP を呼ぶ手順（Phase F-1 など）は issue-source.md §2 の対応表で読み替える
 - 完了報告の前（総合判定が PASS・条件付き PASS のとき）: `pending-signoff.md` があれば（お客さんの確認が要る課題）、Sandbox で見てもらう依頼の返信の下書きを渡す（`status` = `WAITING_CUSTOMER`〔確認待ち。ポータルの古い版では `WAITING_ANSWER`〕。確認してほしい画面・手順を番号で。`pending-signoff.md` の「目視確認のご案内」を元に、社内のことは書かない）。完了報告の「お客様確認」のリマインドは「Sandbox で見てもらう依頼の下書きを保守ポータルに渡しました。課題の画面の「下書きを使う」で確かめて送ってください」に置き換える
-- FAIL・AI 判定待ちのまま終えるときは、まとまりを終えない（次の `/test` で PASS になったときに、やり直しの分も含めて終える）・案も渡さない
+- FAIL・AI 判定待ちのまま終えるときは、作業単位を記録しない・案も渡さない（次の `/test` で PASS になったときに記録する）
 
 ---
 

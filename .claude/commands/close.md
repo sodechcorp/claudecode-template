@@ -5,7 +5,7 @@ argument-hint: "[課題キー] [--force]"
 
 # /close [課題キー]
 
-完了した課題の**正式な記録**（[cases-format.md](../templates/common/cases-format.md)）を仕上げる。途中の対応履歴は、作業のまとまりごとに `/backlog`・`/test`・`/release` が足して Git に送っている。ここでは完了の時点で中身を最終の形にし、Notion に入れるかを決める。
+完了した課題の**正式な記録**（[cases-format.md](../templates/common/cases-format.md)）を仕上げる。途中の対応履歴は、作業単位ごとに `/backlog`・`/test`・`/release` が足して Git に送っている。ここでは完了の時点で中身を最終の形にし、Notion に入れるかを決める。
 
 **引数**: `$ARGUMENTS` の先頭の語を `{key}`（例: `GF-12`）とする。`--force` があれば、仕上げ済みの印があってもやり直す。
 

@@ -36,7 +36,7 @@ project_dir: {プロジェクトルートパス}
 
 > 回答ドラフトを生成しました。内容をご確認のうえ、Backlog への投稿は手動でお願いします。
 
-**作業のまとまり**: ユーザの確認が済み、下の 1. で cases を作った（または書き直した）あと、「回答の作成」のまとまりを終える（[issue-source.md](../common/issue-source.md) §5: 控え → `portal` なら対応の案 → cases の「## 対応履歴」に足して Git に送る）。
+**作業単位の記録**: ユーザの確認が済み、下の 1. で cases を作った（または書き直した）あと、作業単位「問い合わせの回答」（原因の特定に調査が要った挙動の問い合わせは「原因の調査」。Phase 2 の提示の前に記録済みなら足さない）を記録する（[issue-source.md](../common/issue-source.md) §5: 調べた時間も含めて1行で控え → `portal` なら対応の案 → cases の「## 対応履歴」に足して Git に送る）。
 
 **保守ポータルの課題**（`{issue_source}` = `portal`）: 上の「Backlog への投稿は人間が手動で」の代わりに、ユーザの確認が済んだ回答本文（「### 回答本文（Backlog 投稿用ドラフト）」）を返信の下書きとして渡す（`mcp__support_desk__save_reply_draft`・`status` = `WAITING_CUSTOMER`。[issue-source.md](../common/issue-source.md) §4）。完了報告は次の文にする:
 
