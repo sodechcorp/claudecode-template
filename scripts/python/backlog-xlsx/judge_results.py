@@ -973,6 +973,10 @@ def _add_other_ngs(result: dict, ngs: list) -> dict:
     return result
 
 
+# AND 評価で TC の分類に採る NG の順（小さいほど先。ほかの分類は実装の NG の手前）
+_NG_TYPE_RANK = {"画面エラー": 0, "未実行": 1, "証跡不正": 2, "": 4}
+
+
 def _combine_results(results: list) -> dict:
     """証跡ごとの判定の AND 評価: 全証跡 OK で OK（NG > AI 判定待ち > OK の優先順位）。"""
     ng_results   = [r for r in results if r.get("ok") is False]
@@ -980,11 +984,14 @@ def _combine_results(results: list) -> dict:
     ok_results   = [r for r in results if r.get("ok") is True]
 
     if ng_results:
-        # 最初の NG の理由と ng_type を採用し、2件目以降の NG の理由を足す（分類は最初の NG のまま）
-        ng = ng_results[0]
+        # 分類は証跡の並び順によらず、画面エラー > 未実行 > 証跡不正 > 実装の NG（ng_type 空）の順で採る（実装の NG は
+        # 画面エラー・撮れていない証跡に依って起きていることがあり、自動修正に回さない。画面エラー・撮れていない証跡が
+        # 直れば〔画面エラーは調べて直した後の再テストで〕、それに依らない実装の NG は次の回で ng_type 空になり自動修正に
+        # 回る）。採った NG の理由に、ほかの実装の NG の理由を足す
+        ng = min(ng_results, key=lambda r: _NG_TYPE_RANK.get(r.get("ng_type") or "", 3))
         actuals = " / ".join(r["actual"] for r in results)
         return _add_other_ngs({"ok": False, "actual": actuals, "reason": ng["reason"], "ng_type": ng.get("ng_type", "")},
-                              ng_results[1:])
+                              [r for r in ng_results if r is not ng])
 
     if skip_results:
         # ok: None は AI 判定待ちとして伝播（要手動は judge_case 冒頭で返すためここには来ない）
@@ -1069,14 +1076,14 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
         after_txts = [f for f in all_files if f.lower().endswith(".txt")
                       and os.path.normcase(os.path.dirname(os.path.abspath(f))) != before_dir]
         # 匿名 Apex の実行失敗の証跡（anon_apex_runner.py の「成功    : False」。auto-evidence-runner が前提の匿名 Apex の
-        # 失敗を写したものを含む）があれば、その証跡で判定する（前後比較の値の照合は after のどれかの一致で OK にするため、
-        # 変更が取り消されて値が変わらない TC を OK にしないよう、一致を見る前に返す）
+        # 失敗を写したものを含む）があれば、その証跡（複数なら全部を AND 評価）で判定する（前後比較の値の照合は after の
+        # どれかの一致で OK にするため、変更が取り消されて値が変わらない TC を OK にしないよう、一致を見る前に返す）
         failed = [f for f in after_txts
                   if (re.search(r"^匿名 Apex 実行証跡", _read_text_evidence(f), re.MULTILINE)
                       and re.search(r"^成功[ \t]*:[ \t]*False", _read_text_evidence(f), re.MULTILINE))
                   or re.search(r"^SOQL 証跡（実行失敗）", _read_text_evidence(f), re.MULTILINE)]
         if failed:
-            return judge_single_evidence(failed[0], kiki, judge_method, no)
+            return _combine_results([judge_single_evidence(f, kiki, judge_method, no) for f in failed])
         return _combine_results(_transition_results(tc, kiki, judge_method, after_txts, evidence_dir))
 
     # PNG は内部で同名の .txt（DOM スナップショット）を参照して判定するため、
