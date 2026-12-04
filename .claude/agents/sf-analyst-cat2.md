@@ -192,7 +192,7 @@ sf data query --use-tooling-api -q "SELECT Id, ValidationName, Active, ErrorMess
 
 差分更新では、最初に1回、接続先が Sandbox かを確かめる（`sf data query -q "SELECT IsSandbox FROM Organization" --json`。取れなければ Sandbox として扱う）。Sandbox のときは、下の「自動化」の「差分更新で外す」と Phase 2.7 手順1 で、接続先に無い・無効であることを理由に既存の行を外さず、当たった名前を最終報告「要確認事項」に「接続先の Sandbox に無い・無効だが残した行: 自動化 {名前}・レコードタイプ {オブジェクト名}.{名前}」と書く（0件の側は省く。docs を本番のフォルダと共有していると、本番にだけあるものの行が消えるため）。
 
-describe は接続ユーザーに項目レベルセキュリティで見えない項目を返さない。FieldDefinition にあって describe に無い項目のうち、カスタム項目（名前に `__` を含むもの）と、`sf data query -q "SELECT Field FROM FieldPermissions WHERE SobjectType = '<オブジェクト名>' AND Field IN ('<オブジェクト名>.<項目>', ...)" --json` で返る標準項目（返らない標準項目は誰の describe にも出ない内部項目）は、`force-app/main/default/objects/<Object>/fields/<項目>.field-meta.xml`（無ければ FieldDefinition の表示ラベル・型・参照先）から全項目一覧の行（選択リストなら valueSet からピックリスト値、参照なら referenceTo からリレーションも）を作り、備考に `**[接続ユーザーに非表示]**` を付ける（describe に出る項目からは外す）。
+describe は接続ユーザーに項目レベルセキュリティで見えない項目を返さない。FieldDefinition にあって describe に無い項目のうち、カスタム項目（名前に `__` を含むもの）と、`sf data query -q "SELECT Field FROM FieldPermissions WHERE SobjectType = '<オブジェクト名>' AND Field IN ('<オブジェクト名>.<項目>', ...)" --json` で返る標準項目（返らない標準項目は誰の describe にも出ない内部項目）は、`force-app/main/default/objects/<Object>/fields/<項目>.field-meta.xml`（活動〔ToDo・行動〕のカスタム項目は `objects/Activity/fields/`。無ければ FieldDefinition の表示ラベル・型・参照先）から全項目一覧の行（選択リストなら valueSet からピックリスト値、参照なら referenceTo からリレーションも）を作り、備考に `**[接続ユーザーに非表示]**` を付ける（describe に出る項目からは外す）。
 
 > **本番突合モード（`_prod_alias` が指定されている場合のみ）**: default org の describe と FieldDefinition の項目名を合わせた集合を `_sandbox_fields[Object]` として記録し、さらに本番 alias に対しても同じ2つを実行して合わせた集合を `_prod_fields[Object]` として保持する:
 >

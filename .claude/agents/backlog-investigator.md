@@ -453,7 +453,7 @@ Step C で収集した情報をもとに、報告された症状の原因仮説�
 
 **確認順序:**
 
-1. **`force-app/main/default/objects/{ObjectName__c}/fields/` のXMLを確認**（最優先）  
+1. **`force-app/main/default/objects/{ObjectName__c}/fields/` のXMLを確認**（最優先。活動〔ToDo・行動〕のカスタム項目は `objects/Activity/fields/`）  
    `*.field-meta.xml` が正式なAPI名の定義元。ここに存在するものが正しい名前。
    ```bash
    ls force-app/main/default/objects/{ObjectName__c}/fields/
