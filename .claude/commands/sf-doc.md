@@ -67,23 +67,8 @@ Read tool で `{project_dir}/docs/.sf/sf_config.yml` を読み取る。
 
 **前回値がある場合:** まず以下を実行して前回値を表示する（stdout = IDE terminal 直接描画なので LLM 生成を経由せず文字化けしない）。
 
-以下の内容で `{output_dir}/.tmp/show-prev-config.py` を Write する:
-```python
-import yaml, pathlib
-
-p = pathlib.Path(r'{project_dir}/docs/.sf/sf_config.yml')
-if p.exists():
-    d = yaml.safe_load(p.read_text(encoding='utf-8')) or {}
-    if d:
-        print('━━ 前回の設定値（sf_config.yml）━━')
-        if d.get('author'):
-            print('  作成者名       :', d['author'])
-        if d.get('output_dir'):
-            print('  出力先フォルダ  :', d['output_dir'])
-        print('↑ 各項目で「前回値を使用」を選ぶと上記の値が引き継がれます')
-```
 ```bash
-python {output_dir}/.tmp/show-prev-config.py
+python -c "import yaml, pathlib; p = pathlib.Path(r'{project_dir}/docs/.sf/sf_config.yml'); d = ((yaml.safe_load(p.read_text(encoding='utf-8')) or {}) if p.exists() else {}); (print('━━ 前回の設定値（sf_config.yml）━━'), (print('  作成者名       :', d['author']) if d.get('author') else None), (print('  出力先フォルダ  :', d['output_dir']) if d.get('output_dir') else None), print('↑ 各項目で「前回値を使用」を選ぶと上記の値が引き継がれます')) if d else None"
 ```
 
 ### 作成者名

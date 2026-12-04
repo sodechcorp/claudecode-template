@@ -42,6 +42,12 @@ python {project_dir}/scripts/python/sf-doc-mcp/scan_features.py \
 
 0 以外で終わったら以降のフェーズに進まず、エラーの最後の行を最終報告に書いて中断する（feature_list.json と台帳は前回のまま）。
 
+0 で終わったら、一時スクリプトを置く `{tmp_dir}` を `docs/.tmp/` の下に作る（出力の `tmp_dir:` の値。エージェントごとに別のフォルダになる）:
+
+```bash
+python -c "import pathlib, sys, tempfile; d = pathlib.Path(sys.argv[1], 'docs', '.tmp'); d.mkdir(parents=True, exist_ok=True); print('tmp_dir:' + tempfile.mkdtemp(prefix='cat4-' + sys.argv[2] + '-', dir=d).replace(chr(92), '/'))" "{project_dir}" "{flow|apex|lwc}"
+```
+
 ---
 
 ## Phase 0.5: 前段カテゴリの出力を読む（必須）
@@ -79,7 +85,7 @@ python {project_dir}/scripts/python/sf-doc-mcp/scan_features.py \
 
 ## Phase 1.5 前提: 対象と反復処理
 
-**対象**: 対象コンポーネントAPI名・対象機能グループIDがどちらも「全て」なら、Phase 1 で取得した N 件すべて。どちらかを指定したら（「全て」の方は絞り込みに使わない）、Phase 1 で取得したもののうち、指定した API 名（大文字・小文字を区別しない）か、指定した FG の `docs/.sf/feature_groups.yml` の `feature_ids` を Phase 0 の `feature_list.json` の `id` で引いて `type` が担当種別（apex: Apex・Batch・Integration・Trigger／flow: Flow・画面フロー／lwc: LWC・Visualforce・Aura）のものの API 名に一致するものだけ。指定して 0 件なら Phase 1.5・2・3.5 を行わず、最終報告に「対象なし（指定: {指定値}）」と理由（feature_groups.yml・その FG が無い／担当種別のものが無い／Phase 1 の取得に無い: {API 名}）を書き、これを完了とする。
+**対象**: 対象コンポーネントAPI名・対象機能グループIDがどちらも「全て」なら、Phase 1 で取得した N 件すべて。どちらかを指定したら（「全て」の方は絞り込みに使わない）、Phase 1 で取得したもののうち、指定した API 名（大文字・小文字を区別しない）か、指定した FG の `docs/.sf/feature_groups.yml` の `feature_ids` を Phase 0 の `feature_list.json` の `id` で引いて `type` が担当種別（apex: Apex・Batch・Integration・Trigger／flow: Flow・画面フロー／lwc: LWC・Visualforce・Aura）のものの API 名に一致するものだけ。指定して 0 件なら Phase 1.5・2・3.5 を行わず（Phase 最終は行う）、最終報告に「対象なし（指定: {指定値}）」と理由（feature_groups.yml・その FG が無い／担当種別のものが無い／Phase 1 の取得に無い: {API 名}）を書き、これを完了とする。
 
 対象の N 件に対し、**1 件ずつ順次** Phase 1.5（ハッシュチェック）→ Phase 2（設計書生成）→ ハッシュキャッシュ更新を実行する。
 
@@ -91,7 +97,7 @@ python {project_dir}/scripts/python/sf-doc-mcp/scan_features.py \
 
 ## Phase 1.5: ハッシュチェック（変更なしスキップ）
 
-以下の内容で `{output_dir}/.tmp/check_cat4_hash_{flow|apex|lwc}.py` を Write する（3つの cat4 エージェントが同時に書くので、ファイル名に種別を入れる）:
+以下の内容で `{tmp_dir}/check_cat4_hash_{flow|apex|lwc}.py` を Write する:
 
 ```python
 import hashlib, json, pathlib, sys
@@ -134,7 +140,7 @@ else:
 ```
 
 ```bash
-python {output_dir}/.tmp/check_cat4_hash_{flow|apex|lwc}.py
+python {tmp_dir}/check_cat4_hash_{flow|apex|lwc}.py
 ```
 
 `SKIP`（ソースが前回と同じで、この機能IDの設計書が担当フォルダにある）→ Phase 2 をスキップ。`UPDATE:{hash}` → Phase 2 で設計書を生成/更新後にキャッシュを更新（3つの cat4 エージェントが同じファイルに書くので、排他して書く）:
@@ -161,7 +167,7 @@ python -c "import pathlib, sys; proj = pathlib.Path(r'{project_dir}'); sys.path.
 
 **既存 【TBD】ファイルの処理**:
 
-以下の内容で `{output_dir}/.tmp/remove_tbd_design_{flow|apex|lwc}.py` を Write する:
+以下の内容で `{tmp_dir}/remove_tbd_design_{flow|apex|lwc}.py` を Write する:
 
 ```python
 import pathlib
@@ -172,7 +178,7 @@ for tbd in design_dir.rglob('【TBD】{kebab_name}.md'):
 ```
 
 ```bash
-python {output_dir}/.tmp/remove_tbd_design_{flow|apex|lwc}.py
+python {tmp_dir}/remove_tbd_design_{flow|apex|lwc}.py
 ```
 
 テンプレートは `{project_dir}/docs/templates/component-design-template.md` を Read して使用する。
@@ -200,7 +206,7 @@ python {project_dir}/scripts/python/sf-doc-mcp/mark_design_deprecated.py \
 
 > VF ページ（ApexPage）の設計書は `design/vf/` が正規格納先。過去のセッションで `design/apex/` に生成された旧VF集約設計書が残存すると二重管理になるため、本ステップで検出・ガード付き除去する。
 
-以下の内容で `{output_dir}/.tmp/find_vf_residual_candidates.py` を Write する:
+以下の内容で `{tmp_dir}/find_vf_residual_candidates.py` を Write する:
 
 ```python
 import json, pathlib, re, sys
@@ -247,7 +253,7 @@ if not found:
 ```
 
 ```bash
-python {output_dir}/.tmp/find_vf_residual_candidates.py
+python {tmp_dir}/find_vf_residual_candidates.py
 ```
 
 出力を1件ずつ確認し、以下の判定で処理する:
@@ -306,7 +312,13 @@ python {project_dir}/scripts/python/sf-doc-mcp/verify_cat4_completeness.py \
 
 ## Phase 最終: クリーンアップ
 
-[共通ルール参照](.claude/spec/cleanup-rules.md)
+Phase 0 で作った `{tmp_dir}` を消す。先に、消すのが cat4 の一時フォルダであることを確かめる（通らなければ消さずに最終報告に書く）:
+
+```bash
+TARGET="{tmp_dir}" python -c "import os, sys; p = os.path.abspath(os.environ['TARGET']); os.path.basename(os.path.dirname(p)) == '.tmp' and os.path.basename(p).startswith('cat4-{flow|apex|lwc}-') or sys.exit('cat4 の一時フォルダではありません: ' + p)"
+```
+
+通ったら [agent-cleanup-template.md](.claude/templates/common/agent-cleanup-template.md) の2つ目の形（`TARGET="{tmp_dir}"`）で消す。[共通ルール参照](.claude/spec/cleanup-rules.md)
 
 ---
 

@@ -14,7 +14,7 @@ tools:
 
 > **共通手順**: まず Read ツールで `.claude/templates/sf-memory/cat4-common.md` を読み込む。Phase 0 / 0.5 / 1.5 / 2 / 2.5 / 3 / 最終 / 最終報告フォーマットは共通テンプレートに従う。以下はこのエージェント固有の差分のみ。
 
-**テンプレート置換ルール（厳守）:** [共通ルール参照](../CLAUDE.md#テンプレート置換ルール厳守) — `{project_dir}` `{api_name}` `{source_file_paths}` `{new_hash}` `{kebab_name}` を実値で、`{flow|apex|lwc}` を `flow` で置換する。`{source_file_paths}` は Python list リテラル形式で渡す。
+**テンプレート置換ルール（厳守）:** [共通ルール参照](../CLAUDE.md#テンプレート置換ルール厳守) — `{project_dir}` `{tmp_dir}` `{api_name}` `{source_file_paths}` `{new_hash}` `{kebab_name}` を実値で、`{flow|apex|lwc}` を `flow` で置換する。`{source_file_paths}` は Python list リテラル形式で渡す。
 
 ## 受け取る情報
 
@@ -35,7 +35,7 @@ tools:
 
 Phase 0 の `scan_features.py` 実行後に続けて、全フローの操作オブジェクト・参照関係をインデックス化して `_flow_index.json` にキャッシュする。既存キャッシュが **5分以内** の場合はスキップ。
 
-以下の内容で `{output_dir}/.tmp/build_flow_index.py` を Write する:
+以下の内容で `{tmp_dir}/build_flow_index.py` を Write する:
 
 ```python
 import datetime, json, pathlib, re, sys
@@ -64,7 +64,7 @@ print(f'[flow_index] {len(index) - 1} flows → {cache_path}')
 ```
 
 ```bash
-python {output_dir}/.tmp/build_flow_index.py
+python {tmp_dir}/build_flow_index.py
 ```
 
 Phase 2 の設計書生成では `_flow_index.json` の `objects` を「担当オブジェクト」欄の確定に使う。
@@ -88,7 +88,7 @@ sf data query -q "SELECT ApiName, ProcessType, Label, Description FROM FlowDefin
 
 **Pass 1（骨格把握）**: Grep で主要タグの name 属性を抽出してノード一覧と接続関係を把握。
 
-以下の内容で `{output_dir}/.tmp/extract_flow_skeleton.py` を Write する:
+以下の内容で `{tmp_dir}/extract_flow_skeleton.py` を Write する:
 
 ```python
 import re, pathlib
@@ -101,7 +101,7 @@ for tag in tags:
 ```
 
 ```bash
-python {output_dir}/.tmp/extract_flow_skeleton.py
+python {tmp_dir}/extract_flow_skeleton.py
 ```
 
 **Pass 2（DML・Apex・バージョンの確定）**: 以下を Grep で全件抽出し設計書に確定値を記録する（`[要確認]` にしない）。

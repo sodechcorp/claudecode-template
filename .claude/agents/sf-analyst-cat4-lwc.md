@@ -14,7 +14,7 @@ tools:
 
 > **共通手順**: まず Read ツールで `.claude/templates/sf-memory/cat4-common.md` を読み込む。Phase 0 / 0.5 / 1.5 / 2 / 2.5 / 3 / 最終 / 最終報告フォーマットは共通テンプレートに従う。以下はこのエージェント固有の差分のみ。
 
-**テンプレート置換ルール（厳守）:** [共通ルール参照](../CLAUDE.md#テンプレート置換ルール厳守) — `{project_dir}` `{api_name}` `{source_file_paths}` `{new_hash}` `{kebab_name}` を実値で、`{flow|apex|lwc}` を `lwc` で置換する。`{source_file_paths}` は Python list リテラル形式で渡す。
+**テンプレート置換ルール（厳守）:** [共通ルール参照](../CLAUDE.md#テンプレート置換ルール厳守) — `{project_dir}` `{tmp_dir}` `{api_name}` `{source_file_paths}` `{new_hash}` `{kebab_name}` を実値で、`{flow|apex|lwc}` を `lwc` で置換する。`{source_file_paths}` は Python list リテラル形式で渡す。
 
 ## 受け取る情報
 
@@ -45,7 +45,7 @@ tools:
 
 Phase 0 の `scan_features.py` 実行後に続けて、全 LWC の JS スケルトンを生成して `_lwc_skeletons.json` にキャッシュする。既存キャッシュが **5分以内** の場合はスキップ。
 
-以下の内容で `{output_dir}/.tmp/build_lwc_skeletons.py` を Write する:
+以下の内容で `{tmp_dir}/build_lwc_skeletons.py` を Write する:
 
 ```python
 import datetime, json, pathlib, subprocess, sys
@@ -80,7 +80,7 @@ print(f'[lwc_skeletons] {len(skeletons) - 1} components → {cache_path}')
 ```
 
 ```bash
-python {output_dir}/.tmp/build_lwc_skeletons.py
+python {tmp_dir}/build_lwc_skeletons.py
 ```
 
 Phase 2 の設計書生成では `_lwc_skeletons.json` の当該コンポーネントエントリを LLM への入力として使う（`@wire` / `@salesforce/apex` 呼び出し先・`@api` プロパティの確定に使用）。
@@ -123,7 +123,7 @@ sf data query -q "SELECT DeveloperName FROM AuraDefinitionBundle WHERE Namespace
 
 共通 Phase 3.5（`verify_cat4_completeness.py --kind lwc`）完了後、`design/apex/` に旧VF集約設計書が残っていないことを確認する。
 
-以下の内容で `{output_dir}/.tmp/check_vf_residual_in_apex.py` を Write する:
+以下の内容で `{tmp_dir}/check_vf_residual_in_apex.py` を Write する:
 
 ```python
 import json, pathlib, re, sys
@@ -165,7 +165,7 @@ else:
 ```
 
 ```bash
-python {output_dir}/.tmp/check_vf_residual_in_apex.py
+python {tmp_dir}/check_vf_residual_in_apex.py
 ```
 
 - **exit 0**（`OK`）: 残存なし。Phase 3.5 完了
