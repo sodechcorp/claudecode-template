@@ -11,10 +11,10 @@ inline-script-hygiene.md のルール（`python -c` は単一物理行限定・i
      --new-file の行のうち --main-file に完全一致で存在しない行のみ追記する。
      追記対象が1件も無ければファイルへの書き込み自体を行わない（no-op）。
   2. キー単位 dedup-append（--key-index 指定・--new-file 指定）:
-     --new-file の各行から --key-index 番目（0始まり）の '|' 区切りフィールドを
-     キーとして抽出し、そのキーを持つ --main-file の既存行を除去したうえで
+     --new-file の各行から --key-index 番目（0始まり。負の数は末尾から数える: -1 は最後）の
+     '|' 区切りフィールドをキーとして抽出し、そのキーを持つ --main-file の既存行を除去したうえで
      --new-file の全行を追記する（同一キーを新しい内容で置き換える動作）。
-     キー抽出に必要なフィールド数が無い既存行は削除対象にせず残す。
+     キー抽出に必要なフィールド数が無い既存行は削除対象にせず残す（-1 では列の少ない行も最後の列がキー）。
   3. キー指定 prune のみ（--key-index 指定・--keys 指定・--new-file 省略）:
      --keys（カンマ区切り）に一致する既存行を --main-file から除去するだけで、
      追記は行わない（呼び出し元が別途ヒアドキュメント等で追記する運用を想定）。
@@ -46,7 +46,7 @@ def _write_lines(path, lines):
 
 def _extract_key(line, key_index):
     parts = line.split("|")
-    if len(parts) <= key_index:
+    if len(parts) <= (key_index if key_index >= 0 else -key_index - 1):
         return None
     return parts[key_index].strip()
 
@@ -84,7 +84,7 @@ def main():
     parser = argparse.ArgumentParser(description="ファイル間の重複行を除外しつつ追記/prune する")
     parser.add_argument("--main-file", required=True, help="集約先のメインファイル")
     parser.add_argument("--new-file", help="追記元の新規行ファイル（省略時は --keys による prune のみ）")
-    parser.add_argument("--key-index", type=int, help="'|' 区切りのキー抽出フィールド番号（0始まり）。省略時はフルライン一致で dedup")
+    parser.add_argument("--key-index", type=int, help="'|' 区切りのキー抽出フィールド番号（0始まり。-1 は最後）。省略時はフルライン一致で dedup")
     parser.add_argument("--keys", help="除去対象キーのカンマ区切り指定（--new-file 省略時に使用）")
     args = parser.parse_args()
     dedup_append(args.main_file, args.new_file, args.key_index, args.keys)

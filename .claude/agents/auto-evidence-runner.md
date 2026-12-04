@@ -405,11 +405,11 @@ if [ -s "{log_dir}/tmp/created_records_new.txt" ]; then
   python "{project_dir}/scripts/python/backlog-xlsx/dedup_append_lines.py" \
     --main-file "{log_dir}/created_records.txt" \
     --new-file "{log_dir}/tmp/created_records_new.txt" \
-    --key-index 3
+    --key-index -1
 fi
 ```
 
-（`--key-index 3` は `|` 区切り4番目のフィールド＝ `{No}`。同一 No を持つ既存行を除去してから新規行を追記する。）
+（`--key-index -1` は `|` 区切りの最後のフィールド＝ `{No}`〔識別値に `|` が入ってもずれない〕。同一 No を持つ既存行を除去してから新規行を追記する。）
 
 マーカーが1件も無い場合（全 TC が rollback のみ）、かつ Phase 1.6 の合流もない場合はファイルを作成しない。
 

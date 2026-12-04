@@ -171,14 +171,16 @@ def build_report(issue_id: str, judgment: dict, spec_by_no: dict, log_dir: str,
     created_records = _read_lines_if_exists(os.path.join(log_dir, "created_records.txt"))
     screen_urls = _read_lines_if_exists(os.path.join(log_dir, "ui_screen_urls.txt"))
 
+    # 識別値・観点に | が入っても列がずれないよう、先頭と末尾の列を固定し、間を1つの値にまとめる
     handoff_rows = []
     for ln in created_records:
-        parts = ln.split("|") if "|" in ln else ln.split(",")
+        sep = "|" if "|" in ln else ","
+        parts = ln.split(sep)
         if len(parts) < 2:
             continue
         sobject, rec_id = parts[0].strip(), parts[1].strip()
-        name = parts[2].strip() if len(parts) > 2 else sobject
-        tc_no = parts[3].strip() if len(parts) > 3 else ""
+        name = sep.join(parts[2:-1] if len(parts) > 3 else parts[2:]).strip() if len(parts) > 2 else sobject
+        tc_no = parts[-1].strip() if len(parts) > 3 else ""
         if not sobject or not rec_id:
             continue
         url = f"{instance_url}/lightning/r/{sobject}/{rec_id}/view"
@@ -188,7 +190,7 @@ def build_report(issue_id: str, judgment: dict, spec_by_no: dict, log_dir: str,
         parts = ln.split("|")
         if len(parts) < 3:
             continue
-        no, label, url = parts[0].strip(), parts[1].strip(), parts[2].strip()
+        no, label, url = parts[0].strip(), "|".join(parts[1:-1]).strip(), parts[-1].strip()
         if not url:
             continue
         teijun = _teisaku_teijun(no, spec_by_no.get(no, {}))
