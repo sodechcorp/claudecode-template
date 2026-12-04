@@ -10,7 +10,7 @@
 > - 案件固有メタデータ: `docs/`（`/sf-memory` で生成・全エージェントが消費）
 >
 > **業務・組織・事業・データ・税務に関わる質問は、記憶で答えず `docs/_README.md` を起点に該当ファイルを読んでから答える**（共通ルール §[確証なし時の行動原則](.claude/CLAUDE.md#確証なし時の行動原則全エージェント共通)）。
-> **`docs/_README.md` が存在しない場合**: `/sf-memory` が未実行の可能性がある。「`docs/_README.md` が見当たりません。`/sf-memory` が未実行の可能性があります」と伝えた上で、§確証なし時の行動原則 の不確実マーカー運用（`[組織未調査]`・`[推定]`）に従って回答する。欠落していても黙って推測で答えない。
+> **`docs/_README.md` が存在しない場合**: `/sf-memory` が未実行の可能性がある。「`docs/_README.md` が見当たりません。`/sf-memory` が未実行の可能性があります」と伝えた上で、[不確実マーカー](.claude/templates/common/uncertainty-marker-spec.md)（`[組織未調査]`・`[資料未確認]`・`[推定]`。付ける場面は [sf-context-load-phase0.md](.claude/templates/common/sf-context-load-phase0.md)「該当コンテキストなし」）に従って回答する。欠落していても黙って推測で答えない。
 
 ---
 

@@ -61,7 +61,7 @@ backlog 固有 extras: [verify-implementation-spec.md](./verify-implementation-s
 
 **鉄則**: 間違った自信ある回答 > 正直な「わかりません」ではない。**逆**。
 
-詳細仕様: [uncertainty-marker-spec.md](./uncertainty-marker-spec.md)（マーカー規約の正本。sf-analyst 系の追加マーカーは同ファイル内から sf-memory-quality.md へ委譲）
+詳細仕様: [uncertainty-marker-spec.md](./uncertainty-marker-spec.md)（マーカー規約の正本。表に無いマーカーの意味は同ファイル内から sf-memory-quality.md へ委譲）
 
 ---
 
@@ -71,6 +71,7 @@ sf-context-loader から「該当コンテキストなし」が返った場合 /
 
 - プロジェクト固有事項（命名・業務ルール・組織設定・対応経緯）を **記憶で答えない**
 - 「docs に記載がありません。〜を確認してください」と明示する
+- 構成・項目名・自動化・業務フローの具体的な事実のうち、コード・組織・docs で確かめられなかったものには `[組織未調査]` または `[資料未確認]` を付ける（[sf-context-load-phase0.md](./sf-context-load-phase0.md)「該当コンテキストなし」）
 - 一般的な Salesforce の知識で代替できる部分は `[推定: SF 一般]` を付けて回答可（**ただし組織に実データがある / Web で調べられる事項は、まず `sf data query`・WebSearch で実査・裏取りしてから。docs 未整備＝即一般論で逃げてよいではない。§調査尽くしゲートを先に通すこと**）
 - 推測で断定しない。「たぶん〜」「おそらく〜」で断定する応答は禁止
 
