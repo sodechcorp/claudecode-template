@@ -363,37 +363,4 @@ cat6（sf-analyst-cat6）と /backlog（backlog-releaser Step 3.6）が生成・
 
 ## docs/knowledge/sf-standard.md（Salesforce 標準仕様照合表）
 
-cat8（sf-analyst-cat8）と /backlog の option-sf-docs-verification が生成・追記する。
-
-### スキーマ（列定義）
-
-| 列 | 内容 |
-|---|---|
-| カテゴリ | ガバナ制限 / API制限 / UI制限 / トリガ実行順序 / 共有設定 / 大量データ処理 |
-| 仕様項目 | 具体的な制限・仕様の名称 |
-| 制限値 | 数値・ルール（例: 100クエリ/トランザクション） |
-| 適用条件 | エディション・状況等の補足（不要なら `-`） |
-| 出典URL | 参照元の公式 URL |
-
-### ファイル形式
-
-```markdown
-# Salesforce 標準仕様 照合表
-
-> 最終更新: YYYY-MM-DD
-
-## ガバナ制限（Apex）
-
-| カテゴリ | 仕様項目 | 制限値 | 適用条件 | 出典URL |
-|---|---|---|---|---|
-| ガバナ制限 | SOQL クエリ数 | 100 クエリ/トランザクション | 同期 Apex | https://developer.salesforce.com/... |
-| ガバナ制限 | DML ステートメント数 | 150 回/トランザクション | — | https://developer.salesforce.com/... |
-
-## API・UI 制限
-
-| カテゴリ | 仕様項目 | 制限値 | 適用条件 | 出典URL |
-|---|---|---|---|---|
-| UI 制限 | リストビュー表示件数 | 2,000 件 | ピン留めリストビュー | https://help.salesforce.com/... |
-```
-
-**運用ルール**: 既存行の値を更新する際は `（更新: YYYY-MM-DD）` を付記。手動追記行は削除しない。取得失敗項目は `[WebFetch失敗・要手動確認]` マーカーを残置。
+cat8（sf-analyst-cat8）と /backlog の option-sf-docs-verification が生成・追記する。書式（節ごとに違う表の列・冒頭の「> 最終更新:」・取得できなかった項目の `[WebFetch失敗・要手動確認]`）と差分更新のルール（既存行の値の `（更新: YYYY-MM-DD）`・手動追記の保護）の正本は [sf-analyst-cat8.md](../../agents/sf-analyst-cat8.md) Step 3・Step 4（option-sf-docs-verification の追記の仕方は [option-sf-docs-verification.md](../backlog/options/option-sf-docs-verification.md) の手順 5）。
