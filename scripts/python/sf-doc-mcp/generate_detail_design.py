@@ -24,6 +24,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -707,8 +708,18 @@ def _parse_apex_ops(content: str, fields_by_obj: dict[str, set]) -> dict[str, st
     return ops
 
 
+_APEX_NON_SOBJECT_TYPES = {"String", "Integer", "Long", "Decimal", "Double", "Boolean", "Date",
+                           "Datetime", "Time", "Id", "Object", "Blob", "SObject"}
+
+
+@functools.lru_cache(maxsize=None)
+def _apex_class_names(classes_dir: str) -> frozenset:
+    """classes フォルダの Apex クラス名（ファイル名）。"""
+    return frozenset(p.stem for p in Path(classes_dir).glob("*.cls"))
+
+
 def _parse_apex_fields(cls_path: Path) -> dict[str, set]:
-    """Apexクラスから SOQL + DML + トリガーハンドラーのフィールドを抽出する。
+    """Apexクラスから SOQL + DML + 変数の型で決まるフィールドを抽出する。
     Returns {obj_api: {field_api}}
     """
     try:
@@ -733,25 +744,40 @@ def _parse_apex_fields(cls_path: Path) -> dict[str, set]:
     for fapi in _re.findall(r'\.\s*([A-Za-z][A-Za-z0-9_]*__c)\s*=', content):
         result.setdefault("__any__", set()).add(fapi)
 
-    # トリガーハンドラー: メソッド引数・ローカル変数の型宣言からプライマリオブジェクトを特定
-    # 例: Map<Id, ViewAblePerson__c> や List<ViewAblePerson__c> → ViewAblePerson__c がプライマリ
-    trigger_obj = None
-    for pat in [r'Map<Id,\s*([A-Za-z][A-Za-z0-9_]*__c)>',
-                r'List<([A-Za-z][A-Za-z0-9_]*__c)>',
-                r'(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*__c)\s+\w+\s*[=;,)]']:
-        m = _re.search(pat, content)
-        if m:
-            trigger_obj = m.group(1)
-            break
-    if trigger_obj:
-        # そのオブジェクト型変数へのプロパティアクセス (.Field__c) を収集
-        prop_fields = set(_re.findall(
-            r'\b\w+\.\s*([A-Za-z][A-Za-z0-9_]*__[cr])\b', content
-        ))
-        # Id系・リレーション(__r)は除外
-        prop_fields = {f for f in prop_fields if not f.endswith('__r')}
-        if prop_fields:
-            result.setdefault(trigger_obj, set()).update(prop_fields)
+    # 変数.Field__c: その変数の型のオブジェクトの項目とする（型の分からないアクセスは載せない）。
+    # 型は宣言（X v。引数・for の変数・メンバーを含む。同じ行の「型 変数」だけ。List・Map・配列の変数に .Field__c は書けないので見ない）のうち、
+    # オブジェクトになりうる型（基本の型・Apex のクラスを除く）で、アクセスより前で最も近いもの（前に無ければ最初のもの）。
+    # X__c.Field__c のように型の名前で書いたものはその型
+    apex_types = set(_re.findall(r'\b(?:class|interface|enum)\s+(\w+)', content)) | _apex_class_names(str(cls_path.parent))
+    decls: dict[str, list[tuple[int, str]]] = {}
+    for m in _re.finditer(r'(?<![\w.])([A-Z][A-Za-z0-9_]*|[a-z][A-Za-z0-9_]*__(?:c|mdt|e|x|b))[ \t]+([A-Za-z]\w*)\s*[=;,):{]',
+                          content):
+        obj_t, var = m.group(1), m.group(2)
+        if ("__" in var or obj_t.isupper()   # 変数名に __ は無い・FROM や WHERE は型ではない
+                or obj_t in _APEX_NON_SOBJECT_TYPES or obj_t in apex_types):
+            continue
+        decls.setdefault(var, []).append((m.start(), obj_t))
+    accesses = list(_re.finditer(r'\b(\w+)\.\s*([A-Za-z][A-Za-z0-9_]*__c)\b', content))
+    for m in accesses:
+        var, fapi = m.group(1), m.group(2)
+        if var in decls:
+            cands = decls[var]   # 宣言の位置の順（上の finditer 1回で集めたため）
+            obj_t = ([t for p, t in cands if p < m.start()] or [cands[0][1]])[-1]
+        elif _re.search(r'__(?:c|mdt|e|x|b)$', var):
+            obj_t = var
+        else:
+            continue
+        result.setdefault(obj_t, set()).add(fapi)
+    # 項目のアクセスがあるクラスは、主に扱うオブジェクト（Map<Id, X__c>・List<X__c>・X__c v の順で最初のもの）を
+    # 項目が型で決まらなくてもオブジェクトとして載せる
+    if accesses:
+        for pat in [r'Map<Id,\s*([A-Za-z][A-Za-z0-9_]*__c)>',
+                    r'List<([A-Za-z][A-Za-z0-9_]*__c)>',
+                    r'(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*__c)\s+\w+\s*[=;,)]']:
+            m = _re.search(pat, content)
+            if m:
+                result.setdefault(m.group(1), set())
+                break
 
     # G-6: Site.* / System.setPassword 呼び出しがあれば User オブジェクトを操作とみなす
     if _re.search(
