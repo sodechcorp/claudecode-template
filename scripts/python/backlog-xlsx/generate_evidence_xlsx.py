@@ -412,7 +412,7 @@ def _format_before_after(kitai: str) -> str:
     この before/after は同一操作の実行直前→直後を指し、実装前後比較ではない。
     マッチしなければ元の文字列をそのまま返す。
     """
-    m = re.match(r'before[:：]\s*(.+?)\s*/\s*after[:：]\s*(.+)', kitai, re.IGNORECASE)
+    m = re.match(r'(?:before|変更前)\s*[:：]\s*(.+?)\s*[/／]\s*(?:after|変更後)\s*[:：]\s*(.+)', kitai, re.IGNORECASE)
     if not m:
         return kitai
     before_val, after_val = m.group(1).strip(), m.group(2).strip()

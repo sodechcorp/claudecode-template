@@ -506,20 +506,28 @@ def _self_check_result(content: str, scope: str, apex_code: str, kiki: str, judg
             "reason": f"期待値と不一致: {detail}"}
 
 
+def _png_file_result(evidence_path: str):
+    """PNG の証跡が撮れているか（1000B 未満・画像として開けない → NG〔証跡不正〕）。撮れていれば None。"""
+    size = os.path.getsize(evidence_path)
+    if size < 1000:
+        return {"ok": False, "actual": f"スクショあり ({size}B・小さすぎる)", "reason": "PNG が不正に小さい",
+                "ng_type": "証跡不正"}
+    png_valid, png_note = _validate_png(evidence_path)
+    if not png_valid:
+        return {"ok": False, "actual": f"PNG不正（{png_note}）",
+                "reason": "PNGファイルが正しい画像として開けません。Playwright の screenshot で実際に撮影されたか確認してください",
+                "ng_type": "証跡不正"}
+    return None
+
+
 def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: str) -> dict:
     """1証跡ファイルを判定し {"ok": bool|None, "actual": str, "reason": str} を返す。"""
 
     # スクショ（PNG）: DOM スナップショット (.txt) があれば内容照合、なければ存在判定
     if evidence_path.lower().endswith(".png"):
-        size = os.path.getsize(evidence_path)
-        if size < 1000:
-            return {"ok": False, "actual": f"スクショあり ({size}B・小さすぎる)", "reason": "PNG が不正に小さい",
-                    "ng_type": "証跡不正"}
-        png_valid, png_note = _validate_png(evidence_path)
-        if not png_valid:
-            return {"ok": False, "actual": f"PNG不正（{png_note}）",
-                    "reason": "PNGファイルが正しい画像として開けません。Playwright の screenshot で実際に撮影されたか確認してください",
-                    "ng_type": "証跡不正"}
+        r_png = _png_file_result(evidence_path)
+        if r_png:
+            return r_png
         # 同名の .txt（DOMスナップショット）を探す
         snap_path = re.sub(r'\.png$', '.txt', evidence_path, flags=re.IGNORECASE)
         if os.path.exists(snap_path):
@@ -858,8 +866,9 @@ def _before_txts(evidence_dir: str, no: str) -> list:
 
 
 def _transition_expected(kiki: str) -> tuple:
-    """前後比較の期待結果「before:初期値 / after:変更後値」を（before の値, after の値）に分ける（末尾の括弧書きの注記は除く）。"""
-    m_before_exp = re.search(r"(?:before|変更前)\s*[:：]\s*(.+?)(?:\s*/\s*(?:after|変更後)\s*[:：]|$)",
+    """前後比較の期待結果「before:初期値 / after:変更後値」を（before の値, after の値）に分ける（末尾の括弧書きの注記は除く）。
+    区切りが全角の「／」でも分ける（分けられないと before の値に after: まで入り、before の不一致の NG〔実装の NG〕になる）。"""
+    m_before_exp = re.search(r"(?:before|変更前)\s*[:：]\s*(.+?)(?:\s*[/／]\s*(?:after|変更後)\s*[:：]|$)",
                              kiki, re.IGNORECASE)
     m_after_exp  = re.search(r"(?:after|変更後)\s*[:：]\s*(.+)", kiki, re.IGNORECASE)
     exp_before = _strip_trailing_annotation(m_before_exp.group(1).strip()) if m_before_exp else ""
@@ -929,7 +938,8 @@ def _judge_transition(tc: dict, after_txts: list, evidence_dir: str, before_txts
     return {"ok": ok, "actual": actual, "reason": reason, "ng_type": "" if after_txts or not check_after else "未実行"}
 
 
-def _transition_results(tc: dict, kiki: str, judge_method: str, after_txts: list, evidence_dir: str) -> list:
+def _transition_results(tc: dict, kiki: str, judge_method: str, after_txts: list, evidence_dir: str,
+                        before_txts: list = None, match_values: bool = True) -> list:
     """前後比較の TC の証跡ごとの判定（AND 評価に渡す）。before/after の値の照合（_judge_transition）より先に、
     judge_single_evidence と同じ検査を掛ける:
     - after・before の .txt の Salesforce エラー画面・ログイン画面（当たった証跡は値の照合に使わない）。before は、期待した
@@ -937,11 +947,15 @@ def _transition_results(tc: dict, kiki: str, judge_method: str, after_txts: list
     - after の匿名 Apex の証跡の自己検証の出力（NG項目数=）。CHECK 行は「期待={after の値}」を必ず出すため、値の照合では
       自己検証が NG でも after の値が見つかる。自己検証の出力がある証跡は自己検証の結果で判定し、値の照合に使わない
     残った after・before の .txt（DOM・SOQL・自己検証の出力が無い匿名 Apex）を before/after の値で照合する
-    （after が残らなくても、before が残っていれば before だけ照合する）。"""
+    （after が残らなくても、before が残っていれば before だけ照合する）。before_txts を渡せば before はその .txt だけを見る。
+    match_values=False は値の照合をせず、上の証跡ごとの検査の結果だけを返す（未確認・実行失敗の証跡がある TC の残りの証跡。
+    値の照合は after のどれかの一致で OK にするため、未確認・実行失敗の証跡を除いた残りの照合は意味を持たない）。"""
     no = tc.get("No", "")
     exp_before, _exp_after = _transition_expected(kiki)
     results, rest, rest_before, judged_after = [], [], [], 0
-    for fpath in after_txts + _before_txts(evidence_dir, no):
+    if before_txts is None:
+        before_txts = _before_txts(evidence_dir, no)
+    for fpath in after_txts + before_txts:
         is_after = fpath in after_txts
         content = _read_text_evidence(fpath)
         apex_code, scope, apex_last = _split_apex_evidence(content)
@@ -955,6 +969,8 @@ def _transition_results(tc: dict, kiki: str, judge_method: str, after_txts: list
             judged_after += is_after
         else:
             (rest if is_after else rest_before).append(fpath)
+    if not match_values:
+        return results
     if rest or not judged_after:
         results.append(_judge_transition(tc, rest, evidence_dir, rest_before))
     elif rest_before and exp_before:
@@ -962,10 +978,11 @@ def _transition_results(tc: dict, kiki: str, judge_method: str, after_txts: list
     return results
 
 
-def _add_other_ngs(result: dict, ngs: list) -> dict:
-    """分類（ng_type）はそのままに、他の証跡の実装の NG（ng_type 空）の理由を足す（TC が1つの証跡の分類で決まり、
-    他の証跡の実装の NG が理由に出なくなるのを防ぐ）。同じ理由は1回だけ。"""
-    others = [r for r in dict.fromkeys(n.get("reason") or n.get("actual", "") for n in ngs if not n.get("ng_type"))
+def _add_other_ngs(result: dict, ngs: list, ng_types: tuple = ("",)) -> dict:
+    """分類（ng_type）はそのままに、他の証跡の実装の NG（ng_type 空。ng_types で足す分類を変えられる）の理由を足す
+    （TC が1つの証跡の分類で決まり、他の証跡の実装の NG が理由に出なくなるのを防ぐ）。同じ理由は1回だけ。"""
+    others = [r for r in dict.fromkeys(n.get("reason") or n.get("actual", "") for n in ngs
+                                       if (n.get("ng_type") or "") in ng_types)
               if r and r != result["reason"]]
     if others:
         result["reason"] = (result["reason"] or result.get("actual") or "理由の記載なし") \
@@ -1002,6 +1019,25 @@ def _combine_results(results: list) -> dict:
     # 全件 OK
     actuals = " / ".join(r["actual"] for r in ok_results)
     return {"ok": True, "actual": actuals, "reason": ""}
+
+
+def _unconfirmed_result(unconfirmed_ng: dict, results: list) -> dict:
+    """「判定: 未確認」の証跡がある TC の結果（results は残りの証跡の判定）。分類は未実行のまま（採取側が実行できなかったと
+    決めた TC。自動修正に回さない）で、ほかの証跡の実装の NG と画面エラーの理由を「（他の証跡の NG: …）」で足す。
+    画面エラーを分類に採らないのは、未確認の証跡〔前提のデータが作れなかった・前の回の証跡を消せなかった等〕に依って
+    起きていることがあるため（前の回の証跡が残った回は、残りの証跡が前の回のもの）。再テストで未確認が無くなれば、
+    残った画面エラーは _combine_results で画面エラーになる"""
+    ngs = sorted((r for r in results if r.get("ok") is False),  # 画面エラーを先に（理由は 200 字で切るため）
+                 key=lambda r: _NG_TYPE_RANK.get(r.get("ng_type") or "", 3))
+    return _add_other_ngs(unconfirmed_ng, ngs, ("", "画面エラー"))
+
+
+def _is_failed_evidence(content: str) -> bool:
+    """実行に失敗した証跡か（anon_apex_runner.py の「成功    : False」〔auto-evidence-runner が前提の匿名 Apex の失敗を
+    写したものを含む〕・soql_evidence.py の「SOQL 証跡（実行失敗）」）。"""
+    return bool((re.search(r"^匿名 Apex 実行証跡", content, re.MULTILINE)
+                 and re.search(r"^成功[ \t]*:[ \t]*False", content, re.MULTILINE))
+                or re.search(r"^SOQL 証跡（実行失敗）", content, re.MULTILINE))
 
 
 def _allows_before(tc: dict) -> bool:
@@ -1057,10 +1093,12 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
     # 「判定: 未確認」の証跡（auto-evidence-runner 3-3b・実行できなかった TC の扱い、ui-evidence-runner が付ける）は
     # 期待との不一致（実装バグ）ではないため、判定方法によらず TC を未実行に倒す（自動修正ループに入れない）。
     # 他の証跡の NG は未確認の証跡に依存して起きていることがある（データを作る匿名 Apex が動かなかった等）ので、
-    # 分類は未実行のまま、下で残りの証跡を判定して理由に足す（前後比較の値の照合は after の .txt のどれかの一致で
-    # OK にするため、未確認の証跡を除いた残りの結果は意味を持たず、すぐ返す）
+    # 分類は未実行のまま、下で残りの証跡を判定して実装の NG・画面エラーの理由を足す（_unconfirmed_result）。
+    # 前後比較の TC は before/ の .txt も見る（before の SOQL を取れなかったとき、auto-evidence-runner は before の証跡の末尾に足す）
+    transition = "前後比較" in judge_method and bool(evidence_dir)
+    before_txts = _before_txts(evidence_dir, no) if transition else []
     unconfirmed = {}
-    for fpath in all_files:
+    for fpath in list(dict.fromkeys(all_files + before_txts)):
         if fpath.lower().endswith(".txt"):
             m_unconfirmed = _UNCONFIRMED_RE.search(_read_text_evidence(fpath))
             if m_unconfirmed:
@@ -1068,23 +1106,51 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
     unconfirmed_ng = {"ok": False, "actual": "未確認", "reason": next(iter(unconfirmed.values()), ""), "ng_type": "未実行"}
 
     # F-7: 状態遷移前後比較（before/after DOM テキストを突き合わせる）
-    if unconfirmed and "前後比較" in judge_method:
+    if unconfirmed and "前後比較" in judge_method and not transition:
         return unconfirmed_ng
-    if "前後比較" in judge_method and evidence_dir:
-        # after/ に証跡が無く before/ から拾った .txt（find_evidence_files の allow_before）は after の証跡にしない
+    if transition:
+        # after/ に証跡が無く before/ から拾った証跡（find_evidence_files の allow_before）は after の証跡にしない
         before_dir = os.path.normcase(os.path.join(os.path.dirname(os.path.abspath(evidence_dir)), "before"))
-        after_txts = [f for f in all_files if f.lower().endswith(".txt")
-                      and os.path.normcase(os.path.dirname(os.path.abspath(f))) != before_dir]
-        # 匿名 Apex の実行失敗の証跡（anon_apex_runner.py の「成功    : False」。auto-evidence-runner が前提の匿名 Apex の
-        # 失敗を写したものを含む）があれば、その証跡（複数なら全部を AND 評価）で判定する（前後比較の値の照合は after の
-        # どれかの一致で OK にするため、変更が取り消されて値が変わらない TC を OK にしないよう、一致を見る前に返す）
-        failed = [f for f in after_txts
-                  if (re.search(r"^匿名 Apex 実行証跡", _read_text_evidence(f), re.MULTILINE)
-                      and re.search(r"^成功[ \t]*:[ \t]*False", _read_text_evidence(f), re.MULTILINE))
-                  or re.search(r"^SOQL 証跡（実行失敗）", _read_text_evidence(f), re.MULTILINE)]
-        if failed:
-            return _combine_results([judge_single_evidence(f, kiki, judge_method, no) for f in failed])
-        return _combine_results(_transition_results(tc, kiki, judge_method, after_txts, evidence_dir))
+        after_files = [f for f in all_files if os.path.normcase(os.path.dirname(os.path.abspath(f))) != before_dir]
+        after_txts = [f for f in after_files if f.lower().endswith(".txt")]
+        results = []
+        # after の PNG: 撮れているか（1000B 未満・画像として開けない → 証跡不正）。対の .txt（DOM）が無い PNG は画面を機械で
+        # 照合できないので AI 判定（judge_single_evidence と同じ。値の照合は after の .txt のどれかの一致で OK にするため、
+        # 複合種別〔UI + SOQL 等〕で画面の証跡が撮れていなくても、ほかの証跡の値で OK になるのを防ぐ）。
+        # 対の .txt が未確認の PNG は見ない（前後比較でない TC と同じ）
+        for fpath in after_files:
+            if not fpath.lower().endswith(".png"):
+                continue
+            snap = re.sub(r"\.png$", ".txt", fpath, flags=re.IGNORECASE)
+            if snap in unconfirmed:
+                continue
+            try:
+                r = judge_single_evidence(fpath, kiki, judge_method, no) if not os.path.exists(snap) else _png_file_result(fpath)
+            except Exception:
+                if not unconfirmed:  # 未確認の TC の残りは理由に足すためだけに判定するので、例外でも未実行で返す
+                    raise
+                continue
+            if r is not None:
+                results.append(r)
+        # 実行に失敗した証跡（_is_failed_evidence。before/ の .txt を含む）があれば、その証跡（複数なら全部を AND 評価）で
+        # 判定する（前後比較の値の照合は after のどれかの一致で OK にするため、変更が取り消されて値が変わらない TC を OK に
+        # しないよう、一致を見る前に返す）。未確認・実行失敗の証跡がある TC の残りの証跡は、値の照合をせず証跡ごとの検査
+        # （エラー画面・ログイン画面・自己検証）だけを掛けて AND 評価・理由に入れる
+        rest_after = [f for f in after_txts if f not in unconfirmed]
+        rest_before = [f for f in before_txts if f not in unconfirmed]
+        failed = [f for f in rest_after + rest_before if _is_failed_evidence(_read_text_evidence(f))]
+        if unconfirmed or failed:
+            try:
+                results += [judge_single_evidence(f, kiki, judge_method, no) for f in failed]
+                results += _transition_results(tc, kiki, judge_method, [f for f in rest_after if f not in failed],
+                                               evidence_dir, [f for f in rest_before if f not in failed], match_values=False)
+                if not after_txts:  # after の .txt が無い（未実行）は、before の実行失敗の証跡があっても落とさない
+                    results.append(_judge_transition(tc, [], evidence_dir, []))
+            except Exception:
+                if not unconfirmed:  # 未確認の TC の残りは理由に足すためだけに判定するので、例外でも未実行で返す
+                    raise
+            return _unconfirmed_result(unconfirmed_ng, results) if unconfirmed else _combine_results(results)
+        return _combine_results(results + _transition_results(tc, kiki, judge_method, after_txts, evidence_dir))
 
     # PNG は内部で同名の .txt（DOM スナップショット）を参照して判定するため、
     # そのペア txt は除外する。ただしそれ以外の txt（複合種別 "UI + SOQL" 等で
@@ -1128,7 +1194,7 @@ def judge_case(tc: dict, evidence_path: str, evidence_dir: str = "") -> dict:
         results.append(r)
 
     if unconfirmed:
-        return _add_other_ngs(unconfirmed_ng, [r for r in results if r.get("ok") is False])
+        return _unconfirmed_result(unconfirmed_ng, results)
 
     if not results:
         return {"ok": False, "actual": "", "reason": f"判定可能な証跡ファイルがありません (No: {no})", "ng_type": "未実行"}
@@ -1223,7 +1289,10 @@ def main():
                 "expected": tc.get("期待結果", ""),
                 "judge_method": tc.get("判定方法", ""),
                 "shubetsu": shubetsu,
-                "evidence_files": find_evidence_files(args.evidence_dir, no, shubetsu, _allows_before(tc)),
+                # 前後比較の TC は before/ の .txt も渡す（find_evidence_files は after が空のときしか before/ を拾わない）
+                "evidence_files": list(dict.fromkeys(
+                    find_evidence_files(args.evidence_dir, no, shubetsu, _allows_before(tc))
+                    + (_before_txts(args.evidence_dir, no) if "前後比較" in tc.get("判定方法", "") else []))),
             })
             xlsx_value = "AI判定待ち"
         elif ok is None:
