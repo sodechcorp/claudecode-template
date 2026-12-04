@@ -190,12 +190,13 @@ sf sobject describe -s <ObjectApiName> --json 2>/dev/null | python -c "import sy
 #    ※ 全ピックリスト項目ではなく、1オブジェクトあたり最大 10項目・全体で最大 100クエリに抑える
 
 # 3. 結果を docs/.sf/_picklist_samples.json に Write する
-#    フォーマット例: { "Account.Type": [{"value":null,"count":263},{"value":"顧客","count":5},...], ... }
+#    フォーマット例: { "_org": {"IsSandbox":true}, "Account.Type": [{"value":null,"count":263},{"value":"顧客","count":5},...], ... }
 #    ※ 取得した values・count を配列形式で格納する（value:ラベル・空欄は null, count:件数）
+#    ※ _org は取得元の組織: IsSandbox は sf data query -q "SELECT IsSandbox FROM Organization" --json の値（取れなければ null）
 ```
 
 - 失敗した場合は完了報告に「picklist_samples 取得失敗: {対象オブジェクト名}」として記録する（空欄・無記載禁止）
-- 取得成功し1行以上返った項目のみキャッシュに書き込む（失敗分・0件のオブジェクトの項目は従来通り cat2 が `**[推定]**` で記述）
+- 取得成功し1行以上返った項目のみキャッシュに書き込む（失敗分・0件のオブジェクトの項目は、cat2 が定義書に `> 用途:` 行を置かない。sf-memory-quality.md「[推定] マーカー自動解消基準」の「キャッシュにない」）
 
 > **自動判定基準**（cat2 / sf-org-analyst で共通参照）: [sf-memory-quality.md の「[推定] マーカー自動解消基準」](../spec/sf-memory-quality.md#推定マーカー自動解消基準) を参照。
 
