@@ -206,13 +206,14 @@ Q 番号は **investigator が起点で生成し、後続エージェントが�
 - 形式: `Q1.` `Q2.` ...（連番・半角・ピリオド付き）。`Q.` 単独や `Q:` は不可
 - 並び順: 必ず昇順
 - 不確実点が無い場合: 「Q なし」と明記（空欄禁止）
+- investigation.md の Q の番号は後続で変えない。Phase 2・3 で足す Q は、investigation.md・approach-plan.md の Q の最大の番号の次にする
 
 ### エージェント別の責務
 
 | Phase | エージェント | 責務 |
 |---|---|---|
 | 1 | investigator | Step F で Q を起票し investigation.md の「業務要件の不確実点」セクションに昇順で列挙 |
-| 2 | main thread（backlog.md Phase 2） | 未回答の Q を推奨付きで担当者に提示し、回答を `approach-plan.md`「### 業務要件への回答」に記録 |
+| 2 | main thread（backlog.md Phase 2） | 未回答の Q を推奨付きで担当者に提示し、回答を `approach-plan.md`「### 業務要件への回答」に記録（聞かなかった Q も「Phase 2 で聞かない（理由）」で同じ欄に残す） |
 | 3 | planner (Phase B) | Phase B-1 冒頭で `approach-plan.md` の Q 答えを読み込み、未回答の Q があれば Phase B を始めず本体に返す。`implementation-plan.md` の前提条件セクションに Q 答えを転記 |
 | 3.5 | validator | `implementation-plan.md` の Q 答えが投入される前提と矛盾しないか Step 4（cross-review）で確認。矛盾があれば Phase 3 戻り |
 | blind 系 | blind-second-opinion | blind 性確保のため Q は受け取らない（投入禁止） |
