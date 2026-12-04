@@ -470,7 +470,8 @@ def _screen_error_result(content: str, kiki: str, apex_last):
 
 def _self_check_result(content: str, scope: str, apex_code: str, kiki: str, judge_method: str):
     """匿名 Apex の自己検証出力（auto-evidence-runner Step 3-1: 結果を取り直して比較した結果。NG項目数=）での判定。
-    自己検証の出力が無いとき・期待結果が `例外なし` だけで匿名 Apex が成功しているとき（例外の有無で判定する）は None。
+    自己検証の出力が無いとき・期待結果が `例外なし` だけで自己検証に NG が無いとき（judge_single_evidence が例外の有無で
+    判定する〔前後比較では値の照合に回る〕。比較出力を作らない決まりなので、CHECK は期待結果の外を比べたもの）は None。
     期待結果が例外なし系で照らせる値（=・N件・判定語でない引用符の値）が無いのに NG なら、期待結果の外を比べた CHECK の
     可能性があるため AI 判定に回す。
     例外の文字列では NG にしない（未処理の例外は anon_apex_runner.py が「判定: NG」の証跡にし、catch した例外が
@@ -479,13 +480,12 @@ def _self_check_result(content: str, scope: str, apex_code: str, kiki: str, judg
     m_self = re.search(r"NG項目数=(\d+)\s*/\s*(\d+)", scope)
     if not m_self:
         return None
-    ran_ok = re.search(r"^成功\s*:\s*True|Executed successfully\.", content, re.MULTILINE | re.IGNORECASE)
     if int(m_self.group(1)) > 0 and _mentions_no_error(kiki, judge_method) \
             and not (re.search(r"[=＝]|\d+\s*件", kiki)
                      or any(not _mentions_no_error(q, "") for q in re.findall(r"[「『]([^」』]+)[」』]", kiki))):
         return _ai_pending("期待結果は例外なし系で照らせる値が無いのに、自己検証の出力に NG があります。CHECK の確認項目が"
                            "観点・期待結果の範囲かを見て判定してください", "AI判定待ち（例外なし系・自己検証 NG）")
-    if ran_ok and _expects_no_error(kiki):
+    if _expects_no_error(kiki):
         return None
     ng_c, total_c = int(m_self.group(1)), int(m_self.group(2))
     if ng_c == 0 and total_c > 0:
@@ -663,20 +663,33 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
 
     # 匿名 Apex の自己検証出力（auto-evidence-runner Step 3-1: 結果を取り直して比較した結果）は
     # 値照合・「例外なし」より先に判定する（期待結果の文言そのものは証跡に出ないため、値照合に回すと偽 NG になる）。
-    # 期待結果が `例外なし` だけの TC は比較出力を作らない決まり（auto-evidence-runner Step 3-1）なので、一致・0項目で
-    # 匿名 Apex が成功していれば下の分岐で判定する（_self_check_result が None を返す）
+    # 期待結果が `例外なし` だけの TC は比較出力を作らない決まり（auto-evidence-runner Step 3-1）なので、自己検証が
+    # 一致・0項目でも下の分岐で例外の有無で判定する（_self_check_result が None を返す）
     r_self = _self_check_result(content, scope, apex_code, kiki, judge_method)
     if r_self:
         return r_self
-    ran_ok = re.search(r"^成功\s*:\s*True|Executed successfully\.", content, re.MULTILINE | re.IGNORECASE)
+    # 成功の印（「成功 : True」・Executed successfully.）があり、失敗した回（成功 : False）が無い
+    ran_ok = re.search(r"^成功\s*:\s*True|Executed successfully\.", content, re.MULTILINE | re.IGNORECASE) \
+        and not re.search(r"^成功\s*:\s*False", content, re.MULTILINE | re.IGNORECASE)
 
     # 期待結果が「例外なく完了すること」だけ（`例外なし`）の匿名 Apex 証跡は、値照合より先に例外の有無で判定する
     # （値照合に回すと「例外なし」という文言自体が証跡に無いため偽 NG になる。値を併記した期待結果は、自己検証の出力が
     # あれば上が先に判定する）。
     # 判定語を含むそれ以外の期待結果（値の併記・値そのもの・否定の言い方 等）は、例外の有無だけでは OK/NG を決められず、
-    # 値照合でも判定語の文言で偽 NG になるため AI 判定に回す。
+    # 値照合でも判定語の文言で偽 NG になるため AI 判定に回す。成功の印が無いか失敗した回がある匿名 Apex の証跡（手で
+    # 書いた証跡等。anon_apex_runner.py の実行失敗の証跡は上の「判定: NG」で判定済み）も、例外の有無を決められないため
+    # AI 判定に回す（期待結果が `例外なし` だけなら自己検証の出力があっても上が None を返すので、その出力も匿名 Apex の印にする）。
     # 未処理の例外は anon_apex_runner.py が「判定: NG」の証跡にするため、ここで見るのは TC が catch して debug に出した
     # 例外と、catch で握りつぶしうるか
+    if _mentions_no_error(kiki, judge_method) and not ran_ok \
+            and (apex_last is not None
+                 or re.search(r"^(?:匿名 Apex 実行証跡|成功\s*:\s*(?:True|False)\b)|NG項目数=\d+\s*/\s*\d+",
+                              content, re.MULTILINE | re.IGNORECASE)):
+        return _ai_pending("期待結果・判定方法に例外なし系の判定語があるが、匿名 Apex の証跡に成功の印（成功 : True・"
+                           "Executed successfully.）が無いか"
+                           "失敗した回（成功 : False）があるため、例外の有無を機械で判定できません。実行ログ・備考（意図的な例外で"
+                           "取り消した実行 等）を見て判定してください（期待しない例外で、原因がテスト側なら NG の ng_type は「未実行」）",
+                           "AI判定待ち（例外なし系・成功の印なし／失敗の回あり）")
     if _mentions_no_error(kiki, judge_method) and ran_ok:
         if not _expects_no_error(kiki):
             return _ai_pending("期待結果・判定方法に例外なし系の判定語があるが、期待結果が `例外なし` だけではなく（値の併記・値の中の"
