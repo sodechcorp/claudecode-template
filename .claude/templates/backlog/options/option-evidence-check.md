@@ -28,6 +28,7 @@ implementation-plan.md の「変更対象ファイル」と実装方針を確認
      nav_hint: <画面への遷移方法。URL 直指定で到達可能なら相対パスを優先（例: 「/lightning/r/Account/001.../view」）、クリック操作でしか到達できない場合はクリック手順（例: 「コミュニティホーム → プリチェック をクリック」）>
      target_label: <変更対象の表示文言（省略可。指定時は赤枠ハイライト）>
    ```
+   `docs/logs/{issueID}/` に `implementation-start.md` か `.sandbox-deployed`（Phase 6 のデプロイの記録）があれば（force-app にこの課題の変更が入った後。Sandbox にもデプロイ済みでありうる）、before が既にある画面（`{evidence_dir}/before/{issueID}_*_before.*` を Glob。名前の表記が違っても同じ画面なら同じとみなす。迷えば .txt を Read して確かめる）はリストから外して既存を使い、「取得済み（{path}・前回採取）」と記録する（実装前の画面はデプロイ後には撮り直せず、`/test` の前後比較はこれを実装前の正本として使う）。リストが空になったら 2.・3. は行わない。
 
 2. `ui-evidence-runner` を `mode: before-capture` で `Agent` 委譲し、現状画面を自動撮影する:
    ```
@@ -46,7 +47,7 @@ implementation-plan.md の「変更対象ファイル」と実装方針を確認
 
 implementation-plan.md の「対象オブジェクト・SOQL」を確認し、変更前データ状態の確認が必要な場合は SOQL / CLI で取得する:
 
-- 必要あり（データ件数・フィールド値の変化を確認する方針）: `{alias}` が未解決の場合は「自動採取不可（Sandbox 未接続）」として記録する。解決済みの場合は `sf data query --query "SELECT ..." --target-org {alias}` で取得し結果を `{evidence_dir}/before/{issueID}_data_before.txt` に保存
+- 必要あり（データ件数・フィールド値の変化を確認する方針）: `{alias}` が未解決の場合は「自動採取不可（Sandbox 未接続）」として記録する。解決済みの場合は `sf data query --query "SELECT ..." --target-org {alias}` で取得し結果を `{evidence_dir}/before/{issueID}_data_before.txt` に保存（B の 1. と同じく、implementation-start.md か .sandbox-deployed があり既にこのファイルがあれば取り直さず「取得済み（{path}・前回採取）」とする）
 - 不要（文言変更・UI 表示のみ・データ変化なし）: 「不要」として記録
 
 ## 出力
