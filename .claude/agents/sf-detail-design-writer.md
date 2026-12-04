@@ -197,8 +197,6 @@ python "{project_dir}/scripts/python/sf-doc-mcp/source_hash_checker.py" \
 | `status:MATCH` | 0 | `{version_increment}` が `minor` ならこのグループをスキップ（Phase 1〜Phase 4 全てスキップ）。`major` なら通常どおり処理し、`hash:XXXX` の値を `{source_hash}` として記録する |
 | `status:CHANGED` / `NEW` / `NO_HASH` | 1 | 通常どおり処理する。`hash:XXXX` の値を `{source_hash}` として記録する（`hash:` が空＝グループのソースのファイルが見つからないときは、完了報告の要確認にグループIDを書く） |
 
-> **新規作成（既存 Excel なし）の場合も `status:CHANGED` として扱われる**。`detected_excel_or_empty` が空でも処理を継続し、Phase 4 で新規ファイルとして生成する（`--source-hash ""` で渡す）。
-
 ---
 
 ## Phase 1: ソース読み込み（グループごとに繰り返す）
@@ -243,7 +241,7 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_detail_design.py" \
   --author "{author}"
 ```
 
-> `{source_hash}` は Phase 0.7 で source_hash_checker.py が出力した `hash:XXXX` の値。新規作成・ハッシュなしの場合は空文字で渡す（`--source-hash ""`）。スクリプト側は `_meta.source_hash` と照合して一致なら再生成をスキップする。
+> `{source_hash}` は Phase 0.7 で source_hash_checker.py が出力した `hash:XXXX` の値（新規作成の `status:NEW` でもそのまま渡す。`hash:` が空なら空文字）。スクリプト側は `_meta.source_hash` と照合して一致なら再生成をスキップする。
 
 0 以外で終わったグループ（既存の設計書の `_meta` が読めず書かずに止めた場合を含む）は生成数に数えず、完了報告の要確認に「{group_id}: 生成失敗 — {エラーの最後の行}」と書く（ファイルは動かさず、Phase 5 の表には入れない）。
 

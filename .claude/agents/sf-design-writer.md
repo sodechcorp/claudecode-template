@@ -286,7 +286,7 @@ python "{project_dir}/scripts/python/sf-doc-mcp/generate_feature_design.py" \
   --source-hash "{source_hash}"
 ```
 
-> `{source_hash}` は Phase 0.7 で source_hash_checker.py が出力した `hash:XXXX` の値。新規作成・ハッシュなしの場合は空文字で渡す（`--source-hash ""`）。
+> `{source_hash}` は Phase 0.7 で source_hash_checker.py が出力した `hash:XXXX` の値（新規作成の `status:NEW` でもそのまま渡す。`hash:` が空なら空文字）。
 > 既存の設計書（更新時）はスクリプトが出力先のサブフォルダの `【{feat_id}】*.xlsx` を自動で見つける。`--source-file` を名前で組み立てて渡さない（機能名が前回とずれると存在しないパスになり、更新が止まる）。
 
 出力先フォルダとファイル名:
