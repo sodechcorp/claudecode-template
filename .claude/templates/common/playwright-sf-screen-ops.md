@@ -414,14 +414,23 @@ async (page) => {
 
 ### 実ユーザ名の解決
 
-プロファイル名から SOQL で実ユーザ名を取得する（`Id` は Login As 高速パス〈servlet.su 直接遷移〉の `suorgadminid` に使うため必ず取得する）:
+相手の指定（プロファイル・名前・ユーザー名・権限セット）から SOQL で実ユーザ名を取得する（`Id` は Login As 高速パス〈servlet.su 直接遷移〉の `suorgadminid` に使うため必ず取得する）:
 
 ```bash
 sf data query --target-org "$SF_ALIAS" \
-  -q "SELECT Id, Username, Name, Email, Contact.Email, Profile.Name, ContactId FROM User WHERE Profile.Name = '{プロファイル名}' AND IsActive = true ORDER BY LastLoginDate DESC NULLS LAST"
+  -q "SELECT Id, Username, Name, Email, Contact.Email, Profile.Name, ContactId FROM User WHERE {条件} AND IsActive = true ORDER BY LastLoginDate DESC NULLS LAST"
 ```
 
-`sandbox-alias-check.md`「メール到達安全確認」（Step 2・3。Sandbox でデータを変える操作を行う相手の `Email` と、コミュニティユーザーは `Contact.Email` を照合する）で相手を決めてある指定は、選び直さずそのユーザーを使う。名前・ユーザー名で指定された相手は Name・Username が一致するものを選ぶ。プロファイルだけで指定された相手は、接続ユーザー（`sf org display --target-org "$SF_ALIAS" --json | python -c "import sys,json; print(json.load(sys.stdin)['result']['username'])"`）以外の先頭を選ぶ（接続ユーザーしか当たらないときは接続ユーザー）。相手を特定できない（名前で指定された相手が当たらない・同じ名前が複数当たる、プロファイルで当たるユーザーがいない）ときは推測で選ばない。メインの会話ならユーザーに1回聞く（パスワード不要）。サブエージェントは聞けないので、その相手での操作を行わず、扱いは呼び出し元の手順に従う。
+`{条件}` は指定の仕方で選ぶ（併せた指定は AND でつなぐ）:
+- プロファイル: `Profile.Name = '{プロファイル名}'`
+- 名前・ユーザー名: `(Name = '{指定}' OR Username = '{指定}')`
+- 権限セットの付与あり・なし: 先に次の2つを引く（どちらも0件なら特定できない）
+  - `SELECT Id FROM PermissionSet WHERE Name = '{権限セット}' OR Label = '{権限セット}'`
+  - `SELECT PermissionSetGroupId FROM PermissionSetGroupComponent WHERE PermissionSet.Name = '{権限セット}' OR PermissionSet.Label = '{権限セット}'`（権限セットグループで付与された人も当てるため）
+
+  付与ありは `Id IN (SELECT AssigneeId FROM PermissionSetAssignment WHERE PermissionSetId IN ('{権限セットの Id}', …) OR PermissionSetGroupId IN ('{グループの Id}', …))`（0件の側は書かない）。付与ありだけの指定（プロファイル・名前を併せない指定）は `AND Profile.PermissionsViewAllData = false` も付ける（すべてのデータの参照・編集を持つプロファイルは、オブジェクト・レコードの参照・編集が権限セットによらず通る。0件なら特定できないとし、理由に「権限セットを持つのはすべてのデータの参照を持つユーザーだけ」と書く）。付与なしは `Id NOT IN (…)` をプロファイルと併せて使う（「付与なし」だけの指定は特定できない）
+
+`sandbox-alias-check.md`「メール到達安全確認」（Step 2・3。Sandbox でデータを変える操作を行う相手の `Email` と、コミュニティユーザーは `Contact.Email` を照合する）で相手を決めてある指定は、選び直さずそのユーザーを使う。名前・ユーザー名で指定された相手は Name・Username が一致するものを選ぶ。プロファイル・権限セットだけで指定された相手は、接続ユーザー（`sf org display --target-org "$SF_ALIAS" --json | python -c "import sys,json; print(json.load(sys.stdin)['result']['username'])"`）以外の先頭を選ぶ（接続ユーザーしか当たらないときは接続ユーザー）。相手を特定できない（名前で指定された相手が当たらない・同じ名前が複数当たる、プロファイル・権限セットで当たるユーザーがいない）ときは推測で選ばない。メインの会話ならユーザーに1回聞く（パスワード不要）。サブエージェントは聞けないので、その相手での操作を行わず、扱いは呼び出し元の手順に従う。
 
 **組織 ID の解決**（Login As 高速パスの `oid` に使用。TC/手順全体で 1 回だけ取得しキャッシュする）:
 

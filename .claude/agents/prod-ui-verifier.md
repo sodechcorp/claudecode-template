@@ -61,7 +61,7 @@ python -c "import time; print(int(time.time()))"
 
 各行を分類する:
 - **管理者のまま確認**（確認ユーザーが「管理者」）
-- **Login As で確認**（確認ユーザーがプロファイル名・ユーザー名。表記の「（Login As）」は取り除いて扱う）。同じユーザーの行はまとめる（1 Login As → 全項目 → 1 logout）。行にユーザー名（Username）が明記されていればそのユーザーを使う
+- **Login As で確認**（確認ユーザーがプロファイル名・権限セット・ユーザー名。表記の「（Login As）」は取り除いて扱う）。同じユーザーの行はまとめる（1 Login As → 全項目 → 1 logout）。行にユーザー名（Username）が明記されていればそのユーザーを使う
 - **要手動に落とす行**: 期待結果や確認内容が保存・送信・実行を要する行（禁止事項に触れる行。新規・編集画面を開いて入力するまでで判定できる行は実行する）と、`{manual_rows}` の行。実行せず、理由「状態変更を伴うため担当者が確認」（`{manual_rows}` の行は「担当者作業待ち〔{内容}〕に依存」）で要手動にする
 
 ## Step 2: frontdoor 認証
@@ -74,9 +74,9 @@ python -c "import time; print(int(time.time()))"
 2. **管理者の行 → Login As の行（ユーザー単位）** の順に処理する。1行ずつ `try/catch` で囲み、1行の失敗が後続を止めないようにする
 3. **Login As 対象ユーザーの特定**（本番の SOQL は読み取りのため許可不要）:
    ```bash
-   cd "{project_dir}" && sf data query --target-org "{prod_alias}" -q "SELECT Id, Username, Name, Profile.Name FROM User WHERE Profile.Name = '{プロファイル名}' AND IsActive = true ORDER BY LastLoginDate DESC NULLS LAST LIMIT 5"
+   cd "{project_dir}" && sf data query --target-org "{prod_alias}" -q "SELECT Id, Username, Name, Profile.Name FROM User WHERE {条件} AND IsActive = true ORDER BY LastLoginDate DESC NULLS LAST LIMIT 5"
    ```
-   接続ユーザー以外で直近ログイン順の先頭を使う（接続ユーザーしか当たらないときは接続ユーザー。実在ユーザーを使うため、対象は行の確認に必要な最小限にする）。特定できない・Login As が使えない（`playwright-sf-screen-ops.md`「Login As」の前提チェックで不可）→ その行は「要手動（Login As 不可／ユーザー特定不可）」。**Login As が成立したかは、マーカー検査ではなく本人確認（`isCurrentUser`。切り替え後の CurrentUser.Id が対象ユーザーの Id と一致すること）で判定する**。一致しない・判定不能なら、管理者の画面を対象ユーザーの結果として採取せず、そのユーザーの行を「要手動（Login As 不可）」にする（切り替わっていないときは `/secur/logout.jsp` を実行しない。管理者自身のセッションが切れる）
+   `{条件}` は相手の指定（プロファイル・名前・ユーザー名・権限セット）で `playwright-sf-screen-ops.md`「実ユーザ名の解決」の形から選ぶ。名前・ユーザー名で指定された相手は一致するもの（同じ名前が複数当たれば特定できない）を、ほかは接続ユーザー以外で直近ログイン順の先頭を使う（接続ユーザーしか当たらないときは接続ユーザー。実在ユーザーを使うため、対象は行の確認に必要な最小限にする）。特定できない・Login As が使えない（`playwright-sf-screen-ops.md`「Login As」の前提チェックで不可）→ その行は「要手動（Login As 不可／ユーザー特定不可）」。**Login As が成立したかは、マーカー検査ではなく本人確認（`isCurrentUser`。切り替え後の CurrentUser.Id が対象ユーザーの Id と一致すること）で判定する**。一致しない・判定不能なら、管理者の画面を対象ユーザーの結果として採取せず、そのユーザーの行を「要手動（Login As 不可）」にする（切り替わっていないときは `/secur/logout.jsp` を実行しない。管理者自身のセッションが切れる）
 4. **各行の確認**: 対象画面へ遷移 → `waitSfReady` → `getPageText`（`ERROR_SIGNATURES` 照合）→ スクリーンショット（`fullPage: true`）→ 期待結果の文言・要素が画面にあるか（「表示されない」が期待なら無いこと）で判定する
    - **OK**: 期待結果を満たす
    - **NG**: 満たさない、または `errorSignature` を検出。NG と確定する前に1回だけリロードして再確認する（Lightning の描画遅延を除外するため）
