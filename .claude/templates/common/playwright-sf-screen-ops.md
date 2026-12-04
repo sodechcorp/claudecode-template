@@ -211,6 +211,7 @@ navigate → 操作 → screenshot/return を**1往復（1 MCP コール）**に
 ```javascript
 async (page) => {
   page.setDefaultTimeout(15000);
+  const ORIGIN = new URL(page.url()).origin; // 組織の画面の origin（「URL の指定」参照）
   async function waitSfReady(page) {
     await page.waitForLoadState('domcontentloaded');
     await page.locator('.slds-spinner, lightning-spinner')
@@ -269,7 +270,7 @@ async (page) => {
     return null;
   }
   // 画面に遷移（ログイン用のコードブロックの --path で着地済みの1件目は不要）
-  await page.goto('{対象URL}');
+  await page.goto(ORIGIN + '{対象画面のパス}');
   // ログイン画面に戻されていれば（セッション切れ）撮影せずに返す
   const fdFail = await frontdoorFailure(page);
   if (fdFail) return JSON.stringify({ ok: false, frontdoorFailure: fdFail });
@@ -299,6 +300,8 @@ async (page) => {
 **重要**: この return には（保存に成功した通常ケースでは）**DOM 全文が含まれない**。呼び出し元エージェントが DOM 本文そのもの（症状再現ログ等・.txt に保存済みの内容）を判定・分析に使う必要がある場合は、return の `textLen`/`thinDom`/`errorSignature` だけでは情報が足りないことがある。その場合は保存先の `.txt` を **`Read` ツールで読む**（`saveText` が `false` を返した要素は return の `beforeText`/`text` をそのまま使う）。DOM 全文を再び `browser_run_code_unsafe` の return やコードブロック引数に載せて渡す設計に戻さないこと（今回の性能改修の前提が崩れる）。
 
 **パス指定**: `page.screenshot({path: ...})` には**絶対パス**を使う（変数を展開した実パス文字列を埋め込む）。
+
+**URL の指定**: `page.goto`・`browser_navigate` には絶対 URL を渡す（相対パスは開けない。`page.goto` は `Cannot navigate to invalid URL` で失敗し、`browser_navigate` は頭に `https://` が付いて別のホストへ行く）。組織の画面のパス（`/lightning/…`・`/apex/…`・`/servlet/…`・`/secur/…`。`nav_hint`・test-prerequisites.md の組織の画面の相対パスも）は、コードブロックの冒頭で `const ORIGIN = new URL(page.url()).origin;` を取り、`ORIGIN + パス` で開く（ログイン済みの `page` がいる組織の画面の origin。Lightning・設定・Visualforce のどのドメインの origin でも、これらのパスは同じ組織の画面に着く）。Experience Cloud のサイトのパス（`/s/…`）は、コミュニティ Login As でサイトに入った後の `page.url()` の `/s/` より前（サイトの接頭辞まで）に付ける。`page` がサイトにいるとき（コミュニティ Login As のコードブロックが途中で止まった後）の origin は組織の画面に使わず、取得済みの `INSTANCE_URL`（`sandbox-alias-check.md`。無ければ `sf org display --target-org "$SF_ALIAS" --json | python -c "import sys,json; print(json.load(sys.stdin)['result'].get('instanceUrl',''))"` で instanceUrl だけを出す）を `ORIGIN` に埋め込む。
 
 **撮影オプション（必須）**: `page.screenshot()` は常に `{fullPage: true, animations: 'disabled', scale: 'css'}` を付ける。`animations` は既定値 `'allow'` のままだと Lightning のトースト・スピナー等の CSS アニメーションが収まるまで撮影内部の安定化待ちが発生する（`'disabled'` で即座に確定状態にして待ちを回避）。`scale` は既定値 `'device'` のままだと実行環境の `deviceScaleFactor`（HiDPI ディスプレイ等）がそのまま反映され、PNG が不要に大きくなる（`'css'` で CSS ピクセル基準に固定し肥大化を防ぐ）。
 
@@ -344,8 +347,9 @@ Salesforce の画面は LWC/Aura の Shadow DOM レンダリングが動的な�
 // 先読み snapshot の例（ロケータ確定前・証跡保存なし）
 async (page) => {
   page.setDefaultTimeout(15000);
+  const ORIGIN = new URL(page.url()).origin;
   // ここに waitSfReady・getPageText を定義する（「1 コードブロック画面操作（基本骨格）」と同じ。省略）
-  await page.goto('{対象URL}');
+  await page.goto(ORIGIN + '{対象画面のパス}');
   await waitSfReady(page);
   // DOM を確認してロケータを確定する（参照のみ）
   return await getPageText(page);
@@ -394,8 +398,9 @@ async (page) => {
 ```javascript
 async (page) => {
   page.setDefaultTimeout(15000);
+  const ORIGIN = new URL(page.url()).origin;
   // ここに waitSfReady・getPageText を定義する（「1 コードブロック画面操作（基本骨格）」と同じ。省略）
-  await page.goto('/lightning/setup/LoginAccessPolicies/home');
+  await page.goto(ORIGIN + '/lightning/setup/LoginAccessPolicies/home');
   await waitSfReady(page);
   // アンカー要素（設定ページ固有テキスト）の出現で遷移完了を確認
   await page.waitForSelector('text=ログインアクセスポリシー', { timeout: 15000 }).catch(() => {});
@@ -433,6 +438,7 @@ sf data query --target-org "$SF_ALIAS" -q "SELECT Id FROM Organization LIMIT 1"
 ```javascript
 async (page) => {
   page.setDefaultTimeout(15000);
+  const ORIGIN = new URL(page.url()).origin;
   // ここに waitSfReady・ERROR_SIGNATURES・saveText・getPageText を定義する（「1 コードブロック画面操作（基本骨格）」と同じ。省略）
   function looksLikeLoginAsFailure(text, url) {
     const failMarkers = ['このページを表示する権限がありません', 'insufficient privileges', 'Invalid Session', 'ページが見つかりません', 'INVALID_SESSION_ID'];
@@ -453,8 +459,10 @@ async (page) => {
   // ─── Login As 高速パス（servlet.su 直接遷移。上記で解決済みの OrgId/UserId を使う）───
   // targetURL は Lightning 画面にする（本人確認の $A が使える。Classic の home.jsp は本人確認できない）
   let loginAsOk = false;
+  let step = ''; // フォールバックで今している操作（止まったら unavailable の理由として返す）
+  let fallbackError = null;
   try {
-    await page.goto('/servlet/servlet.su?oid={OrgId}&suorgadminid={UserId}&targetURL=%2Flightning%2Fpage%2Fhome');
+    await page.goto(ORIGIN + '/servlet/servlet.su?oid={OrgId}&suorgadminid={UserId}&targetURL=%2Flightning%2Fpage%2Fhome');
     await waitSfReady(page);
     await page.waitForTimeout(3000); // $A の初期化待ち
     const checkText = await getPageText(page);
@@ -465,30 +473,42 @@ async (page) => {
 
   // ─── フォールバック: ManageUsers 経由の GUI 操作（高速パス失敗時のみ実行）───
   if (!loginAsOk) {
-    await page.goto('/lightning/setup/ManageUsers/home');
-    await waitSfReady(page);
-    const searchBox = page.getByLabel('検索').or(page.getByPlaceholder('検索'));
-    await searchBox.fill('{ユーザ名}');
-    await page.keyboard.press('Enter');
-    await waitSfReady(page);
-    await page.getByText('{ユーザ名}').first().click();
-    await waitSfReady(page);
-    await page.getByRole('button', {name: 'ユーザに代わってログイン'}).click();
-    await waitSfReady(page);
+    try {
+      step = 'ユーザーの設定画面（ManageUsers）を開く';
+      await page.goto(ORIGIN + '/lightning/setup/ManageUsers/home');
+      await waitSfReady(page);
+      step = 'ユーザ名で検索する';
+      const searchBox = page.getByLabel('検索').or(page.getByPlaceholder('検索'));
+      await searchBox.fill('{ユーザ名}');
+      await page.keyboard.press('Enter');
+      await waitSfReady(page);
+      step = '一覧のユーザ名「{ユーザ名}」をクリックする';
+      await page.getByText('{ユーザ名}').first().click();
+      await waitSfReady(page);
+      step = '「ユーザに代わってログイン」ボタンをクリックする';
+      await page.getByRole('button', {name: 'ユーザに代わってログイン'}).click();
+      await waitSfReady(page);
+    } catch (e) {
+      // 途中で止まった（Login As できない相手でボタンが無い等）。切り替わったかは下の本人確認で決める
+      fallbackError = `${step}ところで止まった（${String(e).split('\n')[0].slice(0, 120)}）`;
+      await page.goto(ORIGIN + '/lightning/page/home').catch(() => {});
+      await waitSfReady(page).catch(() => {});
+    }
     await page.waitForTimeout(3000);
-    loginAsOk = (await isCurrentUser(page, '{UserId}')) === true;
+    loginAsOk = (await isCurrentUser(page, '{UserId}').catch(() => null)) === true;
   }
   if (!loginAsOk) {
     // 対象ユーザーに切り替わっていない（管理者のまま、または判定不能）: 管理者の画面を対象ユーザーの結果として採取しない。
     // このユーザーの TC は実行せず `loginAs: 'unavailable'` を返す（呼び出し元は、/test では ui-evidence-runner「Login As が実行時に失敗した場合の手順」に従い、
     // 本番 UI 確認では prod-ui-verifier が「要手動（Login As 不可）」に、仮説の再現では backlog-repro-runner が ⚠️ 検証不可にする）。切り替わっていないので /secur/logout.jsp は実行しない（管理者自身のセッションが切れる）
-    return JSON.stringify([{ ok: false, loginAs: 'unavailable' }]);
+    return JSON.stringify([{ ok: false, loginAs: 'unavailable',
+      reason: fallbackError || '操作は最後まで進んだが、本人確認で対象ユーザーに切り替わっていない（管理者のまま、または判定不能）' }]);
   }
 
   // ─── 当該ユーザの TC を連続撮影（TC が増えてもここに追加するだけ）───
   const results = [];
   // TC-XXX: {観点}
-  await page.goto('{対象画面URL_1}');
+  await page.goto(ORIGIN + '{対象画面のパス_1}');
   await waitSfReady(page);
   // before 撮影（fullPage: true）+ before DOM 取得（**書き込み動詞ありの TC と、判定方法が前後比較の TC のみ**。ほかは before を採取しない。
   // /test ではさらに、スクショはエビデンスの TC だけ・DOM は前後比較の TC だけ — ui-evidence-runner.md Step 1「エビデンスの TC」）
@@ -511,7 +531,7 @@ async (page) => {
   });
 
   // TC-YYY: {観点} — 同ユーザの次 TC はそのまま続ける（再ログイン不要）
-  await page.goto('{対象画面URL_2}');
+  await page.goto(ORIGIN + '{対象画面のパス_2}');
   await waitSfReady(page);
   await page.screenshot({path: '/絶対パス/{No2}_yyy.png', fullPage: true, animations: 'disabled', scale: 'css'});
   const text2 = await getPageText(page);
@@ -524,7 +544,7 @@ async (page) => {
   });
 
   // ─── プロキシ解除（このユーザの全 TC 完了後に 1 回だけ実行）───
-  await page.goto('/secur/logout.jsp');
+  await page.goto(ORIGIN + '/secur/logout.jsp');
   await waitSfReady(page);
 
   // saveText が true を返した分は保存済み。エージェントは beforeText/text が存在する要素（フォールバック）のみ Write する
@@ -560,6 +580,7 @@ sf data query --target-org "$SF_ALIAS" \
 ```javascript
 async (page) => {
   page.setDefaultTimeout(20000);
+  const ORIGIN = new URL(page.url()).origin; // 組織の画面の origin（Login As の前に取る。後の page.url() はサイトのドメイン）
   async function waitSfReady(page) {
     await page.waitForLoadState('domcontentloaded');
     await page.locator('.slds-spinner, lightning-spinner')
@@ -569,7 +590,7 @@ async (page) => {
 
   // ─── ステップ1: 対象コミュニティユーザーの Contact ページへ遷移 ───
   // 事前 SOQL で取得した ContactId を使う
-  await page.goto('/lightning/r/Contact/{ContactId}/view');
+  await page.goto(ORIGIN + '/lightning/r/Contact/{ContactId}/view');
   await waitSfReady(page);
 
   // ─── ステップ2: 「Experience Cloud ユーザー」または「ユーザーとしてログイン」ボタンをクリック ───
@@ -591,7 +612,7 @@ async (page) => {
   const currentUrl = page.url();
   // TC-XXX: {観点}
   // 例: CopyQuoteByCustomer フローを起動する場合
-  //   await page.goto(currentUrl.replace('/s/', '/s/') + '?flowName=CopyQuoteByCustomer');
+  //   await page.goto(currentUrl.slice(0, currentUrl.indexOf('/s/')) + '/s/{サイトのパス}?flowName=CopyQuoteByCustomer');
   // before（/test ではスクショはエビデンスの TC だけ・DOM は前後比較の TC だけ — ui-evidence-runner.md Step 1「エビデンスの TC」）
   await page.screenshot({path: '/絶対パス/evidence/before/{No}_xxx_before.png', fullPage: true, animations: 'disabled', scale: 'css'});
   const beforeText = await getPageText(page);
@@ -605,7 +626,7 @@ async (page) => {
   // ─── ステップ4: コミュニティセッション終了 → 管理者に戻る ───
   // コミュニティ上で管理者に戻るには以下のいずれかを使う
   // 方法A: SF 管理者 URL に直接移動（セッションが管理者に戻る）
-  await page.goto('/lightning/setup/home');
+  await page.goto(ORIGIN + '/lightning/setup/home');
   await waitSfReady(page);
   // 方法B: コミュニティヘッダーに「管理者に戻る」リンクがある場合はクリック
   // await page.getByText('管理者として戻る').or(page.getByText('Return to Admin')).click().catch(() => {});
@@ -654,14 +675,15 @@ async (page) => {
 ```javascript
 async (page) => {
   const MAX_WORKERS = 3; // max_workers_ui を展開
+  const ORIGIN = new URL(page.url()).origin; // 新しいコンテキストの page は about:blank のため、ログイン済みの page から取る
   // ここに ERROR_SIGNATURES・waitSfReady・saveText・getPageText を定義する（「1 コードブロック画面操作（基本骨格）」と同じ。省略）
 
   // 並列可 TC のリスト（エージェントが TC 分だけ定義する）
   // 【before 採取の設計方針】並列可＝グループ①（読み取り専用）は before≒after（同じ画面）となり
   // 「修正前も同じ内容だった」と誤読させる証跡になるため before は採取しない（after のみ）
   const tasks = [
-    { no: 'TC-001', url: '{対象URL_1}', afterPath: '/絶対パス/TC-001_xxx.png', txtPath: '/絶対パス/TC-001_xxx.txt' },
-    { no: 'TC-003', url: '{対象URL_2}', afterPath: '/絶対パス/TC-003_yyy.png', txtPath: '/絶対パス/TC-003_yyy.txt' },
+    { no: 'TC-001', url: ORIGIN + '{対象画面のパス_1}', afterPath: '/絶対パス/TC-001_xxx.png', txtPath: '/絶対パス/TC-001_xxx.txt' },
+    { no: 'TC-003', url: ORIGIN + '{対象画面のパス_2}', afterPath: '/絶対パス/TC-003_yyy.png', txtPath: '/絶対パス/TC-003_yyy.txt' },
     // ... TC 数だけ追加
   ];
 

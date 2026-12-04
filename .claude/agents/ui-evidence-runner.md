@@ -86,7 +86,7 @@ Sandbox 確認は呼び出し元（テスト証跡モード: `auto-evidence-runn
 
    各画面について（`playwright-sf-screen-ops.md`「DOM 本文取得（getPageText）」「DOM テキストの直接保存（saveText）」「高速待機（networkidle 禁止）」で定義済みの `getPageText`/`saveText`/`ERROR_SIGNATURES`/`waitSfReady` と、本ファイル Step 2B の「`highlightTarget` — 確認対象要素への赤枠注入」の `highlightTarget`/`clearHighlight` をコードブロック内にインラインで定義して使う。テスト証跡モードとは独立した実行なので、この節だけで完結するコードブロックを組む）、**画面ごとに `try/catch` で囲み、1画面の失敗が後続画面の撮影を止めないようにする**:
    - **1件目かつ手順2で `--path` を指定した場合**: 手順2のログインで既に対象画面に到達しているため、追加のアプリ内遷移は行わず `waitSfReady(page)` で表示完了を待つのみとする。
-   - **上記以外（1件目で `--path` 未指定、または2件目以降）**: `nav_hint` に従って遷移する（ログインは手順2で済んでいる）。`getByText` / `getByRole` / URL 直指定で遷移し、`waitSfReady(page)` で表示完了を待つ。
+   - **上記以外（1件目で `--path` 未指定、または2件目以降）**: `nav_hint` に従って遷移する（ログインは手順2で済んでいる）。`getByText` / `getByRole` / URL 直指定（`ORIGIN + nav_hint`。`playwright-sf-screen-ops.md`「URL の指定」）で遷移し、`waitSfReady(page)` で表示完了を待つ。
    - 遷移パスが特定できない・遷移後に画面が一致しない場合は**スキップ**し「遷移パス特定不可（{name}）」を返却テキストに記録する（ユーザー依頼はしない）。
    - `target_label` が指定されていれば `highlightTarget` で赤枠注入後に撮影し、`clearHighlight` で解除する。`target_label` 未指定、または解決失敗で枠なし撮影した場合は `highlighted: false` を明示する（下流で実績を誤認させないため。テスト証跡モードの `highlighted` と同じ扱い）。
    - スクショ（fullPage: true）: `await page.screenshot({path: '{evidence_dir}/before/{issueID}_{name_sanitized}_before.png', fullPage: true, animations: 'disabled', scale: 'css'})`
@@ -316,6 +316,7 @@ Lightning CSS が outline を上書きする場合は `!important` 付きで注�
 ```javascript
 async (page) => {
   page.setDefaultTimeout(15000);
+  const ORIGIN = new URL(page.url()).origin; // page.goto は ORIGIN + パス（playwright-sf-screen-ops.md「URL の指定」）
   async function waitSfReady(page) {
     await page.waitForLoadState('domcontentloaded');
     await page.locator('.slds-spinner, lightning-spinner')
@@ -415,7 +416,7 @@ async (page) => {
     },
     // TC が増えたらここに1エントリ追加するだけでよい。例（TC-002 と同じ画面でも preNav で開き直す）:
     // { no: 'TC-003', label: '追加確認', targetLabel: null, evidence: false, compare: false,
-    //   preNav: async (page) => { await page.goto('{TC-003 が開く画面の URL}'); await waitSfReady(page); },
+    //   preNav: async (page) => { await page.goto(ORIGIN + '{TC-003 が開く画面のパス}'); await waitSfReady(page); },
     //   action: async (page) => { await page.getByText('追加ボタン').click(); await waitSfReady(page); } },
     // 続きの TC（Step 1）は続き元の直後に置き、preNav を書かず from に続き元の No を書く（撮るだけなら action も書かない）:
     // { no: 'TC-005', label: '続き確認', targetLabel: null, evidence: false, compare: false, from: 'TC-003',
@@ -466,7 +467,7 @@ async (page) => {
 
 **条件分岐がある場合（`分岐ラベル` フィールドがある TC のみ）**: 分岐展開の要否は `ui_cases` の `分岐ラベル` フィールドで判定する。`分岐ラベル` が列挙されている TC のみ、該当 TC の `try` 内で全分岐を順に実行し、分岐ごとに after 撮影する。各分岐の前後で操作を戻す（デフォルト選択に戻す・フォームリセット等）ことで1フローに収める。**`分岐ラベル` がない TC（= spec 側で分岐ごとに別 TC 行として分割済み）は単一分岐のみ実行し、追加展開しない**。**`分岐ラベル` は 2026-08-18 以降の test-spec-builder.md（条件分岐は必ず別 TC 行）が生成する spec には出現しない旧仕様の名残りであり、手動で追加してはならない**（judge_results.py は分岐ラベル単位で期待結果を分割する機構を持たず、複数分岐の証跡に同一の期待結果文字列がそのまま逐語適用され誤 NG になる）。
 
-グループ①②の全 TC 完了後、**グループ③（Login As）が存在しない場合のみ** `mcp__playwright__browser_close` でセッションを閉じる。グループ③が存在する場合はセッションを閉じずに Step 3 へ進む（Login As の前提チェックは既存の admin セッション（`page`）をそのまま使う相対 URL 遷移のため、ここで閉じると Step 3 側で frontdoor 再認証＋ブラウザ再起動が必要になり無駄な往復が発生する）。
+グループ①②の全 TC 完了後、**グループ③（Login As）が存在しない場合のみ** `mcp__playwright__browser_close` でセッションを閉じる。グループ③が存在する場合はセッションを閉じずに Step 3 へ進む（Login As の前提チェックは既存の admin セッション（`page`）をそのまま使うため、ここで閉じると Step 3 側で frontdoor 再認証＋ブラウザ再起動が必要になり無駄な往復が発生する）。
 
 ---
 
@@ -509,7 +510,7 @@ Step 2B と同様に `saveText`/`ERROR_SIGNATURES`（**URL のクエリの `ec` 
 2. 内部ユーザーの場合は ManageUsers 経由の通常 Login As を試みる
 3. 上記すべての手順を試みても真に不可能だった場合のみ `要手動（Login As 不可）` に降格する。**無言降格禁止** — 降格する際は必ず以下を返却テキストに明記する:
    - 試みた手順とそのステップ
-   - 失敗した具体的な操作（例: 「Contact ページに『ユーザーとしてログイン』ボタンが存在しない」）
+   - 失敗した具体的な操作（例: 「Contact ページに『ユーザーとしてログイン』ボタンが存在しない」。通常の Login As のコードブロックが `loginAs: 'unavailable'` を返したときは、その `reason`）
    - 考えられる原因（例: 「Experience Cloud 設定でログインが無効化されている可能性」）
    この情報は test-report.md の「要手動確認」欄にも残す。
 全ユーザ確認後（③の TC の後に置いた②の TC はその後）に `mcp__playwright__browser_close` でセッションを閉じる。
