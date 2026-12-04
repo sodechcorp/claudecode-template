@@ -2,10 +2,13 @@
 """Excel _meta シートへのメタデータ読み書き"""
 
 import hashlib
+import io
 import json
+import xml.etree.ElementTree as _ET
+import zipfile
 from pathlib import Path as _Path
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 META_SHEET = "_meta"
 
@@ -50,6 +53,72 @@ def write_meta(wb, data: dict):
     for i, start in enumerate(range(0, len(json_str), _CHUNK)):
         cell = ws.cell(row=i + 1, column=1, value=json_str[start:start + _CHUNK])
         cell.data_type = "s"   # 「=」で始まるかたまりを数式として保存させない
+
+
+def _meta_part_name(z: zipfile.ZipFile) -> str | None:
+    """xlsx の中の _meta シートの部品名（xl/worksheets/sheetN.xml）。無ければ None。"""
+    main = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    rid_attr = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+    rid = next((s.get(rid_attr) for s in _ET.fromstring(z.read("xl/workbook.xml")).iter(f"{main}sheet")
+                if s.get("name") == META_SHEET), None)
+    for rel in _ET.fromstring(z.read("xl/_rels/workbook.xml.rels")) if rid else ():
+        if rel.get("Id") == rid:
+            target = rel.get("Target", "")
+            return target.lstrip("/") if target.startswith("/") else "xl/" + target
+    return None
+
+
+def update_source_hash(source_file: str, source_hash: str) -> bool:
+    """既存 Excel の _meta の source_hash だけを書き換える（バージョン・改版履歴・ほかのシートは変えない）。
+    _meta シートの部品だけを差し替え、ほかの部品は中身をそのまま写す（openpyxl で読み直して保存すると、図の枠線の指定などが書き足される）。
+    書き換えたら True。_meta が無い・値が同じ・差し替えられないときは何もせず False。"""
+    meta = read_meta(source_file)
+    if meta is None or not source_hash or meta.get("source_hash") == source_hash:
+        return False
+    meta["source_hash"] = source_hash
+    # _meta シートの XML を、新規作成のときと同じ書き方（write_meta）で作る
+    tmp_wb = Workbook()
+    write_meta(tmp_wb, meta)
+    buf = io.BytesIO()
+    tmp_wb.save(buf)
+    with zipfile.ZipFile(buf) as z:
+        new_xml = z.read(_meta_part_name(z))
+    orig = _Path(source_file).read_bytes()
+    with zipfile.ZipFile(io.BytesIO(orig)) as zin:
+        part = _meta_part_name(zin)
+        # 文字列を共有文字列の表に置く書き方（t="s"）は、ほかの部品と切り離して差し替えられない
+        if part is None or part not in zin.namelist() or b't="s"' in new_xml:
+            return False
+        items = [(info, new_xml if info.filename == part else zin.read(info.filename)) for info in zin.infolist()]
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info, data in items:
+            zout.writestr(info, data)
+    # 書く前に、差し替えた後の中身から _meta を読み戻して確かめる
+    try:
+        if read_meta(io.BytesIO(out.getvalue())) != meta:
+            return False
+    except RuntimeError:
+        return False
+    warn = "  [WARN] ソースハッシュを _meta に保存できませんでした（ファイルを開いているアプリを閉じるか、読み取り専用を外して再実行すると保存されます）: "
+    try:
+        f = open(source_file, "r+b")   # 切り詰めずに開く。開けなければ何も書かない
+    except OSError as e:
+        print(f"{warn}{e}")
+        return False
+    with f:
+        try:
+            f.write(out.getvalue())
+            f.truncate()
+        except OSError as e:
+            # 書いている途中で失敗したら元の中身に戻す（戻せなければ例外のまま止まる）
+            f.seek(0)
+            f.write(orig)
+            f.truncate()
+            print(f"{warn}{e}")
+            return False
+    print("  [INFO] 内容の差分が無いため、_meta のソースハッシュだけを更新しました")
+    return True
 
 
 def strip_meta(obj: dict) -> dict:

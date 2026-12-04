@@ -43,7 +43,7 @@ from build_detail_design_template import (
     GRID_LEFT, GRID_RIGHT,
     C_BAND_BLUE, C_TITLE_DARK,
 )
-from meta_store import read_meta, write_meta
+from meta_store import read_meta, update_source_hash, write_meta
 from tmp_utils import get_project_tmp_dir, set_project_tmp_dir
 from version_manager import increment_version
 
@@ -3534,6 +3534,8 @@ def main():
     diffs = _compute_diffs(prev_data, data)
     if (prev_meta and args.version_increment == "minor"
             and not dr.has_any_diff(diffs) and not args.force):
+        # ソースは変わったが設計書の内容に差が出なかった場合、新しいハッシュだけを残す（次回のハッシュ照合で再生成に回さない）
+        update_source_hash(source_file, args.source_hash)
         print("差分なし: 既存ファイルと一致しているため更新をスキップしました")
         sys.exit(0)
 
