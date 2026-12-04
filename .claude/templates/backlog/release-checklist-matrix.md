@@ -36,7 +36,7 @@
 
 > **`--test-level` の判定ロジック（Apex 含有有無 + 専用テストクラスの特定有無で決定。固定で `RunLocalTests` にしない）は release-preparer.md Phase 1/5 が正本**。以下のコマンドの `--test-level` にはその判定結果を使う。
 
-1. **バックアップの最新確認（Claude）**: バックアップ（本番資材の `rollback-backup/`・データの CSV）は release-preparer Phase 4 で Claude が取得済み。dry-run と本番デプロイ（デプロイの前の作業があれば最初のその作業も）の直前に、本番のコンポーネントが取得後に変わっていないかを Claude が確認し、変わっていれば `release.md` Step 4 の4. に従う（手順書の外でデプロイされていなければ取り直す）
+1. **バックアップの最新確認（Claude）**: バックアップ（本番資材の `rollback-backup/`・データの CSV）は release-preparer Phase 4 で Claude が取得済み。dry-run と本番デプロイ（担当者のデータのバックアップがあればそれも、デプロイの前の作業があれば最初のその作業も）の直前に、本番のコンポーネントが取得後に変わっていないかを Claude が確認し、変わっていれば `release.md` Step 4 の4. に従う（手順書の外でデプロイされていなければ取り直す）
 2. **dry-run（必須）**: `sf project deploy start --dry-run --metadata "<Type:Name>" --metadata "<Type:Name>" …（Phase1資材マニフェストの資材ごと） --target-org <本番エイリアス> --test-level <上記判定に従い RunSpecifiedTests/RunLocalTests>`（`RunSpecifiedTests` の場合のみ対象テストクラス分の `--tests {クラス名}` を追加。判定が「付けない」なら `--test-level` ごと省く）で 0 errors を確認
 3. **デプロイ実行**: dry-run 成功後に `--dry-run` を外して実行（`--test-level` / `--tests` は dry-run と同じ値を使う）。表示された結果で成否を確かめる（待ち時間切れで結果が出なかった場合だけ `sf project deploy report --use-most-recent --target-org <本番エイリアス>` で確かめる。本番の実体は Phase 7 で Claude が確かめる）
 4. **デプロイを分ける場合**（Phase 1 でデプロイの間に作業が要ると判定した場合だけ。順序のためには分けない）: 分けたデプロイごとに 1.〜3. を行い、デプロイの間に作業を行う
