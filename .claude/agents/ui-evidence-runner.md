@@ -506,9 +506,8 @@ Login As での証跡はユーザ名を含む命名にする:
 Step 2B と同様に `saveText`/`ERROR_SIGNATURES`（**URL のクエリの `ec` によるセッション失効検知を含む**。Step 2B「画面エラー検知」節参照）を使い、`results.push` へ `url: page.url()` を含め、返却テーブルの「画面URL」列に `.split('?')[0]` でクエリを除去した値を記録する（[visual-confirmation-handoff.md](../templates/common/visual-confirmation-handoff.md) §3）。**本ステップは `highlightTarget` をエビデンスの TC（確認ポイントに `target=` があるもの。Step 1「エビデンスの TC」）にだけ適用し（after 撮影の直前に注入・撮影後に解除。Step 2B 手順3と同じ）、`results.push` の各要素に `highlighted`（エビデンスの TC は要素を解決できたかの実際の結果、それ以外は `false`）を必ず含める**（省略すると下流 `generate_evidence_xlsx.py` が実績不明として「従来どおり赤枠あり」にフォールバックし、未試行の TC が虚偽の赤枠ありと表示される）。全ユーザ処理完了後、`{no: highlighted}`（`ok:false` の TC は含めない）のマッピングを Step 2B「ハイライト実績の記録」節と同じマージ手順で `_highlight_status.json` に反映する。
 
 **Login As が実行時に失敗した場合の手順**:
-1. まず `playwright-sf-screen-ops.md` のコミュニティ Login As 手順（Contact ページ → ユーザーとしてログイン）を試みる
-2. 内部ユーザーの場合は ManageUsers 経由の通常 Login As を試みる
-3. 上記すべての手順を試みても真に不可能だった場合のみ `要手動（Login As 不可）` に降格する。**無言降格禁止** — 降格する際は必ず以下を返却テキストに明記する:
+1. `playwright-sf-screen-ops.md`「ユーザー種別の判定フロー」で決めた種別（ContactId の有無）の手順を試みる: ContactId あり → コミュニティ Login As 手順（Contact ページ → ユーザーとしてログイン）、ContactId なし → 通常 Login As のコードブロック（servlet.su で失敗すると ManageUsers に自動で切り替わる。`loginAs: 'unavailable'` が返ったら両方を試み済みなので、もう一度は行わない）。もう一方の種別の手順は試みない
+2. 上の手順を試みても真に不可能だった場合のみ `要手動（Login As 不可）` に降格する。**無言降格禁止** — 降格する際は必ず以下を返却テキストに明記する:
    - 試みた手順とそのステップ
    - 失敗した具体的な操作（例: 「Contact ページに『ユーザーとしてログイン』ボタンが存在しない」。通常の Login As のコードブロックが `loginAs: 'unavailable'` を返したときは、その `reason`）
    - 考えられる原因（例: 「Experience Cloud 設定でログインが無効化されている可能性」）
@@ -594,7 +593,7 @@ OK: {ok} 件 / NG: {ng} 件 / 降格（要手動）: {降格} 件
 ```
 
 **「結果」列の判定優先順位**（JS 内部の `ok` は TC 実行時に例外が起きなかったかのみを表す。最終的な「結果」列はこれに以下のチェックを優先順位順に重ねて決定する。上位の判定が下位を上書きする）:
-1. Step 3 で Login As が試みたすべての手順を経ても真に不可能だった TC → `要手動`
+1. Step 3「Login As が実行時に失敗した場合の手順」で種別の手順を試みても不可能だった TC → `要手動`
 2. Step 0（前の回の証跡を消せず）・Step 1・Step 1.5・Step 3 で NG にすると書いた TC、Step 4（証跡存在確認）で PNG・after DOM テキストの欠落・0 バイトを検出した TC → `NG`
 3. JS の `ok: false`（コードブロック実行中に例外発生）→ `NG`
 4. JS の `ok: true` かつ `errorSignature` が非 null（画面エラー検出。セッション失効含む）→ `NG`（`ok: true` でも上書きする）

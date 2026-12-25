@@ -147,7 +147,8 @@ sf data query -q "SELECT ApiName, ActiveVersionId, Description, ProcessType, Tri
 ```bash
 sf data query -q "SELECT COUNT() FROM User WHERE IsActive = true" --json
 sf data query -q "SELECT Profile.Name, COUNT(Id) cnt FROM User WHERE IsActive = true GROUP BY Profile.Name ORDER BY COUNT(Id) DESC" --json
-sf data query -q "SELECT Name, UserType FROM Profile WHERE UserType IN ('Standard', 'CsnOnly', 'CustomerPortal', 'PowerCustomerSuccess', 'PowerPartner', 'SelfService')" --json
+# 種別で絞らず全部取る（UserType の値は Standard・PowerPartner・PowerCustomerSuccess・CustomerSuccess・CspLitePortal・CsnOnly・SelfService・Guest。Guest はサイトのゲストユーザー）
+sf data query -q "SELECT Name, UserType FROM Profile ORDER BY UserType, Name" --json
 sf data query -q "SELECT Name, Label, Description, IsCustom FROM PermissionSet WHERE IsCustom = true AND NamespacePrefix = null" --json
 ```
 
