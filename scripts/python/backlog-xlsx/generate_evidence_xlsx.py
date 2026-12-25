@@ -107,6 +107,24 @@ _CM_PER_INCH  = 2.54
 # parse_test_spec は _common.py に移設（judge_results.py と共通化、C-1 修正）
 
 
+def _manual_paste_message(auto: str) -> str:
+    """要手動の貼付枠の見出し。メール到達安全確認・外部システム呼び出しの確認で自動では行わないとした TC
+    （と、それに依る TC）は、手動で確かめる人が送信・呼び出しを起こす操作まで進めないよう、
+    自動化可否の括弧の中（止める位置）を先に出す。"""
+    m = re.search(r"要手動\s*[（(](.+)[）)]\s*$", auto or "")
+    why = m.group(1).strip() if m else ""
+    if "メール到達安全確認" in why or "外部システム呼び出しの確認" in why:
+        notes = []
+        if "手前まで" in why:
+            notes.append("テスト手順はこの範囲までにし、その先の操作は手動でもしない。")
+        if "手動でも行わない" in why:
+            notes.append("前提の TC は手動でも行わない。前提のデータ・状態を作れなければ、この TC は確かめない。")
+        elif "前提の" in why or not notes:
+            notes.append("前提の TC の、安全確認で止めた操作は手動でもしない。")
+        return f"⚠️ 要手動確認 — {why}。{''.join(notes)}確かめた画面のスクリーンショットをここに貼り付けてください"
+    return "⬜ 要手動確認 — 実装後の現在の画面のスクリーンショットをここに貼り付けてください"
+
+
 def load_judgment(judgment_path: str) -> dict:
     """judge_results.py の出力 JSON を読む。なければ空辞書。"""
     if not judgment_path or not os.path.exists(judgment_path):
@@ -938,8 +956,7 @@ def build_evidence_sheet(ws, test_cases: list, judgment: dict, evidence_dir: str
         if is_manual:
             # 要手動: 貼付枠を残す
             ws.merge_cells(start_row=row_ptr, start_column=1, end_row=row_ptr, end_column=2)
-            c = ws.cell(row=row_ptr, column=1,
-                        value="⬜ 要手動確認 — 実装後の現在の画面のスクリーンショットをここに貼り付けてください")
+            c = ws.cell(row=row_ptr, column=1, value=_manual_paste_message(auto))
             c.fill = EVIDENCE_BG
             c.font = _font()
             c.alignment = WRAP

@@ -778,7 +778,7 @@ python "$(pwd -W)/scripts/python/backlog-xlsx/share_evidence.py" --project-dir "
 
 確認環境: Sandbox（{alias}）
 本番反映状況: 未 ⚠️（Sandbox 検証までの完了。本番反映は別セッションで /release {issueID} を実施）
-テスト結果: {OK=N / NG=N / 要手動=N。AI判定待ちがあれば / AI判定待ち=N}（うち AI 判定 {judgment-result.json の ai_judged_count。キーの無い古い判定結果は results の ai_judged が true の件数} 件）
+テスト結果: {OK=N / NG=N / 要手動=N。対象外があれば / 対象外=N。AI判定待ちがあれば / AI判定待ち=N}（うち AI 判定 {judgment-result.json の ai_judged_count。キーの無い古い判定結果は results の ai_judged が true の件数} 件）
 総合判定: {実際の判定結果に応じて次の1つを選んで記載: PASS ✅ / 条件付きPASS ⚠️（要確認: 受入基準再確認で指摘あり） / FAIL ❌ （NG が {N} 件） / AI判定待ちあり ⏸（Phase D-2 未完了） / 受入基準再確認待ち ⏸（Phase F-1 未完了）}
 
 成果物:
@@ -836,9 +836,11 @@ NG 一覧:
 
 {「NG があった場合の差し戻し」手順7で案内した A（修正手順。NG 原因・修正方針は手順5で implementation-plan.md に記録済み）または B（再テスト手順）と、Phase F-2 のガード③で止まった場合はその再デプロイの案内をそのまま書く}
 
+{`自動化可否` の括弧の中に「メール到達安全確認」「外部システム呼び出しの確認」がある対象外があれば、TC ごとに1行: ⚠️ TC-xxx: {括弧の中}（自動・手動とも未実行）}
 {要手動がある場合}
 要手動確認:
   - TC-00X: {観点} — エビデンス.xlsx（Phase G で共有フォルダに保存した場合はそちら）の「証跡」シートに手動でスクショを貼り付けてください（/test を再実行すると上書きされるため、最後の /test の後に貼る。共有フォルダで貼ったものは、上書きの前に課題フォルダの BK/ へ残る）。
+    {`自動化可否` の括弧の中に「メール到達安全確認」「外部システム呼び出しの確認」があるもの（auto-evidence-runner Step 1.5 で要手動にした TC と、それに依る TC）だけ: ⚠️ {`自動化可否` の括弧の中}（「手前まで」があれば操作手順をこの範囲までにし、「前提の」があれば前提の TC の安全確認で止めた操作を手動でもしない。「手動でも行わない」があれば前提の TC は手動でも行わず、前提のデータ・状態を作れなければこの TC は確かめない）}
     確認対象: {ラベル（日本語表示名）} / URL: {instance_url}/lightning/r/{SObject}/{Id}/view または {画面URL（クエリ除去済み）} / 操作手順: {test-spec.mdの「テスト手順」列 or 要約}
     ※ 対象レコード・URLが特定できない TC は URL 行を省略する（[visual-confirmation-handoff.md](../templates/common/visual-confirmation-handoff.md) 準拠）
 
