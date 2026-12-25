@@ -138,7 +138,9 @@ COMP_COL_GROUPS = [
 
 GRID_RIGHT_C = 31
 
-SCALAR_FIELDS  = ["summary", "purpose", "users", "trigger_screen", "trigger"]
+# 機能名（name_ja）は入れていない。feature_groups.yml でグループ名を変えると Phase 0.7 のハッシュ（グループの定義を含む）は変わるが、
+# ほかに差が無いと第2ゲートで止まり名前は更新されない。プロジェクト名だけの変更は Phase 0.7 のハッシュ照合で止まる（どちらも別起票）
+SCALAR_FIELDS  = ["summary", "purpose", "users", "trigger_screen", "trigger", "project_name"]
 SECTION_SHEETS = {
     "business_flow":    "業務フロー",
     "process_steps":    "処理概要",
@@ -3565,6 +3567,8 @@ def main():
     data["version"] = current_version
     if not data.get("date"):
         data["date"] = today
+    if prev_data and not data.get("project_name"):
+        data["project_name"] = prev_data.get("project_name", "")
 
     # 第2ゲート: JSONフィールド差分ゼロならExcel再生成スキップ
     diffs = _compute_diffs(prev_data, data)
@@ -3584,6 +3588,7 @@ def main():
         is_initial=is_initial,
         section_sheet_map=SECTION_SHEETS,
         scalar_sheet="概要",
+        scalar_sheet_by_field={"project_name": "改版履歴"},
     )
     history = history + new_entries
 

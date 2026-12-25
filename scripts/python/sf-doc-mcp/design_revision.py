@@ -80,11 +80,13 @@ def build_entries(current_version: str, diffs: dict, author: str,
                   today: str, start_no: int, is_major: bool,
                   is_initial: bool,
                   section_sheet_map: dict[str, str],
-                  scalar_sheet: str = "処理概要") -> list[dict]:
+                  scalar_sheet: str = "処理概要",
+                  scalar_sheet_by_field: dict[str, str] | None = None) -> list[dict]:
     """改版履歴エントリを構築する。
     section_sheet_map: セクションキー → 改版履歴に書く「変更箇所」表示名
                        例: {"items": "画面項目定義", "steps": "処理内容"}
     scalar_sheet: スカラー変更の時の変更箇所表示名
+    scalar_sheet_by_field: scalar_sheet と別のシートに書くスカラーの、フィールド → 変更箇所表示名
     戻り値: [{項番, 版数, 変更箇所, 変更内容, 変更理由, 変更日, 変更者, 備考}]
     """
     if is_initial:
@@ -104,7 +106,7 @@ def build_entries(current_version: str, diffs: dict, author: str,
     # 変更箇所を集約（シート名のセット）
     areas: set[str] = set()
     for s in diffs.get("scalars", []):
-        areas.add(scalar_sheet)
+        areas.add((scalar_sheet_by_field or {}).get(s["field"], scalar_sheet))
     for sec_key, sec_diff in (diffs.get("lists") or {}).items():
         if any([sec_diff.get("added"), sec_diff.get("removed"), sec_diff.get("modified")]):
             areas.add(section_sheet_map.get(sec_key, sec_key))

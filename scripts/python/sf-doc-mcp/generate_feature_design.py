@@ -471,7 +471,9 @@ def fill_params(ws, data, changed_input_keys: set = None,
             r += 1
 
 
-SCALAR_FIELDS   = ["purpose", "overview", "prerequisites", "trigger"]
+# 機能名・API 名（name / api_name）は入れていない（system_name はテンプレートで常に空）。名前・プロジェクト名だけを変えた再生成は、
+# Phase 0.7 のハッシュ照合（ソースだけを見る）で止まる（別起票）
+SCALAR_FIELDS   = ["purpose", "overview", "prerequisites", "trigger", "project_name"]
 SECTION_SHEETS  = {"steps": "処理内容",
                    "input_params": "パラメータ定義",
                    "output_params": "パラメータ定義"}
@@ -587,6 +589,8 @@ def main():
         print(f"新規作成モード: v{current_version}")
 
     data["version"] = current_version
+    if prev_data and not data.get("project_name"):
+        data["project_name"] = prev_data.get("project_name", "")
 
     diffs = _compute_diffs(prev_data, data)
     if prev_meta and not is_major and not dr.has_any_diff(diffs):

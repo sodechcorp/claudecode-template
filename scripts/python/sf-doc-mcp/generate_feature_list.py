@@ -181,7 +181,7 @@ def has_any_diff(diffs: dict) -> bool:
 
 def build_revision_entries(current_version: str, diffs: dict, author: str,
                            today: str, start_no: int, is_major: bool,
-                           is_initial: bool) -> list[dict]:
+                           is_initial: bool, project_name_changed: bool = False) -> list[dict]:
     """改版履歴エントリを1行に集約して構築する。"""
     if is_initial:
         return [{
@@ -207,6 +207,9 @@ def build_revision_entries(current_version: str, diffs: dict, author: str,
     if diffs["added"]:    parts.append(f"追加{len(diffs['added'])}件")
     if diffs["removed"]:  parts.append(f"削除{len(diffs['removed'])}件")
     if diffs["modified"]: parts.append(f"変更{len(diffs['modified'])}件")
+    if project_name_changed:
+        types.add("サマリー")
+        parts.insert(0, "プロジェクト名変更")
 
     return [{
         "項番":     start_no,
@@ -425,6 +428,8 @@ def main():
         history         = [] if is_major else prev_meta.get("history", [])
         old_features    = prev_meta.get("features", [])
         is_initial      = False
+        # --project-name を省いたときは前回の値を引き継ぐ（空で上書きしない）
+        args.project_name = args.project_name or prev_meta.get("project_name", "")
         if forced_major:
             print(f"メジャー昇格モード（履歴リセット）: {prev_meta.get('version', '?')} → {current_version}")
         else:
@@ -494,7 +499,10 @@ def main():
     else:
         diffs = compare_features(old_features, features, include_overview=args.update_overview)
 
-    if prev_meta and not is_major and not has_any_diff(diffs):
+    # 改版履歴・サマリーに書くプロジェクト名も、変わったら差分ありにする
+    project_name_changed = bool(prev_meta) and args.project_name != prev_meta.get("project_name", "")
+
+    if prev_meta and not is_major and not has_any_diff(diffs) and not project_name_changed:
         if not args.force:
             print("差分なし: 既存ファイルと一致しているため更新をスキップしました")
             sys.exit(0)
@@ -508,6 +516,7 @@ def main():
         new_entries = build_revision_entries(
             current_version, diffs, args.author, today,
             start_no=last_no + 1, is_major=is_major, is_initial=is_initial,
+            project_name_changed=project_name_changed,
         )
     history = history + new_entries
 
@@ -580,7 +589,8 @@ def main():
 
     wb.save(out_path)
     print(f"機能一覧生成完了: v{current_version} → {out_path}")
-    print(f"  差分: 追加{len(diffs['added'])} / 削除{len(diffs['removed'])} / 変更{len(diffs['modified'])}")
+    print(f"  差分: 追加{len(diffs['added'])} / 削除{len(diffs['removed'])} / 変更{len(diffs['modified'])}"
+          + (" / プロジェクト名変更" if project_name_changed else ""))
     print(f"  シート: {wb.sheetnames}")
 
 
