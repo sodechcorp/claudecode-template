@@ -33,6 +33,8 @@
 
 > 検出方法列: 行を書いた経路の印を1つ書く。backlog-releaser Step 3.6 の手順（backlog.md §中断時の知見還流・phase2-inquiry-mode.md で本体が同じ手順を行うときも）で discussion-log.md から抽出したものは `[discussion-log]`、discussion-log.md が無いときのフォールバック（approach-plan.md / test-report.md の Grep）で抽出したものは `[fallback]`、sf-analyst-cat6・cat6-global は `[keyword]` / `[llm]`、それ以外で手で書く行（CLAUDE.md「コード変更なしの知見」など。global-pitfalls.md に手で足す行も）は `[manual]`。見つけ方・確かめ方の文はこの列に書かない（要るなら対処・回避策の欄に）。
 
+> ファイルが無ければ、[file-templates.md](../sf-analyst-cat1/file-templates.md) §docs/knowledge/pitfalls.md の「ファイル形式」の見出しと表の見出し行・区切り行（6列）で作ってから追記する。既にある表の見出し行が5列（検出方法の列が無い旧雛形）なら、追記の前に見出し行と区切り行だけを同じ6列の2行に置き換える（区切り行が見出し行より上にあるときは、元の区切り行を消し、見出し行の位置に6列の見出し行と区切り行を続けて置く。データ行は変えない。5列の見出しのままだと6セル目が表示で捨てられる）。アーカイブ先（`pitfalls-archive.md`）へ行を移すときも、移し先の見出しが5列なら同じく直す。
+
 **verify-*.md / answer-scope-spec.md 追加ルール記入欄への追記フォーマット**:
 
 ```
