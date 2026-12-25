@@ -125,7 +125,7 @@ Sandbox 判定が失敗（接続切れ・alias 未設定）した場合は操作
 
 ### 2a. Sandbox の場合
 
-2. の dry-run と 4. のデプロイは Bash の timeout 600000 で実行し、時間切れのときは [sf-deploy-wait.md](../templates/backlog/_partials/sf-deploy-wait.md) で結果を取る（4. は `Succeeded` を確かめてから `.sandbox-deployed` を書く）。
+2. の dry-run と 4. のデプロイは Bash の timeout 600000 で実行し、時間切れのときは [sf-deploy-wait.md](../templates/backlog/_partials/sf-deploy-wait.md) で結果を取る（4. は `Succeeded` を確かめてから、4. の `&& { … }` の中〔`.sandbox-deployed` の記録と release-issue.md の退避〕を行う）。
 
 1. デプロイ対象を一覧化する。base コミットの決定手順は [deploy-manifest-base.md](../templates/backlog/_partials/deploy-manifest-base.md) を参照（Phase 4 は標準フローでコミットしない設計のため実装変更が未コミットの作業ツリーに残る点・option-progressive-commits 採用時は複数コミットに分かれる点の両方を取り逃さない base 決定ロジック）
    - **上記いずれも差分が空の場合**（`force-app/` が `.gitignore` 対象のテンプレート既定構成では常にこちら。`force-app/` を Git 管理に含める非標準プロジェクトで差分が空のときも同じ）: `implementation-plan.md`（Step 0d で取得済み・再 Read しない）の「## 関連コンポーネント一覧（変更対象ファイル）」をデプロイ対象一覧として採用する（Step 2a-5 で対象レコード特定に使う情報源と同一）。同表はファイル名のみでフォルダパスを含まないため、報告書にパスを記載したい場合のみ `Glob 'force-app/**/{ファイル名}'` で補完する（同名衝突等でパスを一意に特定できない場合はファイル名のみ記載しパス欄を省略してよい）。**この一覧は報告・2a-5 の確認対象の特定・Step 4.6 の catalog/design 更新確認用であり、デプロイ本体（4. の `sf project deploy start --source-dir force-app`）は常に force-app 全体を対象とするため、一覧の精度不足がデプロイ内容に影響することはない**。`Glob` での全量フォールバックは行わない
@@ -149,9 +149,10 @@ Sandbox 判定が失敗（接続切れ・alias 未設定）した場合は操作
    - **dry-run が FAIL した場合**: デプロイは行わず中断する。dry-run 結果（変更コンポーネント一覧・エラー内容）をテキストで提示し、「dry-run FAIL のためデプロイを中断しました。Phase 4 に戻って修正しますか？」と確認する（これは業務判断ではなく壊れの報告のため、実質 Phase 4 差し戻し一択だが、修正方針をこの場でユーザーと相談したいケースを考慮しテキストで一言添える）
 
    **例外（/test 自動修正・確認なしデプロイ）**: `auto_fix_mode: true` かつ `redeploy_no_confirm: true` が指定されている場合、直前の F-2 Step 2（backlog-tester）で現 force-app に対する dry-run PASS が保証されている（PASS 以外なら F-2 Step 3 は起動されない）。この保証を根拠に上記スキップ判定を**必ず適用**し、`find` の出力が無変更なら再 dry-run を省略して確認省略で 4 へ直接進む。`find` が変更を検知した場合のみ dry-run を実行し 0 errors を確認してから 4 へ進む（**通常の「dry-run を実行した場合」と異なり、この例外では diff があってもテキスト確認は取らない**）。dry-run FAIL 時はデプロイせず、確認もせずに「dry-run FAIL のため自動デプロイを中断しました」とエラー内容を返して止まる。
-4. デプロイ実行（成功したらデプロイの記録 `.sandbox-deployed` を書く。`/test` Phase A・F-2 が、これより後に force-app が変わっていないかを見る）:
+4. デプロイ実行（成功したらデプロイの記録 `.sandbox-deployed` を書く。`/test` Phase A・F-2 が、これより後に force-app が変わっていないかを見る。`docs/logs/{issueID}/release-issue.md` があれば、下の 5. のループ上限チェックと同じ番号の付け方で `release-issue.R{N}.md` へ退避する〔デプロイが通ったので、/backlog の再開で今の差し戻しとして読ませない。挙動不良は /test で確かめる。回数は R の最大回次で数えるので変わらない〕）:
    ```bash
-   CI=true sf project deploy start --source-dir force-app --target-org "$SF_ALIAS" --wait 9 && { echo "$(date '+%Y-%m-%d %H:%M') $SF_ALIAS" > "{project_dir}/docs/logs/{issueID}/.sandbox-deployed" || echo "[WARN] デプロイの記録（.sandbox-deployed）を書けませんでした。次の /test で WARN になり自動修正しません"; }
+   CI=true sf project deploy start --source-dir force-app --target-org "$SF_ALIAS" --wait 9 && { echo "$(date '+%Y-%m-%d %H:%M') $SF_ALIAS" > "{project_dir}/docs/logs/{issueID}/.sandbox-deployed" || echo "[WARN] デプロイの記録（.sandbox-deployed）を書けませんでした。次の /test で WARN になり自動修正しません"
+     L="{project_dir}/docs/logs/{issueID}"; if [ -f "$L/release-issue.md" ]; then N=$(ls "$L"/release-issue.R*.md 2>/dev/null | sed -E 's/.*\.R([0-9]+)\.md$/\1/' | sort -n | tail -1); mv "$L/release-issue.md" "$L/release-issue.R$(( ${N:-0} + 1 )).md" || echo "[WARN] release-issue.md を退避できませんでした（デプロイは成功）"; fi; }
    ```
 5. デプロイ後の確認:
 
