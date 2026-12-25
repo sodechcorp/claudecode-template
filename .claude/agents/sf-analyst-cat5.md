@@ -141,7 +141,7 @@ ls force-app/main/default/pages/ 2>/dev/null
 - **Apexクラス**: `docs/.sf/_apex_skeletons.json` の該当クラスエントリ（キー=クラス名）の `steps[]` を走査し、`steps[].object_ref.text`（対象オブジェクト名）および `steps[].sub_steps[]`（`title='SOQL'` または `'DML'`）の `detail`（SOQL/DML 内容）から operated_objects を抽出する。キャッシュまたは該当エントリがない場合のみ `.cls` ファイルを直接 Read する
 - **Flow**: `docs/.sf/_flow_index.json` の該当フローエントリから `objects` を読む。キャッシュまたは該当エントリがない場合のみ `flow-meta.xml` を Read する
 - **LWC**: `docs/.sf/_lwc_skeletons.json` の該当コンポーネントエントリの `_parser_meta.apex_imports`（呼び出す Apex クラス.メソッド名）から、その Apex の operated_objects を辿る。キャッシュまたは該当エントリがない場合と、スケルトンに含まれない `@salesforce/schema` のような直接 SObject 参照が必要な場合は `.js` を直接 Read する
-- **Aura**: `{name}.cmp`（無ければ `{name}.app`）の `controller="…"` の Apex クラスの operated_objects を辿る（Apexクラスと同じ方法）。どちらも無いイベント等は `operated_objects: []` で FG-CMN（共通基盤）に入れる（要確認にしない）
+- **Aura**: `{name}.cmp`（無ければ `{name}.app`）の `controller="…"` の Apex クラスの operated_objects を辿る（Apexクラスと同じ方法）。`controller` が無い（.cmp・.app も無いイベント等を含む）、または辿った Apex から operated_objects が取れない子の部品・イベント等は `operated_objects: []` とし、Step 3 の規則5・6で割り当てる（要確認にしない）
 - **Visualforce**: `.page` の `<apex:page>` の `standardController` のオブジェクトと、`controller`・`extensions` の Apex クラスの operated_objects（名前空間付きのクラス `ns.Class` はパッケージのもので force-app にソースが無いので辿らない）
 
 - **組織の地図での補い**（地図があれば）: プロジェクトのルートで `python scripts/python/sf-lineage/lineage.py uses <部品...>`（クラス名・フロー名・`LWC:名前`・`Aura:名前`・`VF:名前`。複数まとめて渡せる）の「読むオブジェクト」「書き込むオブジェクト」「保存で動く対象」と、項目（`Obj.Field`）のオブジェクトを operated_objects の候補に足す（LWC の `@salesforce/schema` の項目も出る）。上のスケルトンは1段だけなので、「呼ぶ・埋め込む部品」に出た Apex（Service・Selector 等）も同じく `uses` で辿り、その操作オブジェクトを補う（多くの部品から呼ばれる共通のユーティリティの分は、割り当て先が広がるので足さない）。地図は候補なので、足すオブジェクトは `.lineage/refs.jsonl` の file・line でソースを確かめる（[option-lineage-map.md](../templates/backlog/options/option-lineage-map.md)）
@@ -162,7 +162,8 @@ ls force-app/main/default/pages/ 2>/dev/null
 | 2 | **設計書の関連UC参照**: `docs/design/` 配下の設計書の「関連UC」フィールドが存在する場合はそれを優先 |
 | 3 | **全operated_objectsが1UCのrelated_objectsに含まれる**: 1対1マッチ → そのUCのFGへ |
 | 4 | **主要オブジェクト優先**: 複数UCにまたがる → 最もマッチ数が多いUCを primary、残りは `related_fgs` に列挙 |
-| 5 | **対応なし**: どのUCにも対応付けられない → `FG-CMN（共通基盤）` に割り当て（孤立コンポーネント候補として記録） |
+| 5 | **操作オブジェクトが取れない子の画面部品**: `operated_objects` が空の LWC・Aura（Apex を呼ばない、または呼ぶ Apex から取れないもの。`@salesforce/schema`・地図の補いで取れたものは含まない。Step 2 の「コード読み取り失敗時のフォールバック」で仮置きしたものは除く。空のものには規則3・4を当てない）で、親の部品に埋め込まれる・開かれるもの → 親の部品の FG へ。親は、部品フォルダ直下の .html・.js・.cmp・.app と flows の .flow-meta.xml（`__tests__` は除く）を親の種類ごとの形で Grep して確かめる: 親が LWC なら `<c-{名前のケバブケース}` と `from 'c/{名前}'`（二重引用符も）、親が Aura なら（子が LWC でも）`<c:{名前}`、画面フローなら `<extensionName>c:{名前}</extensionName>`（`c__{名前}` も）（タグの名前の直後が英数字・`_`・`-` のもの〔別の部品〕は除く。直後が改行のものも含める）。組織の地図があれば `lineage.py who LWC:{名前}`〔Aura も `LWC:` で書く〕の「処理」区分の1段目を候補にする（2段目は親の親なので使わない）。親に数えるのは LWC・Aura・フローだけ（VF・アクション・Lightning ページ・タブは数えない）。親それぞれの FG を同じ規則で先に決め（親も規則5なら上へ同じ手順）、親たちの FG が1つならその FG、2つ以上なら規則6へ。Step 4・5 で親の FG が変わったら子も合わせる |
+| 6 | **対応なし**: どのUCにも対応付けられない、または規則5で親の FG が1つに決まらない → `FG-CMN（共通基盤）` に割り当て（孤立コンポーネント候補として記録） |
 
 #### Step 4: FGを確定する
 
