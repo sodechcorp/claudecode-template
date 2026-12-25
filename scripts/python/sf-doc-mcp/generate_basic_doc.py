@@ -191,6 +191,12 @@ def _section_text(text: str, headings) -> str:
     return ""
 
 
+def _is_table_sep(line: str) -> bool:
+    """Markdown の表の区切り行（`|---|:--:|`）か。表の見出し行は「次の行が区切り行」の行"""
+    s = line.strip()
+    return s.startswith("|") and "-" in s and all(re.fullmatch(r'[-:\s]*', c) for c in s.strip("|").split("|"))
+
+
 def _parse_stakeholder_table(sec: str) -> list[dict]:
     """ステークホルダー表を柔軟にパースする。
     - ヘッダ行検出: `役割`/`氏名`/`担当`/`会社`/`組織`/`メンバー`/`ベンダー` のいずれかを含む行
@@ -200,7 +206,8 @@ def _parse_stakeholder_table(sec: str) -> list[dict]:
     rows: list[dict] = []
     header_found = False
     header_kw = ("役割", "氏名", "担当", "会社", "組織", "メンバー", "ベンダー", "名前", "所属")
-    for line in sec.splitlines():
+    lines = sec.splitlines()
+    for i, line in enumerate(lines):
         stripped = line.strip()
         if not stripped.startswith("|"):
             continue
@@ -209,6 +216,9 @@ def _parse_stakeholder_table(sec: str) -> list[dict]:
             continue
         # 区切り行（`|---|---|`）はスキップ
         if all(re.fullmatch(r'[-:\s]+', c) for c in cols if c):
+            continue
+        # 2つ目以降の表の見出し行（次の行が区切り行）もデータにしない
+        if header_found and _is_table_sep(lines[i + 1] if i + 1 < len(lines) else ""):
             continue
         if not header_found:
             if any(kw in c for c in cols for kw in header_kw):
@@ -232,43 +242,31 @@ def parse_org(path: Path) -> dict:
     t = path.read_text(encoding="utf-8")
 
     # 用語集
-    # ヘッダー行を先にスキャンして列構成を検出する（2列: biz|desc, 3列: biz|sf|desc）
+    # 表の見出し行（次の行が区切り行）ごとに列の役割を決め直す。1列目が用語、
+    # 見出しに SF 名の語がある列が SF 名、残りの列（空・「—」を除く）を「／」でつないで説明にする
     glossary = []
     sec = _section_text(t, ["用語集", "Glossary"])
-    _SF_HDR_WORDS = {"sf対応", "sf名称", "api名", "salesforce", "オブジェクト", "項目名", "対応項目"}
-    _DESC_HDR_WORDS = {"説明", "補足", "備考", "description", "内容", "詳細"}
-    biz_col, sf_col, desc_col = 0, 1, 2  # デフォルト: 3列想定
-    _header_detected = False
-    for line in sec.splitlines():
-        if not line.strip().startswith("|"):
+    _SF_HDR_WORDS = {"sf対応", "sf名称", "api名", "api 名", "salesforce", "オブジェクト", "項目名", "対応項目"}
+    sec_lines = [ln.strip() for ln in sec.splitlines()]
+    sf_col = None  # None: 見出しの無い表（3列以上は 業務語｜SF名｜説明 とみなす）
+    for i, line in enumerate(sec_lines):
+        if not line.startswith("|"):
             continue
-        cols = [c.strip() for c in line.strip().strip("|").split("|")]
-        if not cols or not cols[0]:
+        cols = [c.strip() for c in line.strip("|").split("|")]
+        if _is_table_sep(line):
             continue
-        cols_lower = [c.lower() for c in cols]
-        # 区切り行（`| --- |` 等）はスキップ
-        if all(re.fullmatch(r'[-:\s]*', c) for c in cols):
+        if _is_table_sep(sec_lines[i + 1] if i + 1 < len(sec_lines) else ""):
+            # 2列の表は2列目を説明にする（SF 名の語を含む見出しでも、ほかに説明の列が無い）
+            low = [c.lower() for c in cols]
+            sf_col = next((j for j in range(1, len(low)) if any(w in low[j] for w in _SF_HDR_WORDS)), -1) \
+                if len(cols) >= 3 else -1
             continue
-        # ヘッダー行を検出（"業務用語"/"用語" 等が最初の列にある行）
-        if not _header_detected and cols[0] in ("業務用語", "用語", "Term", "term"):
-            _header_detected = True
-            if len(cols) == 2:
-                # 2列構成: biz | desc（SF対応列なし）
-                sf_col, desc_col = -1, 1
-            elif len(cols) >= 3:
-                # 3列構成: 2列目が SF対応かどうかをヘッダーラベルで判定
-                is_sf_col1 = any(w in cols_lower[1] for w in _SF_HDR_WORDS)
-                is_desc_col1 = any(w in cols_lower[1] for w in _DESC_HDR_WORDS)
-                if is_desc_col1 and not is_sf_col1:
-                    sf_col, desc_col = -1, 1
-                else:
-                    sf_col, desc_col = 1, 2
+        if len(cols) < 2 or not cols[0]:
             continue
-        # データ行
-        if len(cols) >= 2 and cols[0] and not re.fullmatch(r'[-:\s]+', cols[0]):
-            sf_val = cols[sf_col] if sf_col >= 0 and sf_col < len(cols) else ""
-            desc_val = cols[desc_col] if desc_col < len(cols) else ""
-            glossary.append({"biz": cols[0], "sf": sf_val, "desc": desc_val})
+        sc = (1 if len(cols) >= 3 else -1) if sf_col is None else sf_col
+        sf_val = cols[sc] if 0 <= sc < len(cols) else ""
+        desc_val = "／".join(c for j, c in enumerate(cols[1:], 1) if j != sc and c and c not in ("—", "-", "－"))
+        glossary.append({"biz": cols[0], "sf": sf_val, "desc": desc_val})
 
     # 体制（セクション名の候補を横断探索）
     stakeholders: list[dict] = []
@@ -337,9 +335,12 @@ def _extract_list_items(sec: str) -> list[str]:
     """表行（最初の列）または箇条書き（-*・）から項目を抽出する。"""
     items: list[str] = []
     _SKIP = {"スコープ項目", "スコープ", "項目", "---", ""}
-    for line in sec.splitlines():
+    lines = sec.splitlines()
+    for i, line in enumerate(lines):
         stripped = line.strip()
         if stripped.startswith("|"):
+            if _is_table_sep(lines[i + 1] if i + 1 < len(lines) else ""):
+                continue  # 表の見出し行（次の行が区切り行）
             cols = [c.strip() for c in stripped.strip("|").split("|")]
             if len(cols) >= 2 and cols[0] and cols[0] not in _SKIP \
                     and not re.fullmatch(r'[-:\s]+', cols[0]):
