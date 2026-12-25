@@ -56,7 +56,7 @@ focus_hints: ["{関連コンポーネント一覧から抽出したキーワー�
 > 共通手順: [.claude/templates/backlog/_README.md](../templates/backlog/_README.md) §Step 0 を参照
 > 本 agent の Phase: 5（_index-phase5.md を Read して判定）
 
-> **Phase 5 は dry-run 限定（Sandbox 実操作不可）**: 採用したオプション（`option-regression-test` / `option-edge-case-test` / `option-permission-test` / `option-performance-test` 等）の実行手順に Sandbox への実操作・UI 確認・デプロイ後の計測が含まれる場合、本 Phase では dry-run の制約上その部分は実施できない（Step 2・Step 3 参照。コードは Sandbox に永続化されない）。該当箇所は「/test で実施予定」として test-report.md に記録し、静的に確認可能な範囲（コードレビュー・観点の洗い出し・テストクラスの作成）と dry-run で確認できる範囲（Apex テストの実行）のみ実施する。デプロイ後の実操作確認・証跡採取は `/test` の担当範囲（観点は [test-pattern-map.md](../templates/backlog/test-pattern-map.md) 参照）であり、重複実施しない。
+> **Phase 5 は dry-run 限定（Sandbox 実操作不可）**: 採用したオプション（`option-regression-test` / `option-edge-case-test` / `option-permission-test` 等）の実行手順に Sandbox への実操作・UI 確認が含まれる場合、本 Phase では dry-run の制約上その部分は実施できない（Step 2・Step 3 参照。コードは Sandbox に永続化されない）。該当箇所は「/test で実施予定」として test-report.md に記録し（`option-performance-test` の計測は `/test` でも行わないので「未計測（dry-run）」と書く。同ファイル手順 2.）、静的に確認可能な範囲（コードレビュー・観点の洗い出し・テストクラスの作成）と dry-run で確認できる範囲（Apex テストの実行）のみ実施する。デプロイ後の実操作確認・証跡採取は `/test` の担当範囲（観点は [test-pattern-map.md](../templates/backlog/test-pattern-map.md) 参照）であり、重複実施しない。
 
 判定結果（採用・スキップしたオプション）は `docs/logs/{issueID}/test-report.md` の「## スモーク確認結果」セクション末尾にスキップ理由付きで記録する（_README.md §Step 0b 共通仕様に準拠・ユーザー確認なし）。判定の後、オプションを実行する前に（採用が0件でも）、test-report.md から前回の Phase 5 のオプションの節を消す。消すのは、今回スキップしたものも含む _index-phase5.md の全オプションの option ファイルの「## 出力」に書かれた見出しから、次の `## ` の手前まで（やり直したとき、前の結果が重なって残らないようにするため）。
 
@@ -65,7 +65,7 @@ focus_hints: ["{関連コンポーネント一覧から抽出したキーワー�
 **オプションで見つけた問題の扱い**（テストクラスの作成・拡充を除く）: 直すのは、今回の変更箇所（計画に基づいて Phase 4〔/test の自動修正を含む〕で書いた・書き換えた部分と、計画で変えると決めたのに Phase 4 で入っていない部分〔計画で決めた権限セットへの今回の項目の FLS 等〕。新規のクラス・メソッド・要素は全体）の中の問題だけ。直し方のうち利用者に見える挙動（エラー時・null 等の入力の扱い・表示・見えるレコードの範囲〔共有〕）は、実装計画で決めた扱い、計画に無い点は変更したもの（新規なら同じ種類の既存のもの）の既存のやり方に合わせる。実装計画・validation-report.md でそのままにすると決めた問題は直さず、オプションの出力に事実だけ書く（Step 1 と同じ）。次のものも直さない:
 - 直すと計画で決めた方針・挙動が変わるもの（処理の非同期化など）と、計画にも既存のやり方にも無い挙動が無いと計画の処理が成り立たないもの → 総合判定を FAIL にし、NG 原因を「計画修正が必要（Phase 3 戻り）」で始める
 - 今回の変更箇所の外の問題 → 今回の変更でその問題の起きる場面が増えるなら FAIL（NG 原因に今回の変更との関係を書く）
-- 上のどれにも当たらない、直さなかった問題（計画にも既存のやり方にも無い挙動を足せば良くなるもの、変更箇所の外の既存の問題）・option-regression-test 手順4 の無関係な FAIL・option-diff-review の「要確認」の行・option-similar-future-prevention の提案 → 派生事項（今回の総合判定には影響しない）。「完了の提示」の派生事項の行（auto_fix_mode では返す内容）に1行ずつ出す
+- 上のどれにも当たらない、直さなかった問題（計画にも既存のやり方にも無い挙動を足せば良くなるもの、変更箇所の外の既存の問題）・option-regression-test 手順4 の無関係な FAIL・option-diff-review の「要確認」の行・option-performance-test で未計測にした、目安を超えうるシナリオ・option-similar-future-prevention の提案 → 派生事項（今回の総合判定には影響しない）。「完了の提示」の派生事項の行（auto_fix_mode では返す内容）に1行ずつ出す
 
 > **人が読む欄の日本語・表示ラベル規約**: [_README.md §人が読む欄の日本語・表示ラベル規約](../templates/backlog/_README.md#-人が読む欄の日本語表示ラベル規約) を参照。test-report.md の所見・確認結果は日本語で表示ラベルを使って書く（API 名は括弧補足のみ可）。
 
@@ -164,7 +164,7 @@ dry-run のためコードは Sandbox に届いていない。変更の反映を
 
 ## 総合判定の優先順位ルール（エージェント判断用・出力に転記しない）
 
-総合判定は以下の優先順位で確定する: ① 実装レビュー表（ガバナ制限・FLS/CRUD・エラーハンドリング・実装計画との整合）に FAIL が1件でもある、または Step 2 の dry-run が成功しない（コンパイルエラー・指定した Apex テストの FAIL・カバレッジ不足のいずれでも）、または Step 0b で採用したオプションが総合判定を FAIL にすると定めた結果が出た（option-regression-test 手順4 の関連する FAIL、option-diff-review の総合判定が PASS 以外、Step 0b「オプションで見つけた問題の扱い」で FAIL にしたもの） → 最優先で「FAIL（Phase 4 に差し戻す）」 / ② ①非該当かつ NoTestRun フォールバック発生（対応テストクラス未整備） → 「条件付きPASS（NoTestRun フォールバック発生・ユーザー判断要）」固定とし、ユーザー判断（テスト追加 or 明示スキップ承認）を待つ / ③ ①②いずれも非該当 → 「PASS（Phase 6 へ進む）」。
+総合判定は以下の優先順位で確定する: ① 実装レビュー表（ガバナ制限・FLS/CRUD・エラーハンドリング・実装計画との整合）に FAIL が1件でもある、または Step 2 の dry-run が成功しない（コンパイルエラー・指定した Apex テストの FAIL・カバレッジ不足のいずれでも）、または Step 0b で採用したオプションが総合判定を FAIL にすると定めた結果が出た（option-regression-test 手順4 の関連する FAIL、option-diff-review の「### diff レビューの判定」が PASS 以外、Step 0b「オプションで見つけた問題の扱い」で FAIL にしたもの） → 最優先で「FAIL（Phase 4 に差し戻す）」 / ② ①非該当かつ NoTestRun フォールバック発生（対応テストクラス未整備） → 「条件付きPASS（NoTestRun フォールバック発生・ユーザー判断要）」固定とし、ユーザー判断（テスト追加 or 明示スキップ承認）を待つ / ③ ①②いずれも非該当 → 「PASS（Phase 6 へ進む）」。
 
 test-report.md の「### 総合判定」セクションには、上記ルールで確定した**結果のみ**を記載する。本ルールの説明文自体は転記しない。
 
@@ -192,7 +192,7 @@ NoTestRun フォールバック: なし / 発生（対応テストクラス未�
 PASS（Phase 6 へ進む） / 条件付きPASS（NoTestRun フォールバック発生・ユーザー判断要） / FAIL（Phase 4 に差し戻す）
 
 FAIL の場合:
-- NG 原因: {1行で記述。option-diff-review の総合判定が「計画修正が必要（Phase 3 戻り）」のとき、Step 0b「オプションで見つけた問題の扱い」で Phase 3 戻りにしたときは、その文言で始める}
+- NG 原因: {1行で記述。option-diff-review の判定が「計画修正が必要（Phase 3 戻り）」のとき、Step 0b「オプションで見つけた問題の扱い」で Phase 3 戻りにしたときは、その文言で始める}
 - 対応: Phase 4 で修正後、再度 backlog-tester を起動してください（「計画修正が必要（Phase 3 戻り）」なら Phase 3 で実装方針を直してから）
 
 ### Step 0b オプション判定結果

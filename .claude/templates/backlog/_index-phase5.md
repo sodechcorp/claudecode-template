@@ -6,6 +6,12 @@ backlog-tester が Phase 5 の Step 0b で参照する判定情報。
 
 ---
 
+## 実行順序の依存関係
+
+`option-diff-review` は、採用した他のオプションを全て実行した後に最後に実行する（force-app を変えるオプションの修正を diff に含め、implementation-summary.md の「（Phase 5・option-{name}）」で計画外変更と見分けるため。force-app を変えたオプションの implementation-summary.md の行は、option-diff-review の前に書き終える）。その他のオプションは任意順序。
+
+---
+
 ```yaml
 options:
 
