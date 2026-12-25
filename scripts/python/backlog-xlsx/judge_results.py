@@ -404,6 +404,15 @@ def _expects_no_error(kiki: str) -> bool:
                              re.sub(r"[\s。．.]", "", kiki)))
 
 
+def _no_error_only_pending() -> dict:
+    """期待結果が例外なし系の判定語だけ（_expects_no_error）で、匿名 Apex の証跡として判定できなかった証跡の AI 判定。
+    判定語そのものを証跡の中で探すと、含むは偽 NG（ng_type 空で Phase F-2 の自動修正に回る）、含まないは偽 OK になる"""
+    return _ai_pending("期待結果が例外なし系の判定語だけで、この証跡（画面の DOM・SOQL・匿名 Apex の印の無い出力）には照らす値が"
+                       "ありません。例外・エラーが起きていないかを証跡から判定してください（複合種別の TC は、期待結果を"
+                       " `UI:… / AnonApex:例外なし` のように種別ごとに書き分けると機械判定できる）",
+                       "AI判定待ち（例外なしの期待結果・照らす値なし）")
+
+
 def _split_apex_evidence(content: str) -> tuple:
     """anon_apex_runner.py の証跡を（実行コード, System.debug 出力, 最後の回の System.debug 出力）に分ける
     （auto-evidence-runner 3-3b で末尾に足した2回目の分も含む）。観点・実行コードに書かれた文字列を debug 出力と
@@ -559,6 +568,8 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
                 ok = m_verdict.group(1) == "OK"
                 m_reason = re.search(r"^判定\s*:.+?[-—]\s*(.+)$", snap, re.MULTILINE)
                 reason = m_reason.group(1).strip() if m_reason else ""
+                if ok and _expects_no_error(kiki):
+                    return _no_error_only_pending()
                 # F-5: 期待結果がある場合は「実際の値:」セクション内で追加照合（採取側OK行を盲信しない）
                 if ok and kiki:
                     m_snap_section = re.search(r"実際の値\s*[:：](.+?)(?=判定\s*[:：]|\Z)", snap, re.DOTALL)
@@ -567,6 +578,8 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
                         reason = f"採取側はOKとしているが期待値「{kiki[:30]}」が「実際の値:」セクションに見つかりません"
                 actual_str = f"画面表示{'OK' if ok else 'NG'}（DOM照合済）" + (" — " + reason[:40] if reason else "")
                 return {"ok": ok, "actual": actual_str, "reason": "" if ok else reason}
+            if _expects_no_error(kiki):
+                return _no_error_only_pending()
             # F-2/F-3: kiki による DOM 照合（「実際の値:」セクション優先スコープ）
             if kiki or "含まない" in judge_method or "非表示" in judge_method or "なし確認" in judge_method:
                 m_snap_section = re.search(r"実際の値\s*[:：](.+?)(?=判定\s*[:：]|\Z)", snap, re.DOTALL)
@@ -648,6 +661,8 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
         ok = m_verdict.group(1) == "OK"
         m_reason = re.search(r"^判定\s*:.+?—\s*(.+)$", content, re.MULTILINE)
         reason = m_reason.group(1).strip() if m_reason else ""
+        if ok and _expects_no_error(kiki):
+            return _no_error_only_pending()
         # F-5: 期待結果がある場合は「実際の値:」セクション内で追加照合（採取側OK行を盲信しない）
         if ok and kiki:
             m_actual_section = re.search(r"実際の値\s*[:：](.+?)(?=判定\s*[:：]|\Z)", content, re.DOTALL)
@@ -741,6 +756,11 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
                                "例外が起きなかったと言えません。catch した例外が debug 出力に出ていないかを見て判定してください",
                                "AI判定待ち（例外なし・catch あり）")
         return {"ok": True, "actual": "AnonApex 実行成功（例外なし）", "reason": ""}
+
+    # 期待結果が例外なし系の判定語だけなのに、上の匿名 Apex の判定に当たらなかった証跡（画面の DOM・SOQL・匿名 Apex の
+    # 印の無い出力）は、照らす値が無い
+    if _expects_no_error(kiki):
+        return _no_error_only_pending()
 
     # F-3: 否定確認（含まない/非表示/なし確認）: 期待文字列が証跡に存在しないことを確認。
     # 証跡（_result_scope。匿名 Apex の空白ガードは最後の回）自体がほぼ空（=処理が動いていない・結果が採れていない）だと
