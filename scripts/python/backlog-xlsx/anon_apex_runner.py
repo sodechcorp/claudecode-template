@@ -219,6 +219,7 @@ def to_text_evidence(apex_result: dict, out_path: str, label: str = "", no: str 
         lines.append("（debug 出力なし）")
     lines.append("")
 
+    out_path = safe_out_path(out_path)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     Path(out_path).write_text("\n".join(lines), encoding="utf-8")
     print(f"[OK] Apex 証跡を保存: {out_path}")
@@ -254,9 +255,39 @@ def write_failure_evidence(out_path: str, label: str = "", no: str = "", error: 
     lines.append(f"判定: NG — {reason}")
     lines.append("")
 
+    out_path = safe_out_path(out_path)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     Path(out_path).write_text("\n".join(lines), encoding="utf-8")
     print(f"[NG] Apex 実行失敗証跡を保存: {out_path}")
+
+
+# ── 証跡の出力名 ──────────────────────────────────────────────────────────────
+
+# Windows のファイル名に使えない文字（制御文字を含む）。「:」は書けてしまい、手前までの名前の拡張子の無い
+# ファイル（代替データストリーム）になって judge_results.py が .txt として拾えない。ほかは書き込みが OSError になる
+_BAD_NAME_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
+def safe_out_path(out_path: str) -> str:
+    """出力パスのファイル名の部分（ディレクトリは除く）の Windows で使えない文字を _ に置き換える。
+    名前の末尾の空白・ピリオドも除く（Windows が黙って削る）。置き換えが無ければそのまま返す"""
+    name = re.split(r"[\\/]", out_path)[-1]  # os.path.split は「a:b.txt」を a: のドライブと読むので使わない
+    stem, ext = os.path.splitext(name)
+    if _BAD_NAME_CHARS.search(ext):  # 「比率0.5:1」等で .5:1 を拡張子と読んだときは、名前全体を置き換える
+        stem, ext = name, ""
+    new = (_BAD_NAME_CHARS.sub("_", stem).rstrip(" .") + ext).rstrip(" .")
+    return out_path[:len(out_path) - len(name)] + new if new != name else out_path
+
+
+def sanitize_case_outs(cases: list) -> list:
+    """cases の out を safe_out_path で置き換え、置き換えた (no, 元, 後) の一覧を返す"""
+    changed = []
+    for c in cases:
+        new = safe_out_path(c["out"])
+        if new != c["out"]:
+            changed.append((c["no"], c["out"], new))
+            c["out"] = new
+    return changed
 
 
 # ── 一括並列実行（run-batch サブコマンド） ───────────────────────────────────
@@ -381,6 +412,10 @@ def main():
         sys.exit(3)
 
     if args.subcommand == "run":
+        out = safe_out_path(args.out)
+        if out != args.out:
+            print(f"[WARN] 証跡の出力名に Windows で使えない文字があるため置き換えました: {args.out} → {out}")
+        args.out = out
         apex_code = Path(args.apex_file).read_text(encoding="utf-8")
         data = run_anonymous(alias, args.apex_file)
         to_text_evidence(data, args.out, args.label, args.tc_no, apex_code)
@@ -390,10 +425,23 @@ def main():
             cases = json.loads(Path(args.cases_file).read_text(encoding="utf-8"))
             for c in cases:
                 c["no"], c["label"], c["out"]
+                if not isinstance(c["out"], str):
+                    raise TypeError(f"{c['no']} の out が文字列でない")
                 Path(c["apex_file"]).read_text(encoding="utf-8")
         except (OSError, ValueError, TypeError, KeyError) as e:
             print(f"[ERROR] {args.cases_file}（または apex_file）を読み込めません: {type(e).__name__}: {e}", file=sys.stderr)
             sys.exit(2)
+        changed = sanitize_case_outs(cases)
+        if changed:
+            # 後で out を読む手順（3-3b の2回目の追記・判定: 未確認 の追記）が同じ名前を使うよう、cases ファイルも書き換える
+            try:
+                Path(args.cases_file).write_text(json.dumps(cases, ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError as e:
+                print(f"[ERROR] 置き換えた out を {args.cases_file} に書き戻せません: {type(e).__name__}: {e}", file=sys.stderr)
+                sys.exit(2)
+            for no, old, new in changed:
+                print(f"[WARN] {no}: 証跡の出力名に Windows で使えない文字があるため置き換え、{args.cases_file} の out も"
+                      f"書き換えました: {old} → {new}")
         serial_nos = (set(t.strip() for t in args.serial_nos.split(",") if t.strip())
                       if args.serial_nos else set())
         max_workers = 1 if args.serial else args.max_workers
