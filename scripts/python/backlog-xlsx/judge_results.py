@@ -476,7 +476,9 @@ def _self_check_result(content: str, scope: str, apex_code: str, kiki: str, judg
     可能性があるため AI 判定に回す。
     例外の文字列では NG にしない（未処理の例外は anon_apex_runner.py が「判定: NG」の証跡にし、catch した例外が
     期待どおりかは CHECK が比べる。例外を確かめる TC はコードや debug に例外の型名が出る）。全項目一致でも catch が
-    あれば、期待しない例外を catch して確認項目が途中で止まった可能性があるため AI 判定に回す"""
+    あれば、期待しない例外を catch して確認項目が途中で止まった可能性があるため AI 判定に回す。
+    否定の期待結果（「今回作った … 1件、… 0件」）で NG が `アンカー:` の CHECK（出るべきレコード・書き込みの形の
+    出てはいけないレコードの件数）だけなら未実行にする"""
     m_self = re.search(r"NG項目数=(\d+)\s*/\s*(\d+)", scope)
     if not m_self:
         return None
@@ -501,6 +503,17 @@ def _self_check_result(content: str, scope: str, apex_code: str, kiki: str, judg
         return _ai_pending("匿名 Apex の自己検証が0項目でした。期待結果に照らして実行ログを判定してください",
                            "AI判定待ち（自己検証0項目）")
     ng_lines = re.findall(r"CHECK\|([^\n]*\|NG)", scope)
+    # NG がアンカー（否定確認の「今回作った出るべきレコード 1件」と、書き込みの形の「出てはいけないレコードの件数」。
+    # auto-evidence-runner Step 3-1 が `アンカー:` を付ける）だけなら、否定確認は判定できない（前提データが作られていないか
+    # 取り直せていない・メソッドのほかの条件を満たしていない・修正が出るべきレコードまで外している）。画面・SOQL のアンカーが無いときと同じく未実行にし、実装の NG として自動修正に回さない
+    if ng_lines and len(ng_lines) == ng_c and re.search(r"今回作った|(?<!\d)0\s*件", kiki) \
+            and all(re.match(r"\s*アンカー\s*[:：]", x) for x in ng_lines):
+        anchor = re.sub(r"^\s*アンカー\s*[:：]\s*", "", ng_lines[0].split("|")[0])
+        return {"ok": False, "actual": "アンカー未検出のため否定確認は判定不能",
+                "reason": f"アンカー「{anchor[:30]}」が自己検証で見つからず、結果が採れていない疑い"
+                          "（前提データ〔出るべき・出てはいけないレコード〕が作られていないか取り直せていない、"
+                          "メソッドのほかの条件を満たしていない、または修正が出るべきレコードまで外している）",
+                "ng_type": "未実行"}
     detail = ng_lines[0][:80] if ng_lines else f"NG項目数={ng_c}"
     return {"ok": False, "actual": f"AnonApex 自己検証 NG {ng_c}/{total_c}項目",
             "reason": f"期待値と不一致: {detail}"}
@@ -663,11 +676,27 @@ def judge_single_evidence(evidence_path: str, kiki: str, judge_method: str, no: 
         # F-4: 件数デフォルトは完全一致。spec に「以上」と明記した場合のみ >= に緩和
         ok = (act >= exp) if "以上" in judge_method else (exp == act)
         # 匿名 Apex の自己検証の出力（NG項目数=）がある証跡は、件数が合っても下の自己検証で判定する
-        # （debug の件数の行だけで OK にすると、ほかの確認項目の NG を見逃す）
-        if not (ok and re.search(r"NG項目数=\d+\s*/\s*\d+", scope)):
+        # （debug の件数の行だけで OK にすると、ほかの確認項目の NG を見逃す）。合わないときは、期待結果に N件 が
+        # 2つ以上あり（「戻り値のうち 今回作った X 1件、… 0件」等。最初の N件 と debug の件数の行が別の対象のことがある）
+        # 自己検証の確認数（NG項目数= の分母）が N件 の数以上で、N件 の数値がすべて CHECK の「期待=N」に出ているなら
+        # 自己検証で判定する（合っている自己検証を偽 NG にしない）。
+        # それ以外で自己検証が NG でないなら、どちらが正しいか決められないので AI 判定に回す（件数の CHECK を出し忘れた
+        # 自己検証を偽 OK にしない）
+        m_self_tot = re.search(r"NG項目数=\d+\s*/\s*(\d+)", scope)
+        if not m_self_tot:
             actual_str = f"{act} 件"
             reason = "" if ok else f"期待 {exp} 件 / 実際 {act} 件"
             return {"ok": ok, "actual": actual_str, "reason": reason}
+        nums = re.findall(r"(\d+)\s*件", kiki)
+        chk_exp = re.findall(r"CHECK\|[^|\n]*\|\s*期待\s*=\s*(\d+)\s*件?\s*\|", scope)
+        covered = all(nums.count(n) <= chk_exp.count(n) for n in set(nums))
+        if not ok and (len(nums) < 2 or int(m_self_tot.group(1)) < len(nums) or not covered):
+            r_self = _self_check_result(content, scope, apex_code, kiki, judge_method)
+            if r_self and r_self.get("ok") is not False:
+                return _ai_pending(f"debug の件数の行（{act} 件）が期待結果の件数（{exp} 件）と合わない。"
+                                   + (r_self.get("reason") or "自己検証は一致しています。")
+                                   + "自己検証が件数を確かめているかを見て判定してください",
+                                   "AI判定待ち（件数の行と自己検証が不一致）")
 
     # 匿名 Apex の自己検証出力（auto-evidence-runner Step 3-1: 結果を取り直して比較した結果）は
     # 値照合・「例外なし」より先に判定する（期待結果の文言そのものは証跡に出ないため、値照合に回すと偽 NG になる）。
