@@ -335,7 +335,7 @@
 
 ## docs/knowledge/pitfalls.md（プロジェクト固有のハマりポイント）
 
-cat6（sf-analyst-cat6）と /backlog（backlog-releaser Step 3.6）が生成・追記する。
+cat6（sf-analyst-cat6）と /backlog（backlog-releaser Step 3.6 の手順。追記は担当者の確認後に本体が行う）が生成・追記する。
 
 ### スキーマ（列定義）
 
