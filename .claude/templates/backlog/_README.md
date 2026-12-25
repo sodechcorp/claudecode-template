@@ -24,6 +24,7 @@
 ├── planner-phase-b-template.md   # backlog-planner Phase B-3 提示フォーマット・implementation-plan.md の書式（backlog-planner.md から条件付き Read。末尾の追加ラウンドの書き足し方は backlog-implementer.md・backlog.md も参照）
 ├── planner-phase-q.md            # backlog-planner Phase Q 詳細手順（backlog-planner.md から条件付き Read）
 ├── deploy-skip-judgment.md       # デプロイ適否の判定基準
+├── route-switch-to-manual.md     # 通常経路から管理画面操作に切り替えたときの片付け（backlog.md Phase 2 Step 4「対応形態の整合」から Read）
 ├── resume-phase-routing.md       # 途中フェーズからの再開ルーティング
 ├── test-fail-routing.md          # /test NG 時の戻り先テーブル
 ├── test-pattern-map.md           # 課題種別 → テストパターンマッピング
