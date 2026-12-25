@@ -1,8 +1,8 @@
 """保存時の暗黙の連鎖（試作の段階3）: 「このオブジェクトのレコードを保存すると、何が動き、どこへ波及するか」を地図から出す。
 
 Salesforce の実行順序（Apex 開発者ガイド「Triggers and Order of Execution」）のうち、静的に分かるものを「起こり得る」連鎖として出す:
-- 保存で動くもの: 入力規則（有効なものはすべて再評価）・before/after のトリガー・レコードトリガーフロー・ワークフロールール・重複ルール
-- ワークフローの項目自動更新 → 同じレコードの update のトリガーがもう1回動く（ワークフローのルールから呼ばれるものだけ。承認プロセスから呼ばれるものは保存では動かないので、別に出す）
+- 保存で動くもの: 入力規則（有効なものはすべて再評価）・before/after のトリガー・レコードトリガーフロー・プロセスビルダー・ワークフロールール・重複ルール
+- ワークフローの項目自動更新 → 同じレコードの update のトリガーがもう1回動く（ワークフローのルールの即時のアクションから呼ばれるものだけ。時間トリガーから呼ばれるもの〔時刻が来てから動く〕と承認プロセスから呼ばれるもの〔保存では動かない〕は別に出す）
 - 積み上げ集計・他オブジェクトを更新するワークフロー → 親のレコードの保存（親でも同じことが起きる）
 - フロー・Apex の作成・更新・削除 → 書き込んだオブジェクトの保存
 使い方: python save_chain.py <参照の層の出力フォルダ> <Apex の段階2の出力フォルダ> Obj__c [--depth 3]
@@ -16,6 +16,7 @@ from collections import defaultdict
 
 ON_SAVE_TYPES = ("ApexTrigger", "Flow", "WorkflowRule", "ValidationRule", "DuplicateRule", "AssignmentRule")
 APPROVAL_FU: dict[str, set] = defaultdict(set)   # obj -> {(項目自動更新, 承認プロセス)}（保存では動かない）
+TIMED_FU: dict[str, set] = defaultdict(set)      # obj -> {(項目自動更新, ワークフローのルール)}（時間トリガー。時刻が来てから動く）
 RAW: dict[tuple, str] = {}   # (種類, 表示の名前) -> 元の名前
 
 
@@ -67,9 +68,16 @@ def build(refs, fields):
     def mark(st, sn):
         e = eff.get((st, sn))
         return f" {'・'.join(sorted(e))}" if e else ""
-    # 項目自動更新は、ワークフローのルールから呼ばれるものだけが保存で動く。承認プロセスから呼ばれるものは、申請・承認・却下・取り下げのときに動く
+    # 項目自動更新は、ワークフローのルールの即時のアクションから呼ばれるものだけが保存で動く。時間トリガーから呼ばれるものは時刻が来てから、
+    # 承認プロセスから呼ばれるものは申請・承認・却下・取り下げのときに動く
     fu_by_rule = {r["target"].split(":", 1)[1] for r in refs
-                  if r["src_type"] == "WorkflowRule" and r["role"] == "call" and r["target"].startswith("WorkflowFieldUpdate:")}
+                  if r["src_type"] == "WorkflowRule" and r["role"] == "call" and r["target"].startswith("WorkflowFieldUpdate:")
+                  and r.get("via") != "時間ベース"}
+    for r in refs:   # 時間トリガーの項目自動更新は、保存と同時ではなく指定の時刻が来てから動く
+        if (r["src_type"] == "WorkflowRule" and r["role"] == "call" and r["target"].startswith("WorkflowFieldUpdate:")
+                and r.get("via") == "時間ベース"):
+            fu = r["target"].split(":", 1)[1]
+            TIMED_FU[fu.split(".", 1)[0]].add((fu, r["src_name"]))
     for r in refs:
         if r["src_type"] == "ApprovalProcess" and r["role"] == "call" and r["target"].startswith("WorkflowFieldUpdate:"):
             fu = r["target"].split(":", 1)[1]
@@ -127,6 +135,9 @@ def chain(obj, on_save, writes_obj, rollup_parent, depth, seen=None, indent=""):
             lines.append(f"{indent}  - {st}: " + ", ".join(sorted(set(groups[st]))))
     if groups.get("WorkflowFieldUpdate"):
         lines.append(f"{indent}  ※ ワークフローの項目自動更新があるので、update のトリガーがもう1回動く（公式の実行順序）")
+    if TIMED_FU.get(obj):
+        lines.append(f"{indent}  ※ 保存と同時ではなく、時間トリガーの時刻が来てから動く項目自動更新（⏱。その時刻に別の更新として、書き込む先のレコードの update で動くものが動く）: "
+                     + ", ".join(sorted(f"{fu}〔{rule}〕" for fu, rule in TIMED_FU[obj])))
     if APPROVAL_FU.get(obj):
         lines.append(f"{indent}  ※ 保存では動かないが、承認プロセスの申請・承認・却下・取り下げで動く項目自動更新: "
                      + ", ".join(sorted(f"{fu}〔{ap}〕" for fu, ap in APPROVAL_FU[obj])))
@@ -135,6 +146,10 @@ def chain(obj, on_save, writes_obj, rollup_parent, depth, seen=None, indent=""):
         for o2 in writes_obj.get((st, RAW.get((st, sn), sn)), set()):
             if o2 != obj:
                 nexts.add((o2, f"{st}:{sn} が書き込む"))
+    for fu, rule in TIMED_FU.get(obj, set()):   # 時間トリガーの項目自動更新も、時刻が来てから書き込む先へ波及する
+        for o2 in writes_obj.get(("WorkflowFieldUpdate", fu), set()):
+            if o2 != obj:
+                nexts.add((o2, f"時間トリガーの WorkflowFieldUpdate:{fu}〔{rule}〕が時刻が来てから書き込む ⏱"))
     for parent, fld in rollup_parent.get(obj, set()):
         nexts.add((parent, f"積み上げ集計 {fld}"))
     for o2, why in sorted(nexts):

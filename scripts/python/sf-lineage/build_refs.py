@@ -47,7 +47,7 @@ class Ref:
     tkind: str         # field / object / value / class / flow / component
     target: str        # 例: Account.Rank__c ／ Account ／ Account.Rank__c=A ／ MyClass ／ LWC:request ／ QuickAction:Obj.Name
     conf: str = "high" # high / mid / low
-    via: str = ""      # copy_to のときの写し元の項目（例: Account.Rank__c）
+    via: str = ""      # copy_to のときの写し元の項目（例: Account.Rank__c）／フローの起動（{triggerType}|{recordTriggerType}|{順番}・プロセスビルダー|{TriggerType}|）／ワークフローの時間トリガーの動作は「時間ベース」
 
 
 class Index:
@@ -550,14 +550,17 @@ class Index:
                 self._criteria_item("WorkflowRule", rn, p, text, ci)
             self.formula_refs("WorkflowRule", rn, p, text, obj, txt(r, "formula"), "condition")
             self.add("WorkflowRule", rn, p, text, txt(r, "fullName"), "trigger_on", "object", obj)
-            for ac in list(r.iter(NS + "actions")):
+            timed = [ac for tt in r.findall(NS + "workflowTimeTriggers") for ac in tt.findall(NS + "actions")]
+            if timed:   # 時間トリガー: 保存のあと、指定の時刻が来てから動く（via に「時間ベース」を付ける）
+                self.add("WorkflowRule", rn, p, text, "workflowTimeTriggers", "async", "action", "非同期（時間ベースワークフロー）")
+            for ac, via in [(ac, "") for ac in r.findall(NS + "actions")] + [(ac, "時間ベース") for ac in timed]:
                 an, at = txt(ac, "name"), txt(ac, "type")
                 if an and at == "Alert":
-                    self.add("WorkflowRule", rn, p, text, an, "call", "component", f"EmailAlert:{obj}.{an}")
+                    self.add("WorkflowRule", rn, p, text, an, "call", "component", f"EmailAlert:{obj}.{an}", via=via)
                 elif an and at == "FieldUpdate":
-                    self.add("WorkflowRule", rn, p, text, an, "call", "component", f"WorkflowFieldUpdate:{obj}.{an}")
+                    self.add("WorkflowRule", rn, p, text, an, "call", "component", f"WorkflowFieldUpdate:{obj}.{an}", via=via)
                 elif an and at == "OutboundMessage":
-                    self.add("WorkflowRule", rn, p, text, an, "callout", "action", "外部呼び出し（送信メッセージ）")
+                    self.add("WorkflowRule", rn, p, text, an, "callout", "action", "外部呼び出し（送信メッセージ）", via=via)
 
     def _criteria_item(self, st, sname, p, text, ci):
         v = txt(ci, "field")
@@ -688,6 +691,8 @@ class Index:
         sobj = txt(start, "object") if start is not None else None
         if start is not None and start.find(NS + "scheduledPaths") is not None:   # 保存のあと、時間をおいて動く経路
             self.add(st, name, p, text, "scheduledPaths", "async", "action", "非同期（スケジュール済みパス）")
+        if root.find(NS + "waits") is not None:   # 待機（プロセスビルダーのスケジュール済みアクション・フローの一時停止）: 指定の時刻・イベントまで止まり、その後で動く
+            self.add(st, name, p, text, "<waits>", "async", "action", "非同期（待機。プロセスビルダーのスケジュール済みアクション・一時停止）")
         if sobj:
             ttype = txt(start, "triggerType") or ""
             role = "trigger_on" if ttype in ("RecordBeforeSave", "RecordAfterSave", "RecordBeforeDelete") else "read"
@@ -697,6 +702,11 @@ class Index:
             for fi in start.iter(NS + "filters"):
                 self.add_field(st, name, p, text, sobj, txt(fi, "field"), "condition")
             self.formula_refs(st, name, p, text, sobj, txt(start, "filterFormula"), "condition")
+        if not sobj and txt(root, "processType") == "Workflow" and txt(root, "status") == "Active":   # 有効なプロセスビルダー: 保存で動く対象は start ではなく processMetadataValues の ObjectType
+            pmv = {txt(x, "name"): txt(x.find(NS + "value"), "stringValue") for x in root.findall(NS + "processMetadataValues")}
+            if pmv.get("ObjectType"):
+                self.add(st, name, p, text, pmv["ObjectType"], "trigger_on", "object", pmv["ObjectType"],
+                         via=f"プロセスビルダー|{pmv.get('TriggerType') or ''}|")
         var_obj: dict[str, str] = {}
         for v in root.iter(NS + "variables"):
             if txt(v, "objectType"):

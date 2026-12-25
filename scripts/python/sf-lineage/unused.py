@@ -119,11 +119,12 @@ def main() -> None:
             st = root.find(NS + "start")
             tt = st.find(NS + "triggerType") if st is not None else None
             status = root.find(NS + "status")
-            if tt is not None and tt.text:
-                continue   # 保存・スケジュール・プラットフォームイベントで動く
+            pt = root.find(NS + "processType")
+            if tt is not None and tt.text or (pt is not None and pt.text in ("Workflow", "CustomEvent")
+                                              and status is not None and status.text == "Active"):
+                continue   # 保存・スケジュール・プラットフォームイベントで動く（プロセスビルダーは processType で分かり、有効なものだけが動く）
             if by_target.get(name.lower()):
                 continue
-            pt = root.find(NS + "processType")
             label = root.find(NS + "label")
             rows.append(f"{name}（{label.text if label is not None else ''}・{pt.text if pt is not None else ''}・"
                         f"{status.text if status is not None else ''}）{last_mod(mods, f'Flow:{name}')}")
