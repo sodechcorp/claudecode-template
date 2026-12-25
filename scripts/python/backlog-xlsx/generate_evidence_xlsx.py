@@ -124,6 +124,27 @@ def _tc_normalize(tc_str: str) -> int:
     return int(m.group(1)) if m else -1
 
 
+def _tc_suffix(tc_str: str) -> str:
+    """TC番号の数字の後ろ（枝番。TC-006b → "b"・TC-006b2 → "b2"・TC-006 → ""）。小文字で返す。
+    ファイル名は _tc_file_token で No の部分を取り出してから渡す"""
+    m = re.match(r'(?:[Tt][Cc])-0*\d+(.*)', tc_str.strip())
+    return m.group(1).lower() if m else ""
+
+
+def _tc_file_token(fname: str) -> str:
+    """ファイル名の No の部分（先頭の「_」の手前。「_」が無ければ拡張子を除いた名前）"""
+    base = os.path.basename(fname)
+    return base.split("_")[0] if "_" in base else os.path.splitext(base)[0]
+
+
+def _tc_owner_suffix(file_suf: str, spec_sufs) -> str:
+    """ファイルの枝番の頭に一致する spec の枝番のうち最も長いもの（無ければ ""）。その枝番の TC がファイルの持ち主。
+    数字で終わる枝番は直後が数字でないときだけ一致にする（judge_results.py の _tc_prefix_gate と同じ境界）"""
+    return max((s for s in spec_sufs if file_suf.startswith(s)
+                and (not s or s[-1].isalpha() or not file_suf[len(s):len(s) + 1].isdigit())),
+               key=len, default="")
+
+
 def find_evidence_file(evidence_dir: str, tc_no: str, shubetsu: str, judgment: dict = None) -> str:
     """後方互換: 最初の1ファイルのみ返す。"""
     files = find_evidence_files(evidence_dir, tc_no, shubetsu, judgment)
@@ -156,7 +177,7 @@ def build_evidence_index(evidence_dir: str) -> dict:
 
 
 def find_evidence_files(evidence_dir: str, tc_no: str, shubetsu: str, judgment: dict = None,
-                        index: dict = None) -> list:
+                        index: dict = None, spec_nos=None) -> list:
     """証跡ディレクトリから TC 番号に対応する全ファイルを返す。
     優先順:
       ① judgment-result.json の evidence パス（検証済み正本・絶対パスで直参照）
@@ -166,6 +187,10 @@ def find_evidence_files(evidence_dir: str, tc_no: str, shubetsu: str, judgment: 
 
     index: build_evidence_index(evidence_dir) の返り値。TC ループの外で1回構築して
            渡すと os.walk の重複走査を避けられる。None の場合は従来どおり毎回 os.walk する。
+    spec_nos: spec の全 TC の No。ファイルは、その枝番の頭に一致する spec の枝番のうち最も長いものの TC の証跡にする
+           （TC-006 と TC-006b があれば TC-006b_…・TC-006b2_… は TC-006b、TC-006_… は TC-006。spec に無い枝番〔TC-010b・
+           TC-009re 等の撮り直し〕は枝番の無い TC の証跡。judge_results.py の _tc_prefix_match と同じ分け方）。
+           None なら枝番の無い TC は同じ番号のファイルを全て拾う。
     """
     found = []
     seen = set()
@@ -199,11 +224,18 @@ def find_evidence_files(evidence_dir: str, tc_no: str, shubetsu: str, judgment: 
     tc_num = _tc_normalize(tc_no)
     if tc_num < 0:
         return found
+    tc_suf = _tc_suffix(tc_no)
+    spec_sufs = {_tc_suffix(o) for o in (spec_nos or ()) if _tc_normalize(o) == tc_num} | {"", tc_suf}
+
+    def _own(fpath: str) -> bool:
+        suf = _tc_suffix(_tc_file_token(fpath))
+        return _tc_owner_suffix(suf, spec_sufs) == tc_suf if spec_nos is not None or tc_suf else True
 
     if index is not None:
         # ② index 索引引き（build_evidence_index で1回だけ os.walk 済み）
         for fpath in index.get(tc_num, []):
-            _add(fpath)
+            if _own(fpath):
+                _add(fpath)
     elif os.path.isdir(evidence_dir):
         # ② os.walk 再帰探索（TC番号正規化で桁差・複合種別・サブディレクトリを吸収）
         for dirpath, _dirs, filenames in os.walk(evidence_dir):
@@ -213,7 +245,7 @@ def find_evidence_files(evidence_dir: str, tc_no: str, shubetsu: str, judgment: 
                     continue
                 # ファイル名先頭の "TC-NNN" 部分を抽出して TC番号と比較
                 fname_prefix = fname.split("_")[0]  # "TC-001" / "TC-04" / "tc-4"
-                if _tc_normalize(fname_prefix) == tc_num:
+                if _tc_normalize(fname_prefix) == tc_num and _own(fname):
                     _add(os.path.join(dirpath, fname))
 
     return found
@@ -878,6 +910,7 @@ def build_evidence_sheet(ws, test_cases: list, judgment: dict, evidence_dir: str
     # ui-evidence-runner が実際に赤枠ハイライトできたかの実績（TC番号→bool）
     highlight_status = _load_highlight_status(evidence_dir)
     has_evidence_mark = any(_is_evidence_tc(tc) for tc in test_cases)
+    spec_nos = [t.get("No", "") for t in test_cases]
 
     for tc in test_cases:
         no = tc.get("No", "")
@@ -887,7 +920,8 @@ def build_evidence_sheet(ws, test_cases: list, judgment: dict, evidence_dir: str
         is_taigaigai = "対象外" in auto
 
         # 複数証跡ファイルを全件取得（judgment 正本→索引引きの二段構え）
-        all_evidence = find_evidence_files(evidence_dir, no, shubetsu, judgment, index=evidence_index)
+        all_evidence = find_evidence_files(evidence_dir, no, shubetsu, judgment, index=evidence_index,
+                                           spec_nos=spec_nos)
 
         # 読み方ガイドヘッダー（S1-a: 何を確認/期待結果/判定/確認ポイント）
         judgment_entry = judgment.get(no, {})

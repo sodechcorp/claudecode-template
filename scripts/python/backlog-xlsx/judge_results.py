@@ -66,13 +66,32 @@ for _label, _subdir in _SHUBETSU_SUBDIR.items():
     _SUBDIR_SHUBETSU_LABELS.setdefault(_subdir, []).append(_label)
 
 
+# spec の全 TC の No（main が読む）。英字の枝番の TC（TC-006 と TC-006b、TC-P2 と TC-P2C）の証跡を分けるのに使う
+_SPEC_NOS: tuple = ()
+
+
+def _set_spec_nos(nos) -> None:
+    global _SPEC_NOS
+    _SPEC_NOS = tuple(n for n in nos if n)
+
+
+def _tc_prefix_gate(fname: str, tc_no: str) -> bool:
+    """ファイル名が tc_no で始まり（大文字・小文字は区別しない。generate_evidence_xlsx.py・cleanup_evidence.py と同じ）、
+    tc_no が数字で終わるなら直後が数字でない（＝ TC-1 が TC-10 等の別 TC に誤マッチしない）。英字で終わる No（TC-006b）は
+    直後を問わない（TC-006b2・TC-006bre 等の撮り直しもその TC の証跡）"""
+    return bool(tc_no) and fname.lower().startswith(tc_no.lower()) \
+        and (tc_no[-1].isalpha() or not fname[len(tc_no):len(tc_no) + 1].isdigit())
+
+
 def _tc_prefix_match(fname: str, tc_no: str) -> bool:
-    """ファイル名が tc_no（大文字/小文字 TC- 両対応）で始まり、かつ直後が数字でない
-    （＝ TC-1 が TC-10 等の別 TC に誤マッチしない）ことを確認する境界チェック付き前方一致。"""
-    for prefix in (tc_no, tc_no.replace("TC-", "tc-")):
-        if prefix and re.match(rf"^{re.escape(prefix)}(?!\d)", fname):
-            return True
-    return False
+    """ファイル名が tc_no の証跡か（境界チェック付き前方一致。_tc_prefix_gate）。spec の No（_SPEC_NOS）があれば、ファイル名が
+    当たる spec の No のうち最も長いものだけを持ち主にする（TC-006 と TC-006b があれば TC-006b_… は TC-006b の証跡で、
+    TC-006 からは外す。TC-P2 と TC-P2C も同じ。spec に無い枝番〔TC-010b・TC-009re 等の撮り直し〕は枝番の無い TC の証跡のまま。
+    generate_evidence_xlsx.py の find_evidence_files・cleanup_evidence.py の _tc_num と同じ分け方）"""
+    if not _tc_prefix_gate(fname, tc_no):
+        return False
+    owners = [o for o in _SPEC_NOS if _tc_prefix_gate(fname, o)]
+    return not owners or len(max(owners, key=len)) <= len(tc_no)
 
 
 def find_evidence_files(evidence_dir: str, tc_no: str, shubetsu: str, allow_before: bool = False) -> list:
@@ -1272,6 +1291,7 @@ def main():
     if not test_cases:
         print(f"[FATAL] test-spec.md からテストケースを読めません（{err}）: {args.spec}", file=sys.stderr)
         sys.exit(2)
+    _set_spec_nos(tc.get("No", "").strip() for tc in test_cases)
 
     # 前回判定の読み込み（差分再実行用）
     prev_results = {}

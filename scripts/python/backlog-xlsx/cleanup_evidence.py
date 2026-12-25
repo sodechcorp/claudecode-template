@@ -68,23 +68,41 @@ def _fmt_mb(n_bytes: int) -> str:
     return f"{n_bytes / 1024 / 1024:.1f}MB"
 
 
-def _tc_num(text: str) -> int:
-    """"TC-004" / "TC-04" / "tc-4" → 4（generate_evidence_xlsx.py の _tc_normalize と同じ）。読めなければ -1。"""
-    m = re.match(r"(?:[Tt][Cc])-0*(\d+)", text.strip())
-    return int(m.group(1)) if m else -1
+def _tc_num(text: str, known=None):
+    """"TC-004" / "TC-04" / "tc-4" → (4, "")、"TC-006b" → (6, "b")（番号は generate_evidence_xlsx.py の _tc_normalize、
+    枝番は _tc_suffix と同じ）。known（spec の TC の (番号, 枝番) の集合）を渡すと、枝番の頭に一致する spec の枝番のうち
+    最も長いもの（無ければ ""。撮り直しの TC-010b・TC-006b2 等。数字で終わる枝番は直後が数字でないときだけ）にする
+    （generate_evidence_xlsx.py の find_evidence_files と同じ分け方）。ファイル名は No の部分（_tc_file_token）を渡す。
+    読めなければ -1。"""
+    m = re.match(r"(?:[Tt][Cc])-0*(\d+)(.*)", text.strip())
+    if not m:
+        return -1
+    num, suf = int(m.group(1)), m.group(2).lower()
+    if known is not None:
+        suf = max((k[1] for k in known if k != -1 and k[0] == num and suf.startswith(k[1])
+                   and (not k[1] or k[1][-1].isalpha() or not suf[len(k[1]):len(k[1]) + 1].isdigit())),
+                  key=len, default="")
+    return (num, suf)
 
 
-def _machine_only_tc_nums(spec_path: str) -> set:
-    """xlsx にスクショを貼らない（機械照合用の）TC の番号。エビデンスの印が無い spec・読めない spec は空。"""
+def _tc_file_token(fname: str) -> str:
+    """ファイル名の No の部分（generate_evidence_xlsx.py の _tc_file_token と同じ）"""
+    base = os.path.basename(fname)
+    return base.split("_")[0] if "_" in base else os.path.splitext(base)[0]
+
+
+def _machine_only_tc_nums(spec_path: str) -> tuple:
+    """(xlsx にスクショを貼らない〔機械照合用の〕TC の番号, spec の全 TC の番号)。エビデンスの印が無い spec は前者が空、
+    読めない spec は両方空。"""
     try:
         rows = parse_test_spec(spec_path)
     except (OSError, UnicodeDecodeError):
-        return set()
+        return set(), set()
     is_ev = {_tc_num(r.get("No", "")): bool(re.search(r"[（(]エビデンス[）)]", r.get("観点") or "")) for r in rows}
     is_ev.pop(-1, None)
     if not any(is_ev.values()):
-        return set()
-    return {n for n, ev in is_ev.items() if not ev}
+        return set(), set(is_ev)
+    return {n for n, ev in is_ev.items() if not ev}, set(is_ev)
 
 
 def _screenshot_judged_by_round(judgment_path: str) -> dict:
@@ -209,13 +227,13 @@ def main():
     except (zipfile.BadZipFile, OSError) as e:
         print(f"[SKIP] エビデンス.xlsx の読み込みに失敗しました: {e}")
         sys.exit(0)
-    machine_nums = _machine_only_tc_nums(args.spec) if args.spec else set()
+    machine_nums, spec_keys = _machine_only_tc_nums(args.spec) if args.spec else (set(), set())
     judged_by_round = _screenshot_judged_by_round(args.judgment) if machine_nums else {}
 
     def _is_machine_only(p: str) -> bool:
         # 判定結果を読めない回の PNG は、NG・AI 判定で貼られたものを見分けられないので例外にしない
         round_dir = os.path.relpath(p, evidence_dir).replace("\\", "/").split("/")[0]
-        num = _tc_num(os.path.basename(p).split("_")[0])
+        num = _tc_num(_tc_file_token(p), spec_keys)
         return (round_dir in judged_by_round and num in machine_nums
                 and num not in judged_by_round[round_dir] and _has_dom_text(p))
 
