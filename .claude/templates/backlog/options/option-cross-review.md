@@ -10,18 +10,19 @@
 
 ### 1. 権限 / FLS 確認
 
-実コードを Grep して以下の各観点の対応有無を確認する（Apex を含まない変更は該当項目を「対象外」とする）:
+実コードを Grep して以下の各観点の対応有無を確認する（Apex を含まない変更は、表のコードの行〔プロファイル / 権限セット以外の行〕を「対象外」とする）:
 
 | 観点 | 確認内容 |
 |---|---|
 | プロファイル / 権限セット | 変更オブジェクトへの CRUD 権限設定（allowCreate/allowRead/allowEdit/allowDelete。追加するオブジェクトは下の「新規の項目・オブジェクト」） |
 | FLS 項目レベル | `Schema.sObjectType.{Object}.fields.{Field}.isAccessible()` 等の enforcement |
+| オブジェクト権限（コード） | DML 前の `Schema.sObjectType.{Object}.isCreateable()`・`isUpdateable()`・`isDeletable()` 等 |
 | Apex `with sharing` | クラス宣言が `with sharing` か `without sharing` か `inherited sharing` か |
-| SOQL `WITH SECURITY_ENFORCED` | クエリ単位の enforcement 有無 |
-| DML `Security.stripInaccessible` | 書き込み時のフィールドアクセス制御 |
+| SOQL `WITH SECURITY_ENFORCED` | クエリ単位の enforcement 有無（`WITH USER_MODE` も） |
+| DML `Security.stripInaccessible` | 書き込み時のフィールドアクセス制御（`insert as user`・`AccessLevel.USER_MODE` も） |
 
 - 新規の項目・オブジェクトを追加する場合: 付与（項目の FLS・オブジェクトの CRUD）は Phase 4 で implementer が [new-metadata-permissions-checklist.md](../../common/new-metadata-permissions-checklist.md) に従って行う。force-app・実装計画に付与がまだ無いことは懸念点・NG 項目・Phase 3 戻りにせず「Phase 4 で付与」と書く（決定方針が付与先を決めているのに計画に無いのは、必須確認0 の「抜け」）。実装計画に付与先が書かれていれば、それで必要なユーザーに足りるかを見る
-- 既存フィールドを変更する場合: FLS の変更が必要ないか
+- 既存の項目・オブジェクトを変更する場合と、既存の項目・オブジェクトを計画の変更で新たに読み書きする場合（追加するものは上の箇条）: 実行するユーザー（実装計画の利用者のプロファイル / 権限セット。force-app、無ければ組織で確かめる）にその FLS・CRUD があるかを確かめる。無くて、その読み書きがユーザーの権限で動く（画面・LWC の Lightning Data Service・ユーザーコンテキストのフロー・表の FLS・CRUD を強制する行〔`with sharing` 以外〕のどれか）なら、付与か扱いが実装計画にあるかを見る。無ければ要戻り（Phase 3）
 
 ### 2. 副作用確認
 
