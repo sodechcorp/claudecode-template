@@ -559,7 +559,7 @@ project_dir: {プロジェクトルートパス}
 スモーク確認の結果を報告する:
 - **PASS** → 承認を待たず自動で Phase 6 へ進む（下記「次に進む条件」参照。Sandbox は可逆・低リスクのため）
 - **条件付きPASS（NoTestRun フォールバック発生）** → 自動で Phase 6 に進めない。dry-run はコンパイル成功だが対応テストクラス未整備でカバレッジ未検証。ユーザーに「テスト追加（Phase 4 戻り）」または「カバレッジ未検証を承知で本デプロイ」を求めてから進む
-- **FAIL** → Phase 4 に差し戻す（明らかな壊れを修正してから再度スモーク確認。ユーザー判断を要する分岐ではないため確認は取らない）。NG 原因が「計画修正が必要（Phase 3 戻り）」で始まるとき（option-diff-review）は Phase 4 ではなく Phase 3 に戻す: `validation-report.md` の「## 総合判定」で始まる見出し（回ごとに複数あれば全て）の判定の行を `**Phase 3（実装方針）に戻る**`（Phase 5 の NG: {NG 原因}）に書き換え、discussion-log.md の改版履歴に `Phase3-戻り` の行（発生Phase は Phase 5）を足してから、Phase 3.5 の「Phase 3（実装方針）に戻る」の行と同じく Phase 3 → Phase 3.5 を再実施する（Phase 3 戻りの通算に入り、3 回目なら Phase 3.5 の上限のとおり止まって担当者に確認する）
+- **FAIL** → Phase 4 に差し戻す（明らかな壊れを修正してから再度スモーク確認。ユーザー判断を要する分岐ではないため確認は取らない）。NG 原因が「計画修正が必要（Phase 3 戻り）」で始まるとき（option-diff-review・Phase 5 のオプションで見つけた問題）は Phase 4 ではなく Phase 3 に戻す: `validation-report.md` の「## 総合判定」で始まる見出し（回ごとに複数あれば全て）の判定の行を `**Phase 3（実装方針）に戻る**`（Phase 5 の NG: {NG 原因}）に書き換え、discussion-log.md の改版履歴に `Phase3-戻り` の行（発生Phase は Phase 5）を足してから、Phase 3.5 の「Phase 3（実装方針）に戻る」の行と同じく Phase 3 → Phase 3.5 を再実施する（Phase 3 戻りの通算に入り、3 回目なら Phase 3.5 の上限のとおり止まって担当者に確認する）
 
 > **作業単位の記録**: PASS なら、Phase 6 を起動する前に、Phase 3〜5 で作り終えた作業単位（作った・変えた部品の種類ごと）を記録する（[issue-source.md](../templates/common/issue-source.md) §5。実装・検証の工程は行にしない）。
 >

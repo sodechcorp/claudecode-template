@@ -614,7 +614,7 @@ task_description: 「/test 自動修正起動: {issueID} の修正後 dry-run �
 
 - **PASS** → F-2 Step 3 へ進む。
 - **条件付きPASS（NoTestRun フォールバック発生）** → 自動再デプロイしない（FAIL と同様に扱う）。対応テストクラス未整備でカバレッジ未検証である旨を提示し、後続「NG があった場合の差し戻し」セクションで手動案内に移行する。
-- **FAIL**（総合判定を返さなかった場合も同じ） → 自動再デプロイしない。backlog-tester が返した NG 原因（dry-run のエラー内容等）を提示し、後続「NG があった場合の差し戻し」セクションで手動案内に移行する。
+- **FAIL**（総合判定を返さなかった場合も同じ） → 自動再デプロイしない。backlog-tester が返した NG 原因（dry-run のエラー内容等）と派生事項（あれば）を提示し、後続「NG があった場合の差し戻し」セクションで手動案内に移行する。
 
 #### F-2 Step 3: backlog-releaser（軽量再デプロイ・確認なし）
 
@@ -645,7 +645,7 @@ task_description: 「/test 自動修正起動: {issueID} の修正後 Sandbox �
 修正した NG : {auto_fix_tcs}
 再デプロイ  : Sandbox ({alias}) に再デプロイ完了
 影響範囲の候補 TC : {上で出した TC。無ければ行ごと省略}
-派生事項    : {backlog-implementer が返した派生事項。無ければ行ごと省略}
+派生事項    : {backlog-implementer・backlog-tester が返した派生事項。無ければ行ごと省略}
 
 次のステップ（別セッションで実施）:
   {OTHER_NG に下の「NG があった場合の差し戻し」手順1の表で「戻してから `--full` で再テスト」とする TC があれば「{その TC の「戻すレコード:」〔不明なら手順1の表で決めたもの。TC が複数なら並べる〕} を、そのレコードを最初に変える TC の前提・データ準備の状態に戻してから /test {issueID} --full を再実行してください（全件を撮り直す。自動修正した TC も撮り直す）」、それ以外は「/test {issueID} を再実行してください（差分モード: 前回 NG・新規 TC、要手動・対象外から自動に戻した TC と、test-spec.md の行を書き換えた TC を再テスト）」}。
@@ -673,7 +673,7 @@ task_description: 「/test 自動修正起動: {issueID} の修正後 Sandbox �
 
    NG 種類が混在している場合は、実装バグ（ng_type 空）を最優先で修正してから再テストする。
 
-   Phase F-2 の Step 2（条件付きPASS・FAIL）・Step 3（再デプロイの失敗）で止まった場合は、`AUTO_FIX_TCS` をこの表の `""` として扱い、手順5の NG の原因に dry-run の NG 原因（条件付きPASS はテストクラス未整備）・再デプロイのエラーを、修正方針の先頭に「自動修正で force-app に反映済み・Sandbox 未反映（時間切れで返ったときは未確認）」を書く（Phase 4 で同じ修正をやり直さないため）。Step 2 の FAIL の NG 原因が「計画修正が必要（Phase 3 戻り）」（option-diff-review）で始まるときは、`AUTO_FIX_TCS` の戻り先を Phase 3 にする（手順3 の判定の行の書き換え・`Phase3-戻り` の行も戻り先が Phase 3 のときと同じ。理由は diff レビューの NG。force-app に残った自動修正の変更を戻すかは Phase 3 で方針を見直すときに決める）。Step 1 の backlog-implementer の中断で止まった場合は、`AUTO_FIX_TCS` の戻り先を手順3で中断の理由から決め（実装方針の問題は Phase 3、検証漏れは Phase 3.5 で、この2つは `""` でも Phase 4 にしない。テスト仕様の誤りの疑いは、implementer が挙げた TC を test-fail-routing.md の「テスト仕様・期待値・シナリオ自体の誤り」の行で、その条件を満たさなければ「判断できない・複合原因」の行で決め、残りの TC は `""` として扱う。API名不一致・describe・FieldDefinition の失敗は Phase 4〔名前を決めてから・接続を直してから〕。承認ガード例外の条件不成立は validation-report.md の総合判定と理由で決める。完了の返却が無いまま終わったものは Phase 4）、implementer が返した force-app の変更ファイルがあれば（返却が無ければ「不明」として）修正方針の先頭に「自動修正の途中の変更が force-app に残っている（{ファイル}）・Sandbox 未反映」を書く（戻すかは方針を見直すときに決める）。
+   Phase F-2 の Step 2（条件付きPASS・FAIL）・Step 3（再デプロイの失敗）で止まった場合は、`AUTO_FIX_TCS` をこの表の `""` として扱い、手順5の NG の原因に dry-run の NG 原因（条件付きPASS はテストクラス未整備）・再デプロイのエラーを、修正方針の先頭に「自動修正で force-app に反映済み・Sandbox 未反映（時間切れで返ったときは未確認）」を書く（Phase 4 で同じ修正をやり直さないため）。Step 2 の FAIL の NG 原因が「計画修正が必要（Phase 3 戻り）」（option-diff-review・Phase 5 のオプションで見つけた問題）で始まるときは、`AUTO_FIX_TCS` の戻り先を Phase 3 にする（手順3 の判定の行の書き換え・`Phase3-戻り` の行も戻り先が Phase 3 のときと同じ。理由は Phase 5 の NG 原因。force-app に残った自動修正の変更を戻すかは Phase 3 で方針を見直すときに決める）。Step 1 の backlog-implementer の中断で止まった場合は、`AUTO_FIX_TCS` の戻り先を手順3で中断の理由から決め（実装方針の問題は Phase 3、検証漏れは Phase 3.5 で、この2つは `""` でも Phase 4 にしない。テスト仕様の誤りの疑いは、implementer が挙げた TC を test-fail-routing.md の「テスト仕様・期待値・シナリオ自体の誤り」の行で、その条件を満たさなければ「判断できない・複合原因」の行で決め、残りの TC は `""` として扱う。API名不一致・describe・FieldDefinition の失敗は Phase 4〔名前を決めてから・接続を直してから〕。承認ガード例外の条件不成立は validation-report.md の総合判定と理由で決める。完了の返却が無いまま終わったものは Phase 4）、implementer が返した force-app の変更ファイルがあれば（返却が無ければ「不明」として）修正方針の先頭に「自動修正の途中の変更が force-app に残っている（{ファイル}）・Sandbox 未反映」を書く（戻すかは方針を見直すときに決める）。
 
 2. **ループ回次を確認する**（`judgment-result.R{N}.json` の最大回次番号 N = これまでの NG 修正回数。欠番があってもファイル数ではなく最大値を基準にする＝ Phase F-2 ガード①の `PREV_ROUND_F2` と同一の算出方法。`test-fail-routing.md` §「ループ上限」のセッション跨ぎ通算カウント基準と同一）:
    ```bash

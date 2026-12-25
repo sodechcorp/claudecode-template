@@ -18,7 +18,7 @@
    - ボタン・アクションが表示される / されない
    - データの読み取り・作成・更新・削除ができる / できない
    - 期待するエラーメッセージが表示される（権限なし）
-4. 問題を発見した場合:
+4. 問題を発見した場合は、[backlog-tester.md](../../../agents/backlog-tester.md) Step 0b「オプションで見つけた問題の扱い」の範囲で直す:
    - FLS 設定の変更 → 権限セット・プロファイルの FLS を修正する
    - オブジェクト権限（CRUD）の変更 → 権限セット・プロファイルの objectPermissions（allowCreate/allowRead/allowEdit/allowDelete）を修正する
    - Apex の with sharing の問題 → 実装を修正する
