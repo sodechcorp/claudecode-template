@@ -500,7 +500,7 @@ After エビデンスが確定した時点での完了確認。`.claude/template
 3. 後付け要件・受入基準充足・スコープ縮小を確認する（`{log_dir}/approach-plan.md`「### 今回対象外とする要求・入口」に書かれたものは漏れにしない。詳細は option の「スコープの確認」）
 4. `{log_dir}/test-report.md` に「## 受入基準再確認」セクションを option-acceptance-criteria-recheck.md の出力フォーマットに従って追記する。完了後、`{log_dir}/.acceptance-recheck.json` に `{"issue_updated": "{updated値}", "last_comment_id": "{最終コメントID}", "verdict": "{最終判定}", "section": "{追記したセクション本文（「## 受入基準再確認」と、書いた場合は「## 派生事項（質問外）」）}"}` を Write する
 
-未対応の後付け要件を発見した場合: 対応内容を `implementation-plan.md` に追記し、業務判断を伴うため自動実装はせず「最終判定: 追加実装要」としてユーザーに提示する。
+未対応の後付け要件を発見した場合: 業務判断を伴うため、`implementation-plan.md` には書き足さず（対応するかは担当者が決め、対応するなら `/backlog` の追加ラウンドで計画に入れる）、自動実装もせず、「## 受入基準再確認」に内容を書いて「最終判定: 追加実装要」としてユーザーに提示する。
 
 #### 総合判定への反映
 
@@ -820,7 +820,7 @@ python "$(pwd -W)/scripts/python/backlog-xlsx/share_evidence.py" --project-dir "
 {総合判定が条件付きPASS（要確認）の場合（Phase F-1）}
 要確認: 受入基準再確認で指摘があります。
   詳細: test-report.md の「## 受入基準再確認」を参照してください。
-  対応: 業務判断が必要なため自動修正はしていません。指摘内容を確認し、必要なら implementation-plan.md に追記してから /backlog Phase 4 で再実装してください。
+  対応: 業務判断が必要なため、実装計画への書き足し・自動修正はしていません。指摘内容を確認し、対応するなら /backlog {issueID} で追加ラウンドとして進めてください（[backlog.md §同一セッション内の追加対応](backlog.md#同一セッション内の追加対応ルールの常駐化)。方針の決定・実装計画への書き足し・実装前検証を経て実装します）。
 
 {総合判定が AI判定待ちありの場合（Phase D-2 未完了）}
 要対応: AI 判定していない TC が残っています（{judgment-result.json の ai_list の No}）。Phase D-2 で判定してから Phase E からやり直してください（別セッションでは /backlog {issueID} の再開で Phase D-2 から Phase G までだけを実施できます。/test 全体の再実行は不要）。
