@@ -15,7 +15,7 @@
    ```
 2. テストを実行してベースライン状態を記録する:
    ```bash
-   sf apex run test --class-names {TestClassName} --target-org {sandbox-alias} --json
+   sf apex run test --class-names {TestClassName} --target-org {sandbox-alias} --code-coverage --wait 9 --json  # Bash の timeout は 600000
    ```
 3. 以下を記録する:
    - 全テストメソッド名と PASS / FAIL 状態

@@ -38,7 +38,7 @@
 
 1. **バックアップの最新確認（Claude）**: バックアップ（本番資材の `rollback-backup/`・データの CSV）は release-preparer Phase 4 で Claude が取得済み。dry-run と本番デプロイ（担当者のデータのバックアップがあればそれも、デプロイの前の作業があれば最初のその作業も）の直前に、本番のコンポーネントが取得後に変わっていないかを Claude が確認し、変わっていれば `release.md` Step 4 の4. に従う（手順書の外でデプロイされていなければ取り直す）
 2. **dry-run（必須）**: `sf project deploy start --dry-run --metadata "<Type:Name>" --metadata "<Type:Name>" …（Phase1資材マニフェストの資材ごと） --target-org <本番エイリアス> --test-level <上記判定に従い RunSpecifiedTests/RunLocalTests>`（`RunSpecifiedTests` の場合のみ対象テストクラス分の `--tests {クラス名}` を追加。判定が「付けない」なら `--test-level` ごと省く）で 0 errors を確認
-3. **デプロイ実行**: dry-run 成功後に `--dry-run` を外して実行（`--test-level` / `--tests` は dry-run と同じ値を使う）。表示された結果で成否を確かめる（待ち時間切れで結果が出なかった場合だけ `sf project deploy report --use-most-recent --target-org <本番エイリアス>` で確かめる。本番の実体は Phase 7 で Claude が確かめる）
+3. **デプロイ実行**: dry-run 成功後に `--dry-run` を外して実行（`--test-level` / `--tests` は dry-run と同じ値を使う）。表示された結果で成否を確かめる（待ち時間切れで結果が出なかった場合だけ、デプロイの出力の `Deploy ID: 0Af…` で `sf project deploy report --job-id {Deploy ID} --target-org <本番エイリアス> --wait 30` を実行して確かめる〔`--use-most-recent` は同じ PC で後から始めた別のデプロイの結果を返すので使わない〕。本番の実体は Phase 7 で Claude が確かめる）
 4. **デプロイを分ける場合**（Phase 1 でデプロイの間に作業が要ると判定した場合だけ。順序のためには分けない）: 分けたデプロイごとに 1.〜3. を行い、デプロイの間に作業を行う
 5. **管理画面手動操作・データ更新**: Phase 1 の4. で分離した管理画面手動操作と、データ更新（一括更新・データ移行）があれば、手順書のステップに従って実施（デプロイの前の作業は 2. の前に行う。管理画面での操作は各操作の直前に変更前の値・設定状態を記録する〔認証情報など記録に残さない値は記録せず、1c で入れ直す〕。ロールバック手順 1c で使う）
 
@@ -58,7 +58,7 @@ Phase 1 資材マニフェストに含まれる種別だけを release-plan.md �
 
 ### Apex クラス
 - **リリース前**: ガバナ制限/FLS/CRUD 確認済み・テストクラス整備とカバレッジ（推奨 75%以上）
-- **リリース後検証**: 対象テストクラスを本番で再実行（`sf apex run test --class-names {テストクラス} --target-org {本番エイリアス}`）。呼び出し元機能を UI/SOQL で実挙動確認
+- **リリース後検証**: 対象テストクラスを本番で再実行（`sf apex run test --class-names {テストクラス} --target-org {本番エイリアス} --wait 30`）。呼び出し元機能を UI/SOQL で実挙動確認
 - **注意点**: `classAccesses` の権限付与（システム管理者必須・他プロファイルはユーザー確認）。バッチ/スケジューラの内部実行は直接アクセス不要
 
 ### Apex トリガー

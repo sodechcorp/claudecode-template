@@ -376,7 +376,7 @@ sf project deploy start --dry-run {リリース対象メタデータのうち変
 ```bash
 sf project deploy start {リリース対象メタデータのうち変更種別が新規/変更のものごとに --metadata "Type:Name"（削除は含めない）} --target-org {本番エイリアス} --test-level {test_level}{tests_flag}
 ```
-→ 表示された結果（成功か失敗か）を伝える。待ち時間切れで結果が出なかった場合だけ `sf project deploy report --use-most-recent --target-org {本番エイリアス}` で確かめる（直近のデプロイジョブが対象。`--use-most-recent` か `--job-id` が無いとエラーになる。まだ進行中なら ` --wait 30` を付けて終わるまで待つ。本番の実体は Phase 7 で Claude が確かめる）。失敗した場合は下記「dry-run/デプロイが失敗した場合の切り分け」に従う。
+→ 表示された結果（成功か失敗か）を伝える。待ち時間切れで結果が出なかった場合だけ、このデプロイの出力の `Deploy ID: 0Af…` で `sf project deploy report --job-id {Deploy ID} --target-org {本番エイリアス} --wait 30` を実行して確かめる（`--use-most-recent` は同じ PC で後から始めた別のデプロイ〔Sandbox を含む〕の結果を返すので使わない。本番の実体は Phase 7 で Claude が確かめる）。失敗した場合は下記「dry-run/デプロイが失敗した場合の切り分け」に従う。
 
 > `{tests_flag}`: `--test-level RunSpecifiedTests` の場合のみ `--tests {クラス1} --tests {クラス2} ...`（`target_test_classes` を拡張子なしのクラス名で1つずつ `--tests` で列挙）を付与する。`RunLocalTests` では付与しない。`--test-level` を付けない場合は ` --test-level {test_level}{tests_flag}` ごと書かない。
 
