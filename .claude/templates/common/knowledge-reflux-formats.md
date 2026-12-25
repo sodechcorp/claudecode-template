@@ -31,7 +31,7 @@
 | {YYYY-MM-DD} | {issueID} | {カテゴリ（例: LWC×Apex / 数式項目）} | {何をするとどうなるか（全角60字以内）} | {対処・回避策（全角40字以内）} | {検出方法} |
 ```
 
-> 検出方法列: backlog-releaser Step 3.6 で discussion-log.md から抽出したものは `[discussion-log]`、discussion-log.md が無いときのフォールバック（approach-plan.md / test-report.md の Grep）で抽出したものは `[fallback]`（sf-analyst-cat6 の `[keyword]` / `[llm]` と同じ列）。
+> 検出方法列: 行を書いた経路の印を1つ書く。backlog-releaser Step 3.6 の手順（backlog.md §中断時の知見還流・phase2-inquiry-mode.md で本体が同じ手順を行うときも）で discussion-log.md から抽出したものは `[discussion-log]`、discussion-log.md が無いときのフォールバック（approach-plan.md / test-report.md の Grep）で抽出したものは `[fallback]`、sf-analyst-cat6・cat6-global は `[keyword]` / `[llm]`、それ以外で手で書く行（CLAUDE.md「コード変更なしの知見」など。global-pitfalls.md に手で足す行も）は `[manual]`。見つけ方・確かめ方の文はこの列に書かない（要るなら対処・回避策の欄に）。
 
 **verify-*.md / answer-scope-spec.md 追加ルール記入欄への追記フォーマット**:
 

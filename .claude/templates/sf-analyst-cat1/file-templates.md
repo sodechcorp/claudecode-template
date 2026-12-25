@@ -346,7 +346,7 @@ cat6（sf-analyst-cat6）と /backlog（backlog-releaser Step 3.6 の手順。�
 | カテゴリ | 問題の種別（例: LWC×Apex / 数式項目 / 権限設定 / Flow / データ移行） | — |
 | 何をするとどうなるか | ハマりポイントの具体的な症状を1文で | 全角60字以内 |
 | 対処・回避策 | どう対処するか・避けるかを1文で | 全角40字以内 |
-| 検出方法 | 抽出した経路（cat6: `[keyword]` / `[llm]`、backlog-releaser Step 3.6: `[discussion-log]` / `[fallback]`） | — |
+| 検出方法 | 行を書いた経路（cat6: `[keyword]` / `[llm]`、backlog-releaser Step 3.6: `[discussion-log]` / `[fallback]`、手で書く行: `[manual]`） | — |
 
 ### ファイル形式
 
