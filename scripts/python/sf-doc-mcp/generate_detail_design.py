@@ -647,18 +647,15 @@ def _parse_apex_ops(content: str, fields_by_obj: dict[str, set]) -> dict[str, st
       5. SOQL で SELECT のみ → R
     """
     ops: dict[str, str] = {}
-    # 型宣言とローカル変数名を収集: List<User> users; Map<Id, Contact> cmap; User u; Contact c;
-    var_types: dict[str, str] = {}
-    # 小文字始まりの API 名（名前空間付き等）の型。大文字始まりの型の宣言が無い変数だけに当てる
-    lower_types: dict[str, str] = {}
+    # 型宣言とローカル変数名を位置つきで収集: List<User> users; Map<Id, Contact> cmap; User u; Contact c;
+    # 同じ変数名を別のメソッドで別の型に宣言するクラスがあるので、DML にはその位置より前で最も近い宣言の型を当てる
+    decls: dict[str, list[tuple[int, str]]] = {}
     for m in _re.finditer(
         r'\b(?:List|Set|Iterable|Queue|Map<[^>,]+,)\s*<\s*([A-Za-z][A-Za-z0-9_]*)\s*>\s+(\w+)\s*[=;,)]',
         content):
         obj_t, var = m.group(1), m.group(2)
-        if obj_t[0].isupper():
-            var_types[var] = obj_t
-        elif obj_t.endswith("__c"):
-            lower_types.setdefault(var, obj_t)
+        if obj_t[0].isupper() or obj_t.endswith("__c"):
+            decls.setdefault(var, []).append((m.start(), obj_t))
     # 単体型宣言: User u = ...;  Contact c = new Contact();
     for m in _re.finditer(
         r'\b([A-Z][A-Za-z0-9_]*(?:__c)?|[a-z][A-Za-z0-9_]*__c)\s+(\w+)\s*=\s*(?:new\s+|\[|[\w.])',
@@ -668,17 +665,19 @@ def _parse_apex_ops(content: str, fields_by_obj: dict[str, set]) -> dict[str, st
                      "Date", "Datetime", "Time", "Id", "Object", "Blob", "PageReference",
                      "ApexPages", "System", "Database", "Schema", "JSON", "Test"):
             continue
-        if obj_t[0].isupper():
-            var_types.setdefault(var, obj_t)
-        else:
-            lower_types.setdefault(var, obj_t)
-    for var, obj_t in lower_types.items():
-        var_types.setdefault(var, obj_t)
+        decls.setdefault(var, []).append((m.start(), obj_t))
+
+    def _var_type(var: str, pos: int) -> str | None:
+        cands = sorted(decls.get(var, ()))
+        if not cands:
+            return None
+        before = [t for p, t in cands if p < pos]
+        return before[-1] if before else cands[0][1]
 
     # DML 動詞による op 推定
     for m in _re.finditer(r'\b(insert|update|upsert|delete)\s+(\w+)\s*[;,]', content):
         verb, var = m.group(1).lower(), m.group(2)
-        obj_t = var_types.get(var)
+        obj_t = _var_type(var, m.start())
         if not obj_t:
             continue
         op = "INSERT" if verb in ("insert", "upsert") else "W"
@@ -686,7 +685,7 @@ def _parse_apex_ops(content: str, fields_by_obj: dict[str, set]) -> dict[str, st
     # Database.insert / update / upsert
     for m in _re.finditer(r'\bDatabase\.(insert|update|upsert|delete)\s*\(\s*(\w+)', content):
         verb, var = m.group(1).lower(), m.group(2)
-        obj_t = var_types.get(var)
+        obj_t = _var_type(var, m.start())
         if not obj_t:
             continue
         op = "INSERT" if verb in ("insert", "upsert") else "W"
