@@ -170,7 +170,7 @@ Step 5-5 の判定直後に仮説ごと随時記録していくため、ルー�
 - **管理者でよい場合**: 既存 frontdoor セッションを使う
 - **別プロファイルが必要な場合**: `playwright-sf-screen-ops.md` の「Login As」手順に従い対象ユーザでログインする（同節の前提チェックで Login As 不可・「実ユーザ名の解決」で相手を特定できない・Login As のコードブロックが `loginAs: 'unavailable'` を返したときは、その仮説は 5-3・5-4 を行わず、5-5 で ⚠️ 検証不可〔理由: Login As 不可／Login As の相手を特定できず〕にする）。既に同じユーザで Login As 済み（Step 5 冒頭のバッチ化で直前の仮説から続けている）場合は再ログイン不要。Login As が成立したユーザのプロキシ解除（`/secur/logout.jsp`）は、検証順序上この後に続く仮説が同じ操作ユーザでなければ（＝このユーザでの最後の仮説であれば）ここで必ず実施する。続く仮説が同じユーザの場合は解除せずログイン状態を維持したまま次の仮説の 5-1 に進む
 
-5-3 の前に、この H の操作ユーザ（管理者でよい場合は接続ユーザー、Login As する場合はその相手。Login As 中の画面操作のログは相手のユーザーで残り、接続ユーザーには残らない）に [option-apex-debug-log.md](../templates/backlog/options/option-apex-debug-log.md) Step 2 のとおり TraceFlag を置く（`<UserId>` は操作ユーザの Id。置く直前に `date -u +%Y-%m-%dT%H:%M:%SZ` で時刻を控える）。5-4 でログを取り終えたら（5-3・5-4 を行わない H はその時点で）同 Step 5 で片付ける。
+5-3 の前に、この H の操作ユーザ（管理者でよい場合は接続ユーザー、Login As する場合はその相手。Login As 中の画面操作のログは相手のユーザーで残り、接続ユーザーには残らない）に [option-apex-debug-log.md](../templates/backlog/options/option-apex-debug-log.md) Step 2 のとおり TraceFlag を置く（`<UserId>` は操作ユーザの Id。置く直前に `date -u +%Y-%m-%dT%H:%M:%SZ` で時刻を控える）。この H の症状・識別観測（識別観測を見る手段が無く反証で判定するものは反証も）のどれかがフローの通った要素・決定の結果・代入した値でしか見えないなら、DebugLevel は同 Step 2 の BugInvestigationFlow（Workflow=FINER）にする（BugInvestigation〔Workflow=INFO〕のログにはそれらの行が出ない。識別観測を見るためなので、大量件数の処理を再現する H でも FINER にする〔同 Step 2 の「大量件数の処理・計測には使わない」は計測向け〕）。5-4 でログを取り終えたら（5-3・5-4 を行わない H はその時点で）同 Step 5 で片付ける。
 
 ### 5-3. 再現操作の実行（1ステップずつ）
 
@@ -188,7 +188,7 @@ Step 5-5 の判定直後に仮説ごと随時記録していくため、ルー�
 
 - `mcp__playwright__browser_console_messages` — JS エラー・LWC コンポーネントエラーを `{証跡保存先}/logs/H{N}_console.txt` に Write（エラーがない場合も「エラーなし」と記載する）
 - `mcp__playwright__browser_network_requests` — status ≥ 400 のリクエストを `{証跡保存先}/logs/H{N}_network.txt` に Write（該当リクエストがない場合も「該当なし」と記載する）
-- Apex デバッグログ — 5-2 で TraceFlag を置く直前に控えた時刻以降に操作ユーザで残ったログを `sf data query --query "SELECT Id, Operation, StartTime FROM ApexLog WHERE LogUserId = '<UserId>' AND StartTime >= <控えた時刻> ORDER BY StartTime" --target-org "$SF_ALIAS" --json` で一覧し、1件ずつ `sf apex log get --log-id <logId> --target-org "$SF_ALIAS" > "{証跡保存先}/logs/H{N}_apex_<logId>.log"` で保存して、option-apex-debug-log.md Step 4 の「重要箇所を抽出」の2つのコマンド（grep の `head` は付けない。読み方は同 Step 4 の「解析の着眼点」）の出力を、ログの Id・Operation の見出し行とともに Bash の `>>` で `{証跡保存先}/logs/H{N}_apex.txt` に追記する（ログが無ければ `echo "ログなし" >` で作る。Apex・フロー・入力規則などが動かない画面の表示だけではログは残らない）
+- Apex デバッグログ — 5-2 で TraceFlag を置く直前に控えた時刻以降に操作ユーザで残ったログを `sf data query --query "SELECT Id, Operation, StartTime FROM ApexLog WHERE LogUserId = '<UserId>' AND StartTime >= <控えた時刻> ORDER BY StartTime" --target-org "$SF_ALIAS" --json` で一覧し、1件ずつ `sf apex log get --log-id <logId> --target-org "$SF_ALIAS" > "{証跡保存先}/logs/H{N}_apex_<logId>.log"` で保存して、option-apex-debug-log.md Step 4 の「重要箇所を抽出」の2つのコマンド（grep の `head` は付けない。読み方は同 Step 4 の「解析の着眼点」）の出力を、ログの Id・Operation とログの1行目（カテゴリごとのレベル。例: `...;WORKFLOW,FINER`）の見出し行とともに Bash の `>>` で `{証跡保存先}/logs/H{N}_apex.txt` に追記する（ログが無ければ `echo "ログなし" >` で作る。Apex・フロー・入力規則などが動かない画面の表示だけではログは残らない）
 
 ### 5-5. 判定と記録
 
@@ -200,7 +200,7 @@ Step 5-5 の判定直後に仮説ごと随時記録していくため、ルー�
 | ❌ 再現せず | 症状が出るはずの操作まで実行し、期待どおりに動作した（バグが観察されなかった） |
 | ⚠️ 検証不可 | Sandbox にメタデータ・データなし / 環境依存 / 前提データ準備困難 / 操作ユーザに Login As できない（5-2） / 症状とは別の理由で再現操作が症状の出るはずの操作まで届かなかった（`playwright-sf-screen-ops.md`「フォールバック手順」まで試しても。観察された現象と Step 8 の結論の検証不可の理由に「症状の出る操作まで届かず（{止まった手順・理由}）」と記録） |
 
-**複数仮説が同じ再現手順・同じ症状を共有する場合**: 症状の一致だけでは「どの仮説が真か」を判定できないため、Step 2 で抽出した各仮説の「識別観測」を確認する。識別観測が観察された仮説のみ ✅ 再現とする。症状は再現したが識別観測が観察されなかった仮説は、識別観測が出るはずの箇所を画面・console/network・Apex のログ（5-3・5-4。採取の範囲に入るものに限る。Apex のログはその操作のログが取れたときだけ）か SOQL で見て出なかった、または本仮説の反証が観察されたなら ❌ 再現せず（観察された現象に「症状は再現するが識別観測は出ず」または「症状は再現するが反証を観察（{内容}）」と記録）、反証も観察されず、その箇所を見る手段がそのどれにも無いなら ⚠️ 検証不可（観察された現象と Step 8 の結論の検証不可の理由に「症状は再現するが識別観測は観測できず（{理由}）」と記録）とする。
+**複数仮説が同じ再現手順・同じ症状を共有する場合**: 症状の一致だけでは「どの仮説が真か」を判定できないため、Step 2 で抽出した各仮説の「識別観測」を確認する。識別観測が観察された仮説のみ ✅ 再現とする。症状は再現したが識別観測が観察されなかった仮説は、識別観測が出るはずの箇所を画面・console/network・Apex のログ（5-3・5-4。採取の範囲に入るものに限る。Apex のログはその操作のログが、識別観測の行が出るレベルで取れたときだけ。フローの通った要素・決定の結果・代入した値〔`FLOW_ELEMENT_BEGIN`・`FLOW_RULE_DETAIL`・`FLOW_ASSIGNMENT_DETAIL`〕は Workflow が FINER 以上のログにだけ出る〔FLOW_ELEMENT_BEGIN は FINE から。option-apex-debug-log.md「解析の着眼点」の表〕ので、ログの1行目〔5-4 の見出し行〕の WORKFLOW がそのレベルに届かないログはその行を見る手段に入れない）か SOQL で見て出なかった、または本仮説の反証が観察されたなら ❌ 再現せず（観察された現象に「症状は再現するが識別観測は出ず」または「症状は再現するが反証を観察（{内容}）」と記録）、反証も観察されず、その箇所を見る手段がそのどれにも無いなら ⚠️ 検証不可（観察された現象と Step 8 の結論の検証不可の理由に「症状は再現するが識別観測は観測できず（{理由}）」と記録）とする。
 
 **5-3 で待った仮説**: 待ちを打ち切った、または終わったことを確かめる手段が無い場合（`playwright-sf-screen-ops.md`「後から動く処理の結果を待つ」の最後の段落）は、観察した状態がその処理の前のものでありうるため、✅・❌ にせず ⚠️ 検証不可（観察された現象と Step 8 の結論の検証不可の理由に「後から動く処理の完了を確かめられず（{理由}）」と記録）とする。
 
