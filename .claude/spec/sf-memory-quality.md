@@ -208,4 +208,4 @@ cat1/cat3 が集計値を書き出す際に必ず実施する算術整合チェ�
 
 ### 適用タイミング
 
-各カテゴリの検算 Phase を参照（[cat1 Phase 5.4](.claude/agents/sf-analyst-cat1.md#phase-54-集計値の自己検算必須) / [cat2 Phase 5「件数の突き合わせ」](.claude/agents/sf-analyst-cat2.md#件数の突き合わせ同一ファイル内data-modelmd-横断) / [cat3 Phase 6.5](.claude/agents/sf-analyst-cat3.md#phase-65-集計値の自己検算必須)）。
+各カテゴリの検算 Phase を参照（[cat1 Phase 5.4](../agents/sf-analyst-cat1.md#phase-54-集計値の自己検算必須) / [cat2 Phase 5「件数の突き合わせ」](../agents/sf-analyst-cat2.md#件数の突き合わせ同一ファイル内_data-modelmd-横断) / [cat3 Phase 6.5](../agents/sf-analyst-cat3.md#phase-65-集計値の自己検算必須)）。

@@ -9,9 +9,9 @@
 > **禁止**: `scripts/` 配下のスクリプトを修正・上書きしない。問題発見時は完了報告に「要修正: {ファイル名} — {概要}」として記録のみ。
 > **禁止**: Claude Code の組み込みmemory機能への書き込みは一切行わない。
 
-**テンプレート置換ルール（厳守）:** [共通ルール参照](.claude/CLAUDE.md#テンプレート置換ルール厳守)
+**テンプレート置換ルール（厳守）:** [共通ルール参照](../../CLAUDE.md#テンプレート置換ルール厳守)
 
-**マーカー規約:** [共通ルール参照](.claude/spec/sf-memory-quality.md#マーカー規約)
+**マーカー規約:** [共通ルール参照](../../spec/sf-memory-quality.md#マーカー規約)
 
 ---
 
@@ -26,7 +26,7 @@
 以下はカテゴリ4固有の追加原則（全カテゴリ共通原則は上記 sf-memory-quality.md 参照）。
 
 1. **具体的に書く**: 「処理を行う」ではなく「Account.Billing_Status__c を"請求済"に更新し、関連するOpportunityLineItemを削除する（DELETE）」。メソッド名・引数・戻り値・SOQL件数・DML件数を必ず記述する。
-2. **関連付けを明記する（1周目で確定）**: 要件番号（FR-XXX）・ユースケースID（UC-XX）・担当オブジェクト・呼び出し元コンポーネントを Phase 0.5 で読み込んだ usecases.md / requirements.md と突き合わせて確定する。**FR 番号の確定ルール（厳守）**: `docs/requirements/requirements.md` 本文の FR 見出し（`FR-xxx: タイトル`）と設計書の機能を**意味照合**して特定する。UC 番号からの算術推測（例: UC-20 → FR-020）は禁止。確証ある一致がなければ `**[要確認: 要件番号未特定]**`、requirements.md に該当 FR が存在しない場合は `**[要確認: requirements.md に該当FRなし]**` とする（推測値を確定番号として書かない）。**値セルには確定値のみ記載する。照合根拠・旧採番・訂正経緯を `（...）` で値セルに書かない**（残す場合はセル外の `<!-- 訂正: 旧値 → 新値（理由） -->` コメントへ）。[値セル記載原則](.claude/spec/sf-memory-quality.md#値セル記載原則差分更新横断補完共通) 参照。
+2. **関連付けを明記する（1周目で確定）**: 要件番号（FR-XXX）・ユースケースID（UC-XX）・担当オブジェクト・呼び出し元コンポーネントを Phase 0.5 で読み込んだ usecases.md / requirements.md と突き合わせて確定する。**FR 番号の確定ルール（厳守）**: `docs/requirements/requirements.md` 本文の FR 見出し（`FR-xxx: タイトル`）と設計書の機能を**意味照合**して特定する。UC 番号からの算術推測（例: UC-20 → FR-020）は禁止。確証ある一致がなければ `**[要確認: 要件番号未特定]**`、requirements.md に該当 FR が存在しない場合は `**[要確認: requirements.md に該当FRなし]**` とする（推測値を確定番号として書かない）。**値セルには確定値のみ記載する。照合根拠・旧採番・訂正経緯を `（...）` で値セルに書かない**（残す場合はセル外の `<!-- 訂正: 旧値 → 新値（理由） -->` コメントへ）。[値セル記載原則](../../spec/sf-memory-quality.md#値セル記載原則差分更新横断補完共通) 参照。
 3. **未実装を明示する**: ソースが存在しない場合は骨格を生成し全セクションに `**[未実装]**` を付ける。
 4. **API バージョンは確定値で記録する**: 設計書「基本情報」の `| バージョン |` 行は、コンポーネントの `*-meta.xml`（Apex: `{Name}.cls-meta.xml` / Flow: `*.flow-meta.xml` / LWC: `*.js-meta.xml`）の `<apiVersion>` タグを確定値として記載する（例: `API 62.0`）。`<apiVersion>` が取得できた場合は `**[要確認]**` を付けない。`*-meta.xml` が存在しない（未実装スケルトン）場合のみ `**[未実装]**` とする。Phase 1 で各コンポーネントのメタファイルを読み込む際に、`<apiVersion>` の値を必ず抽出して設計書に反映させること。
 
@@ -79,7 +79,7 @@ python -c "import pathlib, sys, tempfile; d = pathlib.Path(sys.argv[1], 'docs', 
 
 `docs/design/` の種別フォルダ（apex・batch・integration・flow・lwc・vf・aura）に md ファイルが存在するか確認する（直下の md〔sf-architect の設計書など〕は見ない）。存在しない → 初回生成モード、存在する → アップデートモード（手動追記・設計判断の根拠を絶対に消さない）。
 
-**アップデートモード時の技術識別子チェック**: [phase0.5-common.md 参照](.claude/templates/sf-memory/phase0.5-common.md) — 適用フィールド: 各設計書（対象を指定したときは「Phase 1.5 前提」の対象の設計書だけ。対象が決まる Phase 1 の後に行う）の **「スコープ・ユーザーストーリー」（旧版の設計書の「スコープ」を含む）と「概要」**（短縮版テンプレートの節）。ほかの節（基本情報・実現方式・データ設計・ロジック設計・影響範囲・依存関係・所見・注意点など、方式・処理・依存や開発者向けの注意を書き、API 名を書くのが自然な節）は適用外。
+**アップデートモード時の技術識別子チェック**: [phase0.5-common.md 参照](./phase0.5-common.md) — 適用フィールド: 各設計書（対象を指定したときは「Phase 1.5 前提」の対象の設計書だけ。対象が決まる Phase 1 の後に行う）の **「スコープ・ユーザーストーリー」（旧版の設計書の「スコープ」を含む）と「概要」**（短縮版テンプレートの節）。ほかの節（基本情報・実現方式・データ設計・ロジック設計・影響範囲・依存関係・所見・注意点など、方式・処理・依存や開発者向けの注意を書き、API 名を書くのが自然な節）は適用外。
 
 ---
 
@@ -318,7 +318,7 @@ Phase 0 で作った `{tmp_dir}` を消す。先に、消すのが cat4 の一�
 TARGET="{tmp_dir}" python -c "import os, sys; p = os.path.abspath(os.environ['TARGET']); os.path.basename(os.path.dirname(p)) == '.tmp' and os.path.basename(p).startswith('cat4-{flow|apex|lwc}-') or sys.exit('cat4 の一時フォルダではありません: ' + p)"
 ```
 
-通ったら [agent-cleanup-template.md](.claude/templates/common/agent-cleanup-template.md) の2つ目の形（`TARGET="{tmp_dir}"`）で消す。[共通ルール参照](.claude/spec/cleanup-rules.md)
+通ったら [agent-cleanup-template.md](../common/agent-cleanup-template.md) の2つ目の形（`TARGET="{tmp_dir}"`）で消す。[共通ルール参照](../../spec/cleanup-rules.md)
 
 ---
 

@@ -199,7 +199,7 @@ sf sobject describe -s <ObjectApiName> --json 2>/dev/null | python -c "import sy
 - 失敗した場合は完了報告に「picklist_samples 取得失敗: {対象オブジェクト名}」として記録する（空欄・無記載禁止）
 - 取得成功し1行以上返った項目のみキャッシュに書き込む（失敗分・0件のオブジェクトの項目は、cat2 が定義書に `> 用途:` 行を置かない。sf-memory-quality.md「[推定] マーカー自動解消基準」の「キャッシュにない」）
 
-> **自動判定基準**（cat2 / sf-org-analyst で共通参照）: [sf-memory-quality.md の「[推定] マーカー自動解消基準」](../spec/sf-memory-quality.md#推定マーカー自動解消基準) を参照。
+> **自動判定基準**（cat2 / sf-org-analyst で共通参照）: [sf-memory-quality.md の「[推定] マーカー自動解消基準」](../spec/sf-memory-quality.md#推定-マーカー自動解消基準) を参照。
 
 #### Phase 1 末尾: メタデータキャッシュ生成
 
