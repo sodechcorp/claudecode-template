@@ -71,7 +71,7 @@ fi
 # オプション（/test {issueID} [--full] [--force] [--serial]）— アシスタントが起動引数から置換
 #   --force 指定時 → FORCE_SPEC=true / 未指定 → false
 #   --serial 指定時 → FORCE_SERIAL=true / 未指定 → false（低速組織・API 制限時の全逐次フォールバック。Phase C の serial パラメータに渡す）
-#   --full は Phase C 冒頭の差分対象の算出で使う（--force で test-spec.md を作り直した回・追加ラウンドの分を書き足した回も全量実行）
+#   --full は Phase C 冒頭の差分対象の算出で使う（--force・対応方針の決め直しで test-spec.md を作り直した回・追加ラウンドの分を書き足した回も全量実行）
 FORCE_SPEC="{force_spec}"
 FORCE_SERIAL="{force_serial}"
 
@@ -208,11 +208,17 @@ python -c "import PIL" 2>/dev/null || {
 PLAN_ROUND=$(grep -a -o '追加ラウンド[0-9][0-9]*' "{log_dir}/implementation-plan.md" 2>/dev/null | grep -a -o '[0-9][0-9]*$' | sort -n | tail -1)
 SPEC_ROUND=$(grep -a -o '^[0-9][0-9]*' "{log_dir}/.test-spec-round" 2>/dev/null | head -1)
 if [ -f "{spec_path}" ] && [ "${PLAN_ROUND:-0}" -gt "${SPEC_ROUND:-0}" ]; then
-  echo "[INFO] test-spec.md に追加ラウンド${PLAN_ROUND} の分がありません（今あるのは追加ラウンド${SPEC_ROUND:-0} までの分）。今回は全量実行します（--force の回でなければ test-spec-builder が書き足す）。"
+  echo "[INFO] test-spec.md に追加ラウンド${PLAN_ROUND} の分がありません（今あるのは追加ラウンド${SPEC_ROUND:-0} までの分）。今回は全量実行します（--force の回・対応方針を決め直した回〔下の [INFO]〕でなければ test-spec-builder が書き足す）。"
 fi
 echo "PLAN_ROUND=${PLAN_ROUND:-0}"
+# test-spec.md を作った後に対応方針を決め直したか（discussion-log.md の改版履歴の Phase2-戻り の行〔発生Phase が 追加ラウンド{K} で、K が test-spec.md の持つラウンド（SPEC_ROUND）より大きく計画のラウンド（PLAN_ROUND）以下の行は、まだ test-spec.md に無い新ラウンドの方針なので除く。その分は上の書き足しで扱う。そのラウンドの分を持った後に足した行は数える〕の数と、印 .test-spec-policy を比べる。印が無い前の版の test-spec.md は比べない。追加ラウンドの分もあるときは、書き足しではなく作り直しにする〔書き足しは【追加ラウンド{N}】の行しか見ないので、決め直した分の TC ができない〕）
+POLICY_REV=$(awk -F'|' -v r="${SPEC_ROUND:-0}" -v pr="${PLAN_ROUND:-0}" '/^ *\|/ { t=$(3); gsub(/^ +| +$|`/, "", t); if (t != "Phase2-戻り") next; p=$(4); gsub(/^ +|`/, "", p); if (p ~ /^追加ラウンド[0-9]/) { k=p; sub(/^追加ラウンド/, "", k); if (k+0 > r+0 && k+0 <= pr+0) next }; n++ } END { print n+0 }' "{log_dir}/discussion-log.md" 2>/dev/null)
+SPEC_POLICY=$(grep -a -o '^[0-9][0-9]*' "{log_dir}/.test-spec-policy" 2>/dev/null | head -1)
+if [ -f "{spec_path}" ] && [ -n "$SPEC_POLICY" ] && [ "${POLICY_REV:-0}" -gt "$SPEC_POLICY" ]; then
+  echo "[INFO] test-spec.md を作った後に対応方針を決め直しています（Phase2-戻り）。今の計画から test-spec.md を作り直します（全量実行）。"
+fi
 ```
-`[INFO]` が出た回は、test-spec-builder に `add_round: true` を渡す（`--force` の回は渡さない。作り直しが追加ラウンドの分も作る）。
+`[INFO]` が出た回は、対応方針を決め直した分の [INFO] があれば（追加ラウンドの分の [INFO] も出ていても）`force: true` を渡して作り直し、`add_round` は渡さない（前の方針の TC を直すだけでは、新しい方針で増えた振る舞い・資材の TC ができないため。作り直しが追加ラウンドの分も作る）。追加ラウンドの分の [INFO] だけなら test-spec-builder に `add_round: true` を渡す（`--force` の回は渡さない）。
 
 **B-0: 組織の地図で回帰の候補を出す（main thread。地図の部品があるときだけ。`test-spec.md` が既にあり、再生成も追加ラウンドの分の書き足しもしないときは省く）**: `{impl_plan_path}`（無ければ investigation.md）の変更対象のうち、項目・クラス・LWC・フローを地図の書き方（`Obj__c.Field__c`・クラス名・`LWC:名前`・フロー名）にして引き、`{log_dir}/lineage-regression.md` に保存する。test-spec-builder は Bash を持たないので、ここで引いて渡す（引き方・読み方の決まりは [option-lineage-map.md](../templates/backlog/options/option-lineage-map.md)）。
 ```bash
@@ -234,8 +240,8 @@ fi
 - `investigation_path`: `{log_dir}/investigation.md`
 - `spec_path`: `{spec_path}`（出力先）
 - `pattern_map_path`: `.claude/templates/backlog/test-pattern-map.md`
-- `force`: `${FORCE_SPEC:-false}`（`--force` 指定時は true）
-- `add_round`: `true`（上の「追加ラウンドの分の確認」で `[INFO]` が出た回だけ。`--force` の回とそれ以外は省略）
+- `force`: `--force` の回、または上の「追加ラウンドの分の確認」で「対応方針を決め直しています」の `[INFO]` が出た回は `true`。それ以外は `false`
+- `add_round`: `true`（上の「追加ラウンドの分の確認」で「追加ラウンド{N} の分がありません」の `[INFO]` が出た回だけ。`force` が `true` の回とそれ以外は省略）
 - `validation_report_path`: `{log_dir}/validation-report.md`（Phase 3.5 regression-guard の逆参照結果。軸3消費者リスト source・省略可）
 - `evidence_dir`: `{evidence_dir}`（`/backlog` Phase 3.5 の Before 証跡 `before/` の有無確認に使う）
 - `lineage_path`: `{log_dir}/lineage-regression.md`（B-0 で作れたときだけ。軸2の回帰 TC・軸3の消費者リストの候補。省略可）
@@ -246,25 +252,30 @@ test-spec-builder が `test-spec.md` を作った・書き足した（`[SKIP]` �
 ```bash
 # 「追加ラウンドの分の確認」と同じ数え方で、今の implementation-plan.md の N を書く（追加ラウンドが無ければ空 = 0）
 grep -a -o '追加ラウンド[0-9][0-9]*' "{log_dir}/implementation-plan.md" 2>/dev/null | grep -a -o '[0-9][0-9]*$' | sort -n | tail -1 > "{log_dir}/.test-spec-round"
+# 今の Phase2-戻り の行の数（上と同じ数え方。今書いた印で SPEC_ROUND と PLAN_ROUND は同じなので、除く行は無い）も書く。awk の列は $(3) の形で書く（コマンドの md の `$` と数字は引数に置き換わるため）
+SPEC_ROUND=$(grep -a -o '^[0-9][0-9]*' "{log_dir}/.test-spec-round" 2>/dev/null | head -1)
+POLICY_REV=$(awk -F'|' -v r="${SPEC_ROUND:-0}" -v pr="${SPEC_ROUND:-0}" '/^ *\|/ { t=$(3); gsub(/^ +| +$|`/, "", t); if (t != "Phase2-戻り") next; p=$(4); gsub(/^ +|`/, "", p); if (p ~ /^追加ラウンド[0-9]/) { k=p; sub(/^追加ラウンド/, "", k); if (k+0 > r+0 && k+0 <= pr+0) next }; n++ } END { print n+0 }' "{log_dir}/discussion-log.md" 2>/dev/null); echo "${POLICY_REV:-0}" > "{log_dir}/.test-spec-policy"
 ```
 
 `target=` 必須ルールのバックストップ自己チェック（test-spec-builder Step 3 軸0 の抜け漏れ検知）:
 ```bash
-MISSING_TARGET=$(python "$(pwd -W)/scripts/python/backlog-xlsx/check_target_required.py" --spec "{spec_path}")
-if [ $? -eq 2 ]; then
+MISSING_TARGET=$(python "$(pwd -W)/scripts/python/backlog-xlsx/check_target_required.py" --spec "{spec_path}"); RC=$?
+if [ $RC -eq 2 ]; then
   echo "[FATAL] test-spec.md からテストケースを読めません（上の理由）。Phase C に進まない"
-elif [ -n "$MISSING_TARGET" ]; then
-  echo "[WARN] target= 未付記のエビデンスの UI TC があります: $MISSING_TARGET（test-spec-builder Step 3 軸0 で追記されているはずです。test-spec.md を確認してください）"
+else
+  [ $RC -eq 3 ] && echo "[FATAL] 上の TC が「## テストケース一覧」の表の外にあり、実行も判定もされません。Phase C に進まない"
+  [ $RC -ne 0 ] && [ $RC -ne 3 ] && echo "[FATAL] check_target_required.py が異常終了しました（exit $RC。上のエラー）。Phase C に進まない"
+  [ -n "$MISSING_TARGET" ] && echo "[WARN] target= 未付記のエビデンスの UI TC があります: $MISSING_TARGET（test-spec-builder Step 3 軸0 で追記されているはずです。test-spec.md を確認してください）"
 fi
 ```
-`[FATAL]` が出たら Phase C に進まず、test-spec.md の表を直す（または `/test {issueID} --force` で作り直す）。`[WARN]` が出た場合は内容を保持し、完了報告の「未確認事項」欄に転記する。
+`[FATAL]` が出たら Phase C に進まず、test-spec.md の表を直す（表の外の TC は表の末尾の行に移す。または `/test {issueID} --force` で作り直す）。直したらこのチェックをやり直す。異常終了の `[FATAL]` は、上のエラー〔Python・モジュールが無いなど〕を見て原因を直してからやり直す。`[WARN]` が出た場合は内容を保持し、完了報告の「未確認事項」欄に転記する。
 
 > **仕様スキーマ（参考）**: 11 列 — No / 観点 / 種別 / 前提・データ準備 / 実行アクション / テスト手順 / 期待結果 / 判定方法 / 証跡取得 / 自動化可否 / 確認ポイント（着眼点）。`テスト手順` と `確認ポイント（着眼点）` は任意列（詳細は `test-spec-builder.md` §Step 2 参照）。  
 > 詳細な展開ルール・種別選択肢・自動化可否判断基準・網羅性チェック手順は `test-spec-builder.md` に定義されている。  
 > **「観点」列はエビデンス Excel・判定ログに verbatim 転記される**: 自然文1文・ラベル（日本語表示名）優先・接頭ラベル（要求充足=①②…、回帰=`回帰`、共有コンポーネント consumer fan-out=`横展開`）必須。詳細と良い例・悪い例は `test-spec-builder.md` §「観点」列の記述ルールを参照。  
 > **網羅性は三軸**（軸1 要求充足／軸2 変更点回帰／軸3 共有コンポーネント consumer fan-out）。軸3は共有データ取得メソッド／共通ユーティリティを変更した場合、その全呼び出し元（入口／画面／フロー）で報告症状が再発しないかを各入口 1 TC で検証する。起動ゲートは `test-spec-builder.md` §軸3 を参照。
 
-既に `test-spec.md` が存在する場合は生成をスキップする（`--force` 指定時は再生成、`add_round` を渡した回は追加ラウンドの分の書き足し）。スキップ時も軸0（判定方法のフォーマット検証）のみ再実施される（詳細は `test-spec-builder.md` §Step 0 参照）。
+既に `test-spec.md` が存在する場合は生成をスキップする（`--force` 指定時と対応方針を決め直した回〔上の [INFO]〕は再生成、`add_round` を渡した回は追加ラウンドの分の書き足し）。スキップ時も軸0（判定方法のフォーマット検証）のみ再実施される（詳細は `test-spec-builder.md` §Step 0 参照）。
 
 ---
 
@@ -274,7 +285,7 @@ fi
 
 ```bash
 # Phase B の後で算出する（Phase B で test-spec.md を作った・追加ラウンドの分を書き足した回は全量実行にするため）
-FORCE_FULL="{force_full}"   # --full 指定時、または Phase B で test-spec.md を作った（--force・既存なしからの生成）・追加ラウンドの分を書き足した（add_round）とき → 1 / それ以外 → 空（アシスタントが置換。作り直した TC を全て撮り直す。追加ラウンドは force-app が変わっているので、前回 OK の TC も撮り直す）
+FORCE_FULL="{force_full}"   # --full 指定時、または Phase B で test-spec.md を作った（--force・方針の決め直しでの作り直し・既存なしからの生成）・追加ラウンドの分を書き足した（add_round）とき → 1 / それ以外 → 空（アシスタントが置換。作り直した TC を全て撮り直す。追加ラウンドは force-app が変わっているので、前回 OK の TC も撮り直す）
 EVIDENCE_DIR="{evidence_dir}"
 SPEC_PATH="{spec_path}"
 JUDGMENT_PATH="{judgment_path}"
