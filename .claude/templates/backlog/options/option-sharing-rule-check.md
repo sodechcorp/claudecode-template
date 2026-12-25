@@ -25,7 +25,7 @@
 
 ## 出力
 
-investigation.md「## 影響範囲」の末尾（次の「## 」見出しの前）に追記:
+investigation.md「## 影響範囲」の末尾（次の「## 」見出しの前）に追記（種別が問い合わせのときの置き場所は [backlog-investigator.md](../../../agents/backlog-investigator.md)「出力形式」の雛形どおり）:
 
 ### 共有ルール・OWD 確認
 

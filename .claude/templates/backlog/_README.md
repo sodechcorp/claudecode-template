@@ -227,6 +227,8 @@ investigator は以下を満たすときのみ Q を起票する:
 - docs / 課題コメント / 類似実装で答えが見つからない
 - 「念のため確認したい」程度の事項は Q にしない（過剰な確認を生むため）
 
+種別が問い合わせのときは起票しない（[backlog-investigator.md](../../agents/backlog-investigator.md) Step F の「種別が「問い合わせ」の場合」）。
+
 ---
 
 ## Phase 末尾の確認プロトコル（共通仕様）
