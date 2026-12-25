@@ -26,6 +26,8 @@ TYPES = {
     "ApexClass": ("ApexClass", "classes/{n}.cls"),
     "ApexTrigger": ("ApexTrigger", "triggers/{n}.trigger"),
     "ApexPage": ("Visualforce", "pages/{n}.page"),
+    "ApexComponent": ("ApexComponent", "components/{n}.component"),   # Visualforce コンポーネント（地図には入っていない）
+    "CustomTab": ("Tab", "tabs/{n}.tab-meta.xml"),
     "LightningComponentBundle": ("LWC", "lwc/{n}"),
     "AuraDefinitionBundle": ("Aura", "aura/{n}"),
     "Flow": ("Flow", "flows/{n}.flow-meta.xml"),
@@ -56,8 +58,11 @@ def sf_json(args: list[str], timeout: int = 300):
     if not exe:
         raise SystemExit("sf コマンドが見つかりません")
     env = dict(os.environ, SF_DISABLE_AUTOUPDATE="true", SF_USE_PROGRESS_BAR="false", MSYS_NO_PATHCONV="1")
-    r = subprocess.run([exe] + args + ["--json"], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=timeout, env=env)
+    try:
+        r = subprocess.run([exe] + args + ["--json"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=timeout, env=env)
+    except subprocess.TimeoutExpired:
+        return {"status": 1, "message": f"{timeout} 秒で終わらなかった"}   # 取れなかった種類にする（止めない）
     try:
         return json.loads(r.stdout)
     except json.JSONDecodeError:
