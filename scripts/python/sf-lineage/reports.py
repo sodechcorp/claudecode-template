@@ -23,9 +23,12 @@ from modified import sf_json  # noqa: E402
 API = "62.0"
 
 
-def list_type(alias: str, mt: str, folder: str | None = None) -> list[dict]:
+def list_type(alias: str, mt: str, folder: str | None, errors: list[str]) -> list[dict]:
     args = ["org", "list", "metadata", "--metadata-type", mt, "--target-org", alias] + (["--folder", folder] if folder else [])
     d = sf_json(args)
+    if d.get("status") not in (0, None):   # 取れなかった一覧は「無い」ではないので、最後に出す
+        errors.append(f"{mt}{f'（{folder}）' if folder else ''}: {str(d.get('message'))[:120]}")
+        return []
     r = d.get("result") or []
     r = r if isinstance(r, list) else [r]
     return [x for x in r if not (x.get("namespacePrefix") and x.get("manageableState") == "installed")]
@@ -36,17 +39,20 @@ def fetch(mapdir: str, alias: str) -> None:
     proj = os.path.join(extra, "_proj")
     src = os.path.join(proj, "retrieved")   # sf の決まりで、取り先はプロジェクトの中（パッケージのフォルダの外）
     members: dict[str, list[str]] = {"ReportFolder": [], "Report": [], "DashboardFolder": [], "Dashboard": []}
+    errors: list[str] = []
     for kind in ("Report", "Dashboard"):
-        folders = [x["fullName"] for x in list_type(alias, f"{kind}Folder")]
+        folders = [x["fullName"] for x in list_type(alias, f"{kind}Folder", None, errors)]
         members[f"{kind}Folder"] = folders
         if kind == "Report":
             folders = folders + ["unfiled$public"]   # 「非公開でないフォルダに入れていない」レポート
         with ThreadPoolExecutor(max_workers=6) as ex:
-            for rows in ex.map(lambda f: list_type(alias, kind, f), folders):
+            for rows in ex.map(lambda f: list_type(alias, kind, f, errors), folders):
                 members[kind] += [x["fullName"] for x in rows]
     n_rep, n_dash = len(members["Report"]), len(members["Dashboard"])
+    gaps = (f"。一覧を取れなかったもの {len(errors)} 件（そのフォルダ・種類のレポート・ダッシュボードは地図に入らない。取り直す）: "
+            + "、".join(sorted(errors))) if errors else ""
     if not n_rep and not n_dash:
-        print("レポート・ダッシュボードが見つかりませんでした")
+        print(("レポート・ダッシュボードの一覧を取れませんでした" if errors else "レポート・ダッシュボードが見つかりませんでした") + gaps)
         return
     os.makedirs(proj, exist_ok=True)
     with open(os.path.join(proj, "sfdx-project.json"), "w", encoding="utf-8") as f:
@@ -71,7 +77,7 @@ def fetch(mapdir: str, alias: str) -> None:
     if d.get("status") not in (0, None):
         raise SystemExit(f"取れませんでした: {str(d.get('message'))[:300]}")
     got = sum(len(fs) for _, _, fs in os.walk(src)) if os.path.isdir(src) else 0
-    print(f"レポート {n_rep} 件・ダッシュボード {n_dash} 件を {alias} から取った（ファイル {got} 個 → {src}）")
+    print(f"レポート {n_rep} 件・ダッシュボード {n_dash} 件を {alias} から取った（ファイル {got} 個 → {src}）{gaps}")
 
 
 def main() -> None:

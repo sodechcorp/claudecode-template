@@ -2,10 +2,12 @@
 
   python modified.py <地図のフォルダ> <force-app/main/default> --target-org <別名> [--target-org <別名2> ...] [--full]
 
-- 保存先: <地図のフォルダ>/modified-<別名>.json（{"org", "isSandbox", "fetched_at", "items": {"<地図の種類>:<名前>": {...}}}）
+- 保存先: <地図のフォルダ>/modified-<別名>.json（{"org", "isSandbox", "fetched_at", "items": {"<地図の種類>:<名前>": {...}},
+  "errors": ["<種類>: <メッセージ>"], "failed_types": ["<Metadata API の種類>"]}。取れなかった種類の部品は items に無い＝「無い」ではなく「分からない」）
 - 表示: 手元の force-app より組織のほうが新しい部品（取り直しが要る）・組織にあって手元に無い部品・
   2つ以上の組織を取ったときは、本番より Sandbox のほうが新しい部品（本番に未リリースの変更の候補）。
-  --full でそれと Sandbox にだけある部品を全件出す（リリースの資材の漏れ探し。release-preparer Phase 1 の 2c）
+  --full でそれと Sandbox にだけある部品を全件出す（リリースの資材の漏れ探し。release-preparer Phase 1 の 2c）。
+  本番で一覧を取れなかった種類の部品は「にだけある」に数えず、「本番と比べられなかった部品」として件数（--full で一覧）を出す
 - 管理パッケージの部品（namespacePrefix の付く installed）は扱わない
 """
 from __future__ import annotations
@@ -67,12 +69,13 @@ def fetch(alias: str) -> dict:
     recs = (org.get("result") or {}).get("records") or []
     if not recs:
         raise SystemExit(f"組織 {alias} につながりません: {org.get('message', '')[:200]}")
-    items, errors = {}, []
+    items, errors, failed = {}, [], []
 
     def one(mt):
         d = sf_json(["org", "list", "metadata", "--metadata-type", mt, "--target-org", alias])
         if d.get("status") not in (0, None):
             errors.append(f"{mt}: {str(d.get('message'))[:120]}")
+            failed.append(mt)
             return []
         r = d.get("result") or []
         return [(mt, x) for x in (r if isinstance(r, list) else [r])]
@@ -87,7 +90,8 @@ def fetch(alias: str) -> dict:
                     "type": mt, "lastModifiedDate": x.get("lastModifiedDate"), "lastModifiedByName": x.get("lastModifiedByName"),
                     "createdDate": x.get("createdDate"), "createdByName": x.get("createdByName")}
     return {"org": alias, "orgName": recs[0].get("Name"), "isSandbox": bool(recs[0].get("IsSandbox")),
-            "fetched_at": dt.datetime.now().isoformat(timespec="seconds"), "items": items, "errors": errors}
+            "fetched_at": dt.datetime.now().isoformat(timespec="seconds"), "items": items, "errors": errors,
+            "failed_types": sorted(failed)}
 
 
 def load_all(mapdir: str) -> list[dict]:
@@ -99,6 +103,14 @@ def load_all(mapdir: str) -> list[dict]:
         except (OSError, json.JSONDecodeError):
             pass
     return sorted(out, key=lambda d: d.get("isSandbox", True))
+
+
+def failed_kinds(d: dict) -> set[str]:
+    """その組織で一覧を取れなかった種類（地図の種類。items のキーの「種類:」と同じ）。failed_types の無い古い保存は errors の「種類:」から読む。"""
+    mts = d.get("failed_types")
+    if mts is None:
+        mts = [e.split(":", 1)[0].strip() for e in d.get("errors") or []]
+    return {TYPES[mt][0] for mt in mts if mt in TYPES}
 
 
 def org_label(d: dict) -> str:
@@ -141,7 +153,7 @@ def mtime(p: str) -> float | None:
 
 def report(fa: str, mods: list[dict], brief: bool = False, list_all: bool = False) -> None:
     """brief=True は件数だけ（lineage.py status 用。保存済みの一覧から出すので組織にはつながない）。
-    list_all=True は「本番より新しい部品」「Sandbox にだけある部品」を全件出す（リリースの資材の漏れ探し用。--full）。"""
+    list_all=True は「本番より新しい部品」「Sandbox にだけある部品」「本番と比べられなかった部品」を全件出す（リリースの資材の漏れ探し用。--full）。"""
     for d in mods:
         stale, missing = [], []
         for key, x in d["items"].items():
@@ -161,7 +173,8 @@ def report(fa: str, mods: list[dict], brief: bool = False, list_all: bool = Fals
                 stale.append((x["lastModifiedDate"][:10], key, x.get("lastModifiedByName")))
         if brief:
             print(f"組織 {org_label(d)}（{d['org']}）の最終更新: {d['fetched_at'][:16]} に取得／手元より組織のほうが新しい部品 {len(stale)} 件・"
-                  f"組織にあって手元に無い部品 {len(missing)} 件" + ("（/sf-retrieve で取り直すと地図も新しくなる）" if stale else ""))
+                  f"組織にあって手元に無い部品 {len(missing)} 件" + ("（/sf-retrieve で取り直すと地図も新しくなる）" if stale else "")
+                  + (f"／取れなかった種類: {'・'.join(sorted(failed_kinds(d)))}" if failed_kinds(d) else ""))
             continue
         print(f"■ {org_label(d)}（{d['org']}・{d['orgName']}）: 部品 {len(d['items'])} 件の最終更新を取った（{d['fetched_at']}）"
               + (f"。取れなかった種類: {'、'.join(d['errors'])}" if d.get("errors") else ""))
@@ -184,11 +197,18 @@ def report(fa: str, mods: list[dict], brief: bool = False, list_all: bool = Fals
         newer = [(x["lastModifiedDate"][:10], k, x.get("lastModifiedByName")) for k, x in d["items"].items()
                  if k in prod["items"] and x.get("lastModifiedDate") and prod["items"][k].get("lastModifiedDate")
                  and x["lastModifiedDate"] > prod["items"][k]["lastModifiedDate"]]
-        only = [k for k in d["items"] if k not in prod["items"]]
+        pf, sf = failed_kinds(prod), failed_kinds(d)
+        # 本番で一覧を取れなかった種類の部品は、本番に無いのか分からないので「にだけある」に数えない
+        absent = [k for k in d["items"] if k not in prod["items"]]
+        only = [k for k in absent if k.split(":", 1)[0] not in pf]
+        unknown = [k for k in absent if k.split(":", 1)[0] in pf]
+        gaps = ((f"。本番で取れなかった種類（{'・'.join(sorted(pf))}）" + (f"の部品 {len(unknown)} 件" if unknown else "")
+                 + "は本番と比べられなかった（本番で取り直して比べる）" if pf else "")
+                + (f"。{d['org']} で取れなかった種類（{'・'.join(sorted(sf))}）は比べていない" if sf else ""))
         if brief:
-            print(f"{d['org']} のほうが本番より新しい部品 {len(newer)} 件・{d['org']} にだけある部品 {len(only)} 件（取得時点）")
+            print(f"{d['org']} のほうが本番より新しい部品 {len(newer)} 件・{d['org']} にだけある部品 {len(only)} 件（取得時点）{gaps}")
             continue
-        print(f"■ {d['org']} のほうが本番より新しい部品 {len(newer)} 件・{d['org']} にだけある部品 {len(only)} 件（本番に未リリースの変更の候補。リリース・作業の重なりの確認に使う）")
+        print(f"■ {d['org']} のほうが本番より新しい部品 {len(newer)} 件・{d['org']} にだけある部品 {len(only)} 件（本番に未リリースの変更の候補。リリース・作業の重なりの確認に使う）{gaps}")
         limit = None if list_all else 15
         for day, key, who in sorted(newer, reverse=True)[:limit]:
             print(f"    {day} {key}（{who}）")
@@ -197,6 +217,11 @@ def report(fa: str, mods: list[dict], brief: bool = False, list_all: bool = Fals
         if list_all and only:
             print(f"  {d['org']} にだけある部品 {len(only)} 件:")
             for k in sorted(only, key=lambda k: d["items"][k].get("lastModifiedDate") or "", reverse=True):
+                x = d["items"][k]
+                print(f"    {(x.get('lastModifiedDate') or '')[:10]} {k}（{x.get('lastModifiedByName')}）")
+        if list_all and unknown:
+            print(f"  本番で取れなかった種類のため本番と比べられなかった部品 {len(unknown)} 件（本番にあるか・本番より新しいかは分からない）:")
+            for k in sorted(unknown, key=lambda k: d["items"][k].get("lastModifiedDate") or "", reverse=True):
                 x = d["items"][k]
                 print(f"    {(x.get('lastModifiedDate') or '')[:10]} {k}（{x.get('lastModifiedByName')}）")
 
@@ -221,7 +246,8 @@ def changed(mapdir: str, root: str, since: str) -> None:
         if (x.get("lastModifiedDate") or "")[:10] >= since:
             st, name = k.split(":", 1)
             by_type.setdefault(st, []).append(f"{name}（{x['lastModifiedDate'][:10]} {x.get('lastModifiedByName') or ''}）")
-    print(f"{since} 以降に組織 {org_label(d)}（{d['org']}）で更新された部品（{d['fetched_at'][:16]} 取得の一覧から）:")
+    print(f"{since} 以降に組織 {org_label(d)}（{d['org']}）で更新された部品（{d['fetched_at'][:16]} 取得の一覧から"
+          + (f"。取れなかった種類 {'・'.join(sorted(failed_kinds(d)))} は含まない" if failed_kinds(d) else "") + "）:")
     if not by_type:
         print("  なし")
     for st, names in sorted(by_type.items(), key=lambda kv: -len(kv[1])):

@@ -81,13 +81,13 @@ cd "{project_dir}" && python -c "import json,sys,difflib,re; R=lambda f: {(r.get
    sf org list metadata --metadata-type Flow --target-org "$PROD_ALIAS" --json
    # リリース対象に含まれる種別のみ実行（全種別を舐めない）
    ```
-   **一覧に出ない資材**: フォルダに入る種別（Report・Dashboard・EmailTemplate・Document）は `--folder {フォルダ名}`（API 名の最後の「/」より前）を付けないと0件になる。標準項目（`Account.Industry` 等）と StandardValueSet はどう指定しても一覧に出ないので、本番に在るものとして扱い、一覧で最終更新日時を判定せず、痕跡ありとして扱う
+   **一覧に出ない資材**: フォルダに入る種別（Report・Dashboard・EmailTemplate・Document）は `--folder '{フォルダ名}'`（API 名の最後の「/」より前）を付ける（付けないと0件。シングルクォートで囲む。囲まないと `unfiled$public` の `$public` がシェルで消えて0件）。標準項目（`Account.Industry` 等）と StandardValueSet はどう指定しても一覧に出ないので、本番に在るものとして扱い、一覧で最終更新日時を判定せず、痕跡ありとして扱う
 3. **base コミット日時が確定できる場合**（release-preparer Phase 1 で通常の `git diff` パスを使った場合。1a フォールバック未使用）: 出力の `lastModifiedDate` / `lastModifiedByName` を確認し、以下のいずれかに該当するコンポーネントを「痕跡あり」としてマークする:
    - 最終更新日が **base コミット日時（release-preparer Phase 1 で特定した差分起点）より後**
    - 最終更新者が **今回のリリース担当者・実装者以外**
    **base コミット日時が確定できない場合**（release-preparer Phase 1 で 1a フォールバックを使った標準経路。`.gitignore` 対象のため git diff ベースの base コミットが存在しない）: 上記の日時比較は行わず、資材マニフェストの全コンポーネントを「痕跡あり」として扱う（安全側フォールバック。見逃しより誤検知〔Tier 2 での無駄な深掘り〕を許容する）
 4. 痕跡なしのコンポーネントは Tier 2 をスキップして「ドリフトなし」と記録する（上記フォールバック時は全件が痕跡ありのため本項は適用されない）
-5. **資材の周りにも広げる（組織の地図があれば）**: `python scripts/python/sf-lineage/lineage.py modified --target-org "$PROD_ALIAS" --target-org "$SF_ALIAS"`（両方とも読み取りだけ）で、主な種類の一覧を一度に取る（手順2の種類ごとの取得の代わりにもなる）。「Sandbox のほうが本番より新しい部品」のうち、資材の部品を使う・資材の部品が使う部品（`lineage.py who` / `uses` で出る）は、資材の漏れ（未リリースの積み残し）の候補として Tier 0 のスコープに足す。以後 `who` の出力に本番と Sandbox の最終更新が付く（[option-lineage-map.md](option-lineage-map.md)）
+5. **資材の周りにも広げる（組織の地図があれば）**: `python scripts/python/sf-lineage/lineage.py modified --target-org "$PROD_ALIAS" --target-org "$SF_ALIAS" --full`（両方とも読み取りだけ。`--full` が無いと「本番より新しい部品」は先頭15件だけになる）で、主な種類の一覧を一度に取る（`modified` が取る種類〔scripts/python/sf-lineage/modified.py の TYPES〕に限り手順2の種類ごとの取得の代わりにもなる。それ以外の種類は手順2で取る。出力に「本番で取れなかった種類（…）」が出た種類は代わりにせず、手順2でその種類を取り直し〔出力の種類は地図の種類なので、`LWC`・`Aura`・`Visualforce`・`Label` は `LightningComponentBundle`・`AuraDefinitionBundle`・`ApexPage`・`CustomLabel` に直して渡す〕、それでも取れなければその種類の変更・削除の資材を痕跡ありとして扱う）。「Sandbox のほうが本番より新しい部品」と「本番で取れなかった種類のため本番と比べられなかった部品」のうち、資材の部品を使う・資材の部品が使う部品（`lineage.py who` / `uses` で出る）は、資材の漏れ（未リリースの積み残し）の候補として Tier 0 のスコープに足す。以後 `who` の出力に本番と Sandbox の最終更新が付く（[option-lineage-map.md](option-lineage-map.md)）
 
 ### Tier 2: 深掘り（Tier 1 で痕跡ありのコンポーネントのみ）
 

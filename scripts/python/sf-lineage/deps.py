@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from modified import load_all  # noqa: E402
+from modified import failed_kinds, load_all  # noqa: E402
 
 NS = "{http://soap.sforce.com/2006/04/metadata}"
 # 資材の種類 → 地図の種類
@@ -140,6 +140,7 @@ def cmd_deps(mapdir: str, fa: str, manifest: str, show_all: bool = False) -> Non
     man = parse_manifest(manifest)
     local_classes = {fn[:-4] for fn in os.listdir(os.path.join(fa, "classes"))} if os.path.isdir(os.path.join(fa, "classes")) else set()
     prod = next((d for d in load_all(mapdir) if not d.get("isSandbox")), None)
+    prod_failed = failed_kinds(prod) if prod else set()   # 本番で一覧を取れなかった種類は、本番にあるか分からない
     in_man = {(t, m) for t, ms in man.items() for m in ms}
     wild = {t for t, ms in man.items() if "*" in ms}
     # 資材の部品（地図の種類, 名前）
@@ -166,11 +167,13 @@ def cmd_deps(mapdir: str, fa: str, manifest: str, show_all: bool = False) -> Non
                 continue
             missing[dep].add(f"{c[0]}:{c[1]}")
     print(f"資材 {sum(len(v) for v in man.values())} 件のうち地図にある部品 {len([c for c in comps if c in by_src])} 件。資材の外にある依存 {len(missing)} 件"
-          + ("" if prod else "（本番の一覧が無いので、本番にあるかは未判定。lineage.py modified --target-org <本番> で取ると判定できる）"))
+          + ("" if prod else "（本番の一覧が無いので、本番にあるかは未判定。lineage.py modified --target-org <本番> で取ると判定できる）")
+          + (f"（本番で一覧を取れなかった種類 {'・'.join(sorted(prod_failed))} の依存は、本番にあるか未判定。lineage.py modified --target-org <本番> で取り直すと判定できる）"
+             if prod_failed else ""))
     rows = []
     for (mt, name), users in missing.items():
         key = f"{EXIST_KEY.get(mt, mt)}:{name}"
-        in_prod = None if prod is None or mt not in EXIST_KEY else (key in prod["items"])
+        in_prod = None if prod is None or mt not in EXIST_KEY or EXIST_KEY[mt] in prod_failed else (key in prod["items"])
         local = exists_local(fa, mt, name)
         level = ("✗ 本番に無く資材にも無い（入れないとデプロイが失敗する）" if in_prod is False and local
                  else "？ 本番にも手元にも無い（標準・管理パッケージ・名前の違いの可能性。確かめる）" if in_prod is False
@@ -184,7 +187,7 @@ def cmd_deps(mapdir: str, fa: str, manifest: str, show_all: bool = False) -> Non
     if ok and not show_all:
         print(f"○ 本番にある依存 {len(ok)} 件（--all で一覧）")
     if not any(r[0].startswith("✗") for r in rows) and prod:
-        print("✗（本番に無く資材にも無い依存）はありません")
+        print("✗（本番に無く資材にも無い依存）はありません" + ("（本番で取れなかった種類の依存は未判定）" if prod_failed else ""))
 
 
 def cmd_objects(mapdir: str, standard_only: bool) -> None:
