@@ -15,7 +15,8 @@ groups:
     name_en: "OpportunityPostProcess"
     description: "受注確定後に請求レコードと納品スケジュールを自動生成する処理群"
     trigger: "Opportunity.StageName が '受注確定' に更新されたとき（トリガー起動）"
-    uc_id: "UC-03"                  # 紐付くUCのID（usecases.md の uc_id）
+    uc_id: "UC-03"                  # 紐付く主たるUCのID（usecases.md の uc_id。1つだけ書き、「UC-01 / UC-02」と並べない）
+    related_uc_ids: ["UC-04"]      # 同じFGにまとめた他のUC（Step 4 のマージ）。無ければ省略か []
     feature_ids:                   # docs/.sf/feature_ids.yml の F-xxx（例: F-001）。存在する場合は必ず参照
       - "F-001"
       - "F-002"
@@ -52,7 +53,8 @@ groups:
 | `name_en` | string | 英語名（PascalCase推奨） |
 | `description` | string | 「何をどのタイミングでなぜ行うか」を1〜2文で |
 | `trigger` | string | UC起動条件（いつ・誰が・何をきっかけに） |
-| `uc_id` | string or null | 対応UCのID（`usecases.md` の `uc_id`）。共通基盤は null |
+| `uc_id` | string or null | 対応する主たるUCのID（`usecases.md` の `uc_id`）を1つ。共通基盤は null |
+| `related_uc_ids` | array | 同じFGにまとめた他のUCのIDリスト（Step 4 のマージ。無ければ省略か `[]`）。処理が一部またがるだけのUCは書かず、そのUCのFGを `related_fgs` に書く。既存の `uc_id` に「UC-01 / UC-02」と並べた値を直すときは、残りをここへ移す（消さない） |
 | `feature_ids` | array | `feature_ids.yml` の F-xxx IDリスト |
 | `components` | array | このFGに属するコンポーネントのAPI名リスト |
 | `related_objects` | array | 関連するSalesforceオブジェクトのAPI名リスト |

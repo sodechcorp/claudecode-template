@@ -302,7 +302,7 @@ requirements.md の各 FR-XXX に対して「この要件を実現するコン�
 
 > cat5 が未完了（`docs/.sf/feature_groups.yml` が存在しない）場合はこのフェーズをスキップする。
 
-各UCに「このUCに対応するFG」を追記する。各FGに「このFGが対応するUC」が記載されているか確認する。
+各UCに「このUCに対応するFG」（`uc_id` か `related_uc_ids` にそのUCがあるFG）を追記する。各FGに「このFGが対応するUC」が記載されているか確認する。
 
 不一致・未対応のUCがある場合は `**[要確認: FGなし]**` を追記する。
 

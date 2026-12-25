@@ -120,7 +120,7 @@ Read: {project_dir}/.claude/templates/common/naming-convention-api-vs-label.md
 python -c "import pathlib; docs_uc = pathlib.Path(r'{project_dir}') / 'docs' / 'flow' / 'usecases.md'; print(docs_uc.read_text(encoding='utf-8')) if docs_uc.exists() else print('usecases.md なし')"
 ```
 
-見つかった場合は `{target_group_ids}` に対応するユースケース（UC-xx）セクションを読み、「処理フロー」の番号付き記述を `components[].responsibility` の基礎情報として使う。
+見つかった場合は `{target_group_ids}` に対応するユースケース（feature_groups.yml のそのグループの `uc_id`・`related_uc_ids` の UC-xx）セクションを読み、「処理フロー」の番号付き記述を `components[].responsibility` の基礎情報として使う。
 - usecases.md の処理フロー記述が最も信頼できる業務日本語なので、コンポーネント単位の responsibility はここから導く
 - コード上の API 名は usecases.md 記述に現れる形でのみ使い、クラス名はそのまま書かない
 

@@ -158,17 +158,17 @@ ls force-app/main/default/pages/ 2>/dev/null
 
 | 優先度 | ルール |
 |---|---|
-| 1 | **Triggerの TableEnumOrId 一致**: 最も信頼性が高い。UC の related_objects に含まれるオブジェクトと一致するUCに割り当て。**複数UCが候補になる場合**は、Trigger の `After Insert / After Update / Before Delete` 等のイベントと各UCの `trigger` 条件（ステータス遷移・フィールド変更）を突き合わせて最も近いUCを選ぶ。それでも決まらない場合は `uc_id` が小さい方を primary に割り当て、残りUCは `related_fgs` に列挙する（決定的ルール） |
+| 1 | **Triggerの TableEnumOrId 一致**: 最も信頼性が高い。UC の related_objects に含まれるオブジェクトと一致するUCに割り当て。**複数UCが候補になる場合**は、Trigger の `After Insert / After Update / Before Delete` 等のイベントと各UCの `trigger` 条件（ステータス遷移・フィールド変更）を突き合わせて最も近いUCを選ぶ。それでも決まらない場合は `uc_id` が小さい方を primary に割り当て、残りUCの FG を `related_fgs` に列挙する（決定的ルール。UC の ID は `related_uc_ids` に書かない） |
 | 2 | **設計書の関連UC参照**: `docs/design/` 配下の設計書の「関連UC」フィールドが存在する場合はそれを優先 |
 | 3 | **全operated_objectsが1UCのrelated_objectsに含まれる**: 1対1マッチ → そのUCのFGへ |
-| 4 | **主要オブジェクト優先**: 複数UCにまたがる → 最もマッチ数が多いUCを primary、残りは `related_fgs` に列挙 |
+| 4 | **主要オブジェクト優先**: 複数UCにまたがる → 最もマッチ数が多いUCを primary、残りのUCの FG を `related_fgs` に列挙 |
 | 5 | **操作オブジェクトが取れない子の画面部品**: `operated_objects` が空の LWC・Aura（Apex を呼ばない、または呼ぶ Apex から取れないもの。`@salesforce/schema`・地図の補いで取れたものは含まない。Step 2 の「コード読み取り失敗時のフォールバック」で仮置きしたものは除く。空のものには規則3・4を当てない）で、親の部品に埋め込まれる・開かれるもの → 親の部品の FG へ。親は、部品フォルダ直下の .html・.js・.cmp・.app と flows の .flow-meta.xml（`__tests__` は除く）を親の種類ごとの形で Grep して確かめる: 親が LWC なら `<c-{名前のケバブケース}` と `from 'c/{名前}'`（二重引用符も）、親が Aura なら（子が LWC でも）`<c:{名前}`、画面フローなら `<extensionName>c:{名前}</extensionName>`（`c__{名前}` も）（タグの名前の直後が英数字・`_`・`-` のもの〔別の部品〕は除く。直後が改行のものも含める）。組織の地図があれば `lineage.py who LWC:{名前}`〔Aura も `LWC:` で書く〕の「処理」区分の1段目を候補にする（2段目は親の親なので使わない）。親に数えるのは LWC・Aura・フローだけ（VF・アクション・Lightning ページ・タブは数えない）。親それぞれの FG を同じ規則で先に決め（親も規則5なら上へ同じ手順）、親たちの FG が1つならその FG、2つ以上なら規則6へ。Step 4・5 で親の FG が変わったら子も合わせる |
 | 6 | **対応なし**: どのUCにも対応付けられない、または規則5で親の FG が1つに決まらない → `FG-CMN（共通基盤）` に割り当て（孤立コンポーネント候補として記録） |
 
 #### Step 4: FGを確定する
 
 **マージ候補（同一FGに統合）**:
-- 割り当てコンポーネント1件以下のUCが連続 かつ 同じオブジェクト中心 → 1FGに統合
+- 割り当てコンポーネント1件以下のUCが連続 かつ 同じオブジェクト中心 → 1FGに統合（`uc_id` は番号の小さいUC、残りは `related_uc_ids` に書く。[feature-groups-schema.md](../templates/sf-analyst-cat5/feature-groups-schema.md)）
 - ただし UC の `actors`（業務担当者）が異なる場合はマージしない
 
 **分割候補（複数FGに分ける）**:
