@@ -12,6 +12,7 @@ structural フィールド（node_type / calls / object_ref / sub_steps / branch
   - ネストされた制御構造は深さに関係なく認識するが、内側ブロックは統合される
   - 動的 SOQL（文字列結合）の FROM 句は検出精度が下がる場合がある
   - ジェネリクスを含む複雑な型は一部不完全に解析される
+  - 小文字で始まるクラスへの呼び出しは、入力と同じフォルダにその .cls があるときだけ拾う
 
 Usage:
   python extract_apex_skeleton.py --input MyClass.cls [--output skeleton.json]
@@ -23,6 +24,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Iterable
 
 
 # ─── 正規表現 ────────────────────────────────────────────────────────────────
@@ -47,8 +49,10 @@ _RE_DML_DB = re.compile(
     r'Database\.(insert|update|delete|upsert|undelete)\s*\(\s*(\w+)', re.I
 )
 _RE_EXT_CALL = re.compile(
-    r'\b([A-Z]\w*)\.((?!query|getQueryLocator)\w+)\s*\('
+    r'\b([A-Za-z]\w*)\.((?!query|getQueryLocator)\w+)\s*\('
 )
+# 小文字で始まる名前は変数のメソッド呼び出し（rec.get( 等）が大半なので、小文字で始まる組織のクラス（入力と同じフォルダの .cls）だけを呼び出し先にする
+_org_lower_classes: frozenset[str] = frozenset()
 
 _SYSTEM_CLASSES = {
     'System', 'Database', 'Test', 'Schema', 'Math', 'String', 'Integer', 'Long',
@@ -209,6 +213,8 @@ class Seg:
             method = m.group(2)
             # システムクラスおよびコレクション/文字列メソッドは除外
             if cls.upper() in _sys_upper:
+                continue
+            if cls[0].islower() and cls.lower() not in _org_lower_classes:
                 continue
             if method.upper() in _coll_upper:
                 continue
@@ -534,7 +540,9 @@ def detect_type(code: str) -> str:
 
 # ─── メイン解析 ───────────────────────────────────────────────────────────────
 
-def parse_apex(code: str) -> dict:
+def parse_apex(code: str, org_classes: Iterable[str] = ()) -> dict:
+    global _org_lower_classes
+    _org_lower_classes = frozenset(c.lower() for c in org_classes if c[:1].islower())
     clean = strip_comments(code)
 
     m_cls = _RE_CLASS.search(clean)
@@ -634,7 +642,7 @@ def main() -> None:
     except PermissionError:
         print(f"[ERROR] ファイルへのアクセス権がありません: {input_path}", file=sys.stderr)
         sys.exit(1)
-    result = parse_apex(code)
+    result = parse_apex(code, [p.stem for p in input_path.parent.glob('*.cls')])
     out = json.dumps(result, ensure_ascii=False, indent=2)
 
     if args.output:

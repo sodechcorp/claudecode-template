@@ -1841,6 +1841,13 @@ _STD_APEX_SKIP: frozenset[str] = frozenset({
 })
 
 
+def _apex_callee_name(name: str, apis_by_lower: dict[str, str]) -> str | None:
+    """Apex の本文に書かれたクラス名を、コンポーネントの api_name に引き当てる（Apex は大文字小文字を区別しない）。
+    先頭の大小が違う組は変数（ParkService の変数 parkService 等）なので当てない。"""
+    api = apis_by_lower.get(name.lower())
+    return api if api and api[0].islower() == name[0].islower() else None
+
+
 def _augment_components_with_vf_controllers(data: dict) -> None:
     """VF コンポーネントの controller 属性から Apex クラスを特定し、
     components に未登録のものを自動追加して callees 関係を構築する（防御層）。
@@ -1922,6 +1929,7 @@ def _augment_components_with_vf_controllers(data: dict) -> None:
 
     # M-5c: Apex → Apex の callees 補強（new ClassName() / ClassName.staticMethod() を検出）
     all_apis = {c.get("api_name", "") for c in data.get("components", [])}
+    apis_by_lower = {a.lower(): a for a in all_apis if a}
     for comp in data.get("components", []):
         if comp.get("type") not in ("Apex", "ApexClass"):
             continue
@@ -1934,12 +1942,13 @@ def _augment_components_with_vf_controllers(data: dict) -> None:
         except Exception:
             continue
         # new ClassName(/ static ClassName.method( パターンを拾う
-        new_calls = _re.findall(r'\bnew\s+([A-Z][A-Za-z0-9_]+)\s*[(<]', cls_content)
-        static_calls = _re.findall(r'\b([A-Z][A-Za-z0-9_]+)\.[a-z][A-Za-z0-9_]*\s*\(', cls_content)
+        new_calls = _re.findall(r'\bnew\s+([A-Za-z][A-Za-z0-9_]+)\s*[(<]', cls_content)
+        static_calls = _re.findall(r'\b([A-Za-z][A-Za-z0-9_]+)\.[a-z][A-Za-z0-9_]*\s*\(', cls_content)
         called = (set(new_calls) | set(static_calls)) - _STD_APEX_SKIP
         existing_callees = comp.setdefault("callees", [])
         for cls_name in called:
-            if cls_name in all_apis and cls_name != api and cls_name not in existing_callees:
+            cls_name = _apex_callee_name(cls_name, apis_by_lower)
+            if cls_name and cls_name != api and cls_name not in existing_callees:
                 existing_callees.append(cls_name)
 
     # X-4b: Flow → Apex/Flow の callees 補強（Flow XML の actionCalls / subflows を解析）
@@ -1982,6 +1991,7 @@ def _augment_components_with_vf_controllers(data: dict) -> None:
     triggers_dir = Path(_CURRENT_SF_BASE_PATH) / "force-app/main/default/triggers"
     if triggers_dir.exists():
         all_apis_now = {c.get("api_name", "") for c in data.get("components", [])}
+        apis_by_lower = {a.lower(): a for a in all_apis_now if a}
         for comp in data.get("components", []):
             comp_type = comp.get("type", "")
             if comp_type not in ("Trigger", "ApexTrigger"):
@@ -1997,12 +2007,13 @@ def _augment_components_with_vf_controllers(data: dict) -> None:
                 trig_content = trig_file.read_text(encoding="utf-8", errors="ignore")
             except Exception:
                 continue
-            new_calls = _re.findall(r'\bnew\s+([A-Z][A-Za-z0-9_]+)\s*[(<]', trig_content)
-            static_calls = _re.findall(r'\b([A-Z][A-Za-z0-9_]+)\.[a-z][A-Za-z0-9_]*\s*\(', trig_content)
+            new_calls = _re.findall(r'\bnew\s+([A-Za-z][A-Za-z0-9_]+)\s*[(<]', trig_content)
+            static_calls = _re.findall(r'\b([A-Za-z][A-Za-z0-9_]+)\.[a-z][A-Za-z0-9_]*\s*\(', trig_content)
             called = (set(new_calls) | set(static_calls)) - _STD_APEX_SKIP
             existing_callees = comp.setdefault("callees", [])
             for cls_name in called:
-                if cls_name in all_apis_now and cls_name != api and cls_name not in existing_callees:
+                cls_name = _apex_callee_name(cls_name, apis_by_lower)
+                if cls_name and cls_name != api and cls_name not in existing_callees:
                     existing_callees.append(cls_name)
 
 
