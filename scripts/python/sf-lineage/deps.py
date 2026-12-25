@@ -3,9 +3,9 @@
   python deps.py <地図のフォルダ> <force-app/main/default> uses <部品...>
   python deps.py <地図のフォルダ> <force-app/main/default> deps --manifest <package.xml>
 
-部品の書き方: クラス名 ／ フロー名 ／ LWC:名前 ／ Aura:名前 ／ VF:名前 ／ QuickAction:Obj.名前 ／ Obj__c.Field__c（数式・積み上げ）／
+部品の書き方: クラス名 ／ フロー名 ／ LWC:名前（Aura も）／ Aura:名前 ／ VF:名前 ／ QuickAction:Obj.名前 ／ Obj__c.Field__c（数式・積み上げ）／
              ValidationRule:Obj.名前 ／ Layout:Obj-名前 ／ FlexiPage:名前 ／ PermissionSet:名前 ／ <地図の種類>:<名前>
-deps は、資材の部品が使うカスタムの部品（項目・オブジェクト・クラス・フロー・LWC・ラベルなど）のうち資材に入っていないものを出し、
+deps は、資材の部品が使うカスタムの部品（項目・オブジェクト・クラス・フロー・LWC・Aura・ラベルなど）のうち資材に入っていないものを出し、
 lineage.py modified で本番の一覧を取ってあれば「本番にある／無い」も出す（本番に無く資材にも無い＝デプロイが失敗する候補）。
 """
 from __future__ import annotations
@@ -47,15 +47,18 @@ def resolve(spec: str, refs: list[dict]) -> set[tuple[str, str]]:
     if ":" in spec:
         st, name = spec.split(":", 1)
         st = alias.get(st, st)
-        return {(r["src_type"], r["src_name"]) for r in refs if r["src_type"] == st and r["src_name"] == name}
+        # LWC:名前 は Aura も引く（who と同じ書き方。Aura を呼ぶ参照は地図で LWC:名前 になっている）
+        types = {"LWC", "Aura"} if st == "LWC" else {st}
+        return {(r["src_type"], r["src_name"]) for r in refs if r["src_type"] in types and r["src_name"] == name}
     if "." in spec:
         return {(r["src_type"], r["src_name"]) for r in refs if r["src_type"] == "CustomField" and r["src_name"].lower() == spec.lower()}
     return {(r["src_type"], r["src_name"]) for r in refs if r["src_name"] == spec and r["src_type"] != "ApexTest"} or \
            {(r["src_type"], r["src_name"]) for r in refs if r["src_name"] == spec}
 
 
-def as_dependency(r: dict, local_classes: set[str]) -> tuple[str, str] | None:
-    """参照先 → デプロイの依存になる (資材の種類, 名前)。標準の項目・オブジェクト・システムのクラスは返さない。"""
+def as_dependency(r: dict, local_classes: set[str], aura_names: set[str] = frozenset()) -> tuple[str, str] | None:
+    """参照先 → デプロイの依存になる (資材の種類, 名前)。標準の項目・オブジェクト・システムのクラスは返さない。
+    地図は Aura を呼ぶ参照も LWC:名前 で持つので、aura_names（地図・手元にある Aura の名前）にあれば Aura にする。"""
     t, tk = r["target"], r["tkind"]
     if tk == "field" and "." in t and "=" not in t and not t.startswith("?"):
         o, f = t.split(".", 1)
@@ -68,6 +71,8 @@ def as_dependency(r: dict, local_classes: set[str]) -> tuple[str, str] | None:
         return ("Flow", t)
     if tk == "component" and ":" in t:
         k, n = t.split(":", 1)
+        if k == "LWC" and n in aura_names and r["src_type"] != "LWC":   # LWC の中の <c-x>・c/x は LWC だけを指す
+            return ("AuraDefinitionBundle", n)
         return {"LWC": ("LightningComponentBundle", n), "VF": ("ApexPage", n), "QuickAction": ("QuickAction", n),
                 "EmailAlert": ("WorkflowAlert", n), "Label": ("CustomLabel", n), "EmailTemplate": ("EmailTemplate", n),
                 "WorkflowFieldUpdate": ("WorkflowFieldUpdate", n), "ReportType": ("ReportType", n)}.get(k)
@@ -79,7 +84,7 @@ def cmd_uses(mapdir: str, specs: list[str]) -> None:
     for spec in specs:
         srcs = resolve(spec, refs)
         if not srcs:
-            print(f"## {spec}: 地図に見つかりません（書き方: クラス名・フロー名・LWC:名前・Obj__c.Field__c など）")
+            print(f"## {spec}: 地図に見つかりません（書き方: クラス名・フロー名・LWC:名前〔Aura も〕・VF:名前・Obj__c.Field__c など）")
             continue
         for st, sn in sorted(srcs):
             g = defaultdict(set)
@@ -123,6 +128,7 @@ def exists_local(fa: str, mt: str, name: str) -> bool:
     o, f = (name.split(".", 1) + [""])[:2]
     paths = {"CustomField": f"objects/{o}/fields/{f}.field-meta.xml", "CustomObject": f"objects/{name}/{name}.object-meta.xml",
              "ApexClass": f"classes/{name}.cls", "Flow": f"flows/{name}.flow-meta.xml", "LightningComponentBundle": f"lwc/{name}",
+             "AuraDefinitionBundle": f"aura/{name}",
              "ApexPage": f"pages/{name}.page", "QuickAction": f"quickActions/{name}.quickAction-meta.xml",
              "ReportType": f"reportTypes/{name}.reportType-meta.xml", "EmailTemplate": f"email/{name}.email"}
     if mt == "CustomLabel":
@@ -139,6 +145,8 @@ def cmd_deps(mapdir: str, fa: str, manifest: str, show_all: bool = False) -> Non
     refs = load_refs(mapdir)
     man = parse_manifest(manifest)
     local_classes = {fn[:-4] for fn in os.listdir(os.path.join(fa, "classes"))} if os.path.isdir(os.path.join(fa, "classes")) else set()
+    aura_names = {r["src_name"] for r in refs if r["src_type"] == "Aura"} | (
+        set(os.listdir(os.path.join(fa, "aura"))) if os.path.isdir(os.path.join(fa, "aura")) else set())
     prod = next((d for d in load_all(mapdir) if not d.get("isSandbox")), None)
     prod_failed = failed_kinds(prod) if prod else set()   # 本番で一覧を取れなかった種類は、本番にあるか分からない
     in_man = {(t, m) for t, ms in man.items() for m in ms}
@@ -158,7 +166,7 @@ def cmd_deps(mapdir: str, fa: str, manifest: str, show_all: bool = False) -> Non
         for r in by_src.get(c, []):
             if r["conf"] == "low":
                 continue
-            dep = as_dependency(r, local_classes)
+            dep = as_dependency(r, local_classes, aura_names)
             if not dep or dep in in_man or dep[0] in wild:
                 continue
             if dep[0] == "CustomField" and ("CustomObject", dep[1].split(".", 1)[0]) in in_man:
@@ -175,6 +183,13 @@ def cmd_deps(mapdir: str, fa: str, manifest: str, show_all: bool = False) -> Non
         key = f"{EXIST_KEY.get(mt, mt)}:{name}"
         in_prod = None if prod is None or mt not in EXIST_KEY or EXIST_KEY[mt] in prod_failed else (key in prod["items"])
         local = exists_local(fa, mt, name)
+        if (mt == "LightningComponentBundle" and prod is not None and not in_prod and not local
+                and not any(u.startswith("LWC:") for u in users)):
+            # 地図にも手元にも無い名前は LWC か Aura か決められないので、本番の Aura も見る（LWC が使う名前は LWC に決まる）
+            if f"Aura:{name}" in prod["items"]:
+                in_prod, mt = True, "AuraDefinitionBundle"
+            elif "Aura" in prod_failed:
+                in_prod = None
         level = ("✗ 本番に無く資材にも無い（入れないとデプロイが失敗する）" if in_prod is False and local
                  else "？ 本番にも手元にも無い（標準・管理パッケージ・名前の違いの可能性。確かめる）" if in_prod is False
                  else "○ 本番にある" if in_prod

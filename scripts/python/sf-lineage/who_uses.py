@@ -187,7 +187,8 @@ def main() -> None:
         i = args.index("--value"); value = args[i + 1]; del args[i:i + 2]
     if "--depth" in args:
         i = args.index("--depth"); depth = int(args[i + 1]); del args[i:i + 2]
-    targets = [a for a in args if not a.startswith("--")]
+    # Aura を呼ぶ参照は地図で LWC:名前 なので、Aura:名前 で渡されても LWC:名前 で引く（uses と同じ書き方を受ける）
+    targets = ["LWC:" + a[5:] if a[:5].lower() == "aura:" else a for a in args if not a.startswith("--")]
     rows = expand(by_target, copies, targets, value, depth)
     if as_json:
         print(json.dumps([{"level": l, "via": v, **r} for l, v, r in rows], ensure_ascii=False))

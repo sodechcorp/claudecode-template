@@ -11,7 +11,7 @@
    - 1. に出た名前: 本文が 1. と別の種別として書いているとき（`X.cmp`・「Aura の X」・`<c:X>` 等）だけ、その種別で候補にする。種別が1つに決まらなければ（`<c:X>` 等）、1. と違うありうる種別の全てで候補にする
 
 組織の地図があれば、文章から抜いた候補に次を足す（[option-lineage-map.md](../options/option-lineage-map.md)。足したものも候補なので、今回の課題の変更かはファイル・差分で確かめる）:
-- `python scripts/python/sf-lineage/lineage.py uses <候補>` と `who <候補>`（候補は地図の書き方で渡す。LWC は `LWC:名前`、Aura は `uses` では `Aura:名前`・`who` では `LWC:名前`、Visualforce ページは `VF:名前`、Apex クラス・トリガーは名前だけ）でつながる LWC の親子・LWC が呼ぶ Apex（片方だけ資材に入るのを防ぐ）
+- `python scripts/python/sf-lineage/lineage.py uses <候補>` と `who <候補>`（候補は地図の書き方で渡す。LWC・Aura は `LWC:名前`、Visualforce ページは `VF:名前`、Apex クラス・トリガーは名前だけ）でつながる LWC の親子・LWC が呼ぶ Apex（片方だけ資材に入るのを防ぐ）
 - `modified --target-org <本番> --target-org <Sandbox> --full`（`--full` が無いと「本番より新しい部品」は先頭15件、「にだけある部品」は件数だけになる。長い出力はファイルに出して見出しを Grep する）の「Sandbox のほうが本番より新しい部品」「Sandbox にだけある部品」（本番に未リリースの変更の候補）と「本番で取れなかった種類のため本番と比べられなかった部品」のうち、候補とつながるもの（つながらないものは他の課題の変更でありうるので入れない）
 - 足すのは Tier 0 で比べられる5種だけにする（ほかの種別は 1.・2. と同じく抜き出さない。2c が開発環境との差で見る）。足した候補の種別も 1. と同じく Metadata API の名前で書く（地図の種別の `Aura`・`Visualforce`〔`VF:`〕・`ApexTest` は `AuraDefinitionBundle`・`ApexPage`・`ApexClass` に、`modified` の `LWC:` と `who` の見出しの `LWC` は `LightningComponentBundle` に直し、`ApexClass`・`ApexTrigger` はそのまま使う。`uses` が出す `LWC:名前` は、Aura のマークアップの `<c:名前>`・Lightning ページ・フローの画面・タブ・アクションが置く部品で Aura もこの形になるので、`lwc/`・`aura/` のどちらに在るかで決め、どちらにも無ければ `LightningComponentBundle` と `AuraDefinitionBundle` の両方にする。種別の付かない名前〔Apex クラスかフロー。`uses` は同じ名前のクラスとフローを1つにまとめて出す〕は、`classes/` に在るか `flows/` に無ければ Apex クラスにし、`flows/` にだけ在ればフローなので足さない。名前空間の付いた名前〔`.` を含む〕は管理パッケージなので足さない）。Visualforce コンポーネント（`ApexComponent`）は地図に入っていないので、地図には渡さない
 

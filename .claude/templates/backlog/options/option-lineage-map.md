@@ -30,7 +30,7 @@ python scripts/python/sf-lineage/lineage.py modified --target-org <本番> [--ta
 python scripts/python/sf-lineage/lineage.py reports --target-org <本番>                              # レポート・ダッシュボードの本体（.lineage/ にだけ置く）
 ```
 
-- 対象の書き方: `Obj__c.Field__c` ／ `LWC:名前`（Aura も）／ `QuickAction:Obj.名前` ／ `EmailTemplate:フォルダ/名前` ／ `EmailAlert:Obj.名前` ／ `Label:名前`（カスタム表示ラベル）／ `ReportType:名前` ／ `Report:フォルダ/名前` ／ クラス名 ／ フロー名 ／ オブジェクト名。選択肢の値は `--value 値`
+- 対象の書き方: `Obj__c.Field__c` ／ `LWC:名前`（Aura も。`Aura:名前` でもよい）／ `VF:名前`（Visualforce ページ）／ `QuickAction:Obj.名前` ／ `EmailTemplate:フォルダ/名前` ／ `EmailAlert:Obj.名前` ／ `Label:名前`（カスタム表示ラベル）／ `ReportType:名前` ／ `Report:フォルダ/名前` ／ クラス名 ／ フロー名 ／ オブジェクト名。選択肢の値は `--value 値`
 - `who` の出力の区分: 「この対象に書き込む部品」／処理（2段目まで全部）／処理の3段目以降／全項目・どの項目か不明の読み書きをする部品（全項目の複製・項目名を変数で渡す処理）／画面・帳票（レイアウト・ページ・リストビュー・レポート・ダッシュボード・メール）／権限・レコードタイプ／確度が低い候補／テストクラス。画面・帳票などは先頭8件だけ出るので、全部見るときは `--all`
 - 各行の `[N段]` は辿った段の数、`← …` は経由（数式・積み上げ、値を写した先、呼び出し元）、`(mid)`・`(low)` は確度。`modified` を取ってあれば、行の末尾に `〔最終更新 本番 日付 更新者／Sandbox 日付 更新者（本番より新しい）〕` が付く
 - `save` の ✉ はメール送信（メールアラート・メール送信アクション・Apex の Messaging）、⇄ は外部呼び出し（Apex の HTTP・Web サービス・ExternalService、フローの外部サービス・送信メッセージ・Slack のアクション・Slack への通知、ワークフローのルールの送信メッセージ）・プラットフォームイベントの発行、⏱ は非同期（Apex の future・Queueable・バッチ・スケジュール、フローのスケジュール済みパス。保存のあとで時間をおいて動く）。その処理が呼ぶクラス・フローの分も3段まで含む。承認プロセス・自動レスポンス・割り当てルール・エスカレーションルールの通知、Slack に届くカスタム通知と、管理パッケージの送信メッセージは出ない

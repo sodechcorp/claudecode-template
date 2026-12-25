@@ -20,7 +20,7 @@
                                                                     # レポート・ダッシュボードの本体を組織から読み取りで取り（.lineage/extra。force-app は変えない）、地図を作り直す
 
 who・save・label・export は、地図が無いか force-app より古いときに自動で作り直してから引く。
-対象の書き方: Obj__c.Field__c ／ LWC:名前 ／ QuickAction:Obj.名前 ／ EmailTemplate:フォルダ/名前 ／ EmailAlert:Obj.名前 ／ Label:名前 ／ クラス名 ／ フロー名 ／ オブジェクト名
+対象の書き方: Obj__c.Field__c ／ LWC:名前（Aura も。Aura:名前 でもよい）／ VF:名前 ／ QuickAction:Obj.名前 ／ EmailTemplate:フォルダ/名前 ／ EmailAlert:Obj.名前 ／ Label:名前 ／ クラス名 ／ フロー名 ／ オブジェクト名
 共通の引数: --root <プロジェクトのルート>（既定は今のフォルダ）・--out <地図のフォルダ>（既定は <root>/.lineage）
 """
 from __future__ import annotations
