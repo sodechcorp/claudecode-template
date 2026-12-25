@@ -105,7 +105,7 @@ Step 2（dry-run デプロイ）が `<alias>` を使うため、ここで先に�
 
 > Sandbox alias 確認: [.claude/templates/common/sandbox-alias-check.md](../templates/common/sandbox-alias-check.md) を参照。本番組織での実行は禁止。
 
-`--dry-run` を指定するためコードは Sandbox に永続化されない。コンパイルエラー・テスト失敗を Phase 4 で潰してから Phase 6 本デプロイに進む目的。
+`--dry-run` を指定するためコードは Sandbox に永続化されない。コンパイルエラー・テスト失敗を Phase 4 で潰してから Phase 6 本デプロイに進む目的。下の2つの dry-run は Bash の timeout 600000 で実行し、時間切れのときは [sf-deploy-wait.md](../templates/backlog/_partials/sf-deploy-wait.md) で結果を取る。
 
 `implementation-plan.md` の変更対象ファイルに Apex クラス（`.cls`）またはトリガー（`.trigger`）が含まれるかで test-level を切り替える:
 
@@ -116,7 +116,7 @@ Step 2（dry-run デプロイ）が `<alias>` を使うため、ここで先に�
 **Apex 変更あり**（`<テストクラス名>` は上記の特定方法で特定したテストクラスを拡張子なしのクラス名でスペース区切りで列挙）:
 ```bash
 CI=true sf project deploy start --dry-run --source-dir force-app --target-org <alias> \
-  --test-level RunSpecifiedTests --tests <テストクラス名> --concise --junit \
+  --test-level RunSpecifiedTests --tests <テストクラス名> --concise --junit --wait 9 \
   --coverage-formatters json-summary --results-dir docs/logs/{issueID}/coverage
 ```
 
@@ -127,7 +127,7 @@ CI=true sf project deploy start --dry-run --source-dir force-app --target-org <a
 **Apex 変更なし**（コンパイル検証のみ）:
 ```bash
 CI=true sf project deploy start --dry-run --source-dir force-app --target-org <alias> \
-  --test-level NoTestRun --concise
+  --test-level NoTestRun --concise --wait 9
 ```
 
 確認:
