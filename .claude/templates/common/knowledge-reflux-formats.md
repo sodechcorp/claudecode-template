@@ -120,7 +120,7 @@
 
 ## decisions.md / pitfalls.md / case-index.md のサイズ上限・アーカイブ運用
 
-> いずれも最新が先頭で、案件対応が積み重なると肥大化する。以下の閾値・通知ルールは `backlog-releaser.md` §3.6（pitfalls.md）の追記の**直後**、`cases_index.py build`（case-index.md。超えたら `notice:` の1行を出す）、decisions.md に追記した直後に適用する。
+> いずれも最新が先頭で、案件対応が積み重なると肥大化する。以下の閾値・通知ルールは pitfalls.md の追記（担当者の確認後に /backlog の本体〔backlog.md〕が `backlog-releaser.md` §3.6 の 4. で行う）の**直後**、`cases_index.py build`（case-index.md。超えたら `notice:` の1行を出す）、decisions.md に追記した直後に適用する。
 
 **閾値**（超過時の挙動は自動アーカイブではなく**ユーザーへの一行通知**に留める。閾値付近の判定誤りや大量差分の誤操作リスクが実利より大きいため）:
 
@@ -130,7 +130,7 @@
 | `docs/knowledge/pitfalls.md` | 100 行 | sf-org-analyst.md は行数制限なしで全文 Read するため、肥大化がそのままコンテキスト消費増に直結する |
 | `docs/knowledge/case-index.md` | 200 行 | pattern-curator.md / regression-guard.md / sf-effort-estimator.md / sf-org-analyst.md が行数制限なしで全文 Grep/Read するため、肥大化が全消費者のコストに波及する |
 
-**通知タイミング**: 追記（case-index.md は作り直し）の直後に件数を数え、閾値に達している場合のみ以下を完了報告に一行付記する（閾値未満なら何もしない・通知不要）:
+**通知タイミング**: 追記（case-index.md は作り直し）の直後に件数を数え、閾値に達している場合のみ以下の一行を、追記した側の報告に付ける（case-index.md は `build` を流した側。pitfalls.md は /backlog の本体が追記の結果に添える。閾値未満なら何もしない・通知不要）:
 
 ```
 ⚠ {ファイル名} が {現在件数}{件|行} に達しました（閾値 {閾値}）。docs/knowledge/archive/ 配下への手動アーカイブを検討してください。

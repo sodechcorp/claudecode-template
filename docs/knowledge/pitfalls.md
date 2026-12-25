@@ -3,10 +3,10 @@
 このプロジェクト特有のハマりポイント・注意事項を蓄積するファイル。
 **Salesforce 標準仕様起因の落とし穴は `docs/knowledge/sf-standard.md §よくある落とし穴` を参照。**
 
-**更新**: backlog-releaser が Phase 6 完了時に Step 3.6 で自動抽出・追記（ユーザー確認後に追記）。`/sf-memory` の cat6（sf-analyst-cat6）も保守履歴から差分マージする。
+**更新**: /backlog が追記する（Phase 6 は backlog-releaser の Step 3.6 が候補を抽出し、担当者の確認後に本体が追記する。中断時・問い合わせの完了時は本体が同じ手順で行う）。`/sf-memory` の cat6（sf-analyst-cat6）も保守履歴から差分マージする。
 
 ---
 
 | 日付 | 課題ID | カテゴリ | 何をするとどうなるか（全角60字以内） | 対処・回避策（全角40字以内） | 検出方法 |
 |---|---|---|---|---|---|
-<!-- 以降は backlog-releaser Step 3.6・cat6 が追記 -->
+<!-- 以降は /backlog（backlog-releaser Step 3.6 の候補）・cat6 が追記 -->
