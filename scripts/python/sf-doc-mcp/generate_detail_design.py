@@ -1220,7 +1220,7 @@ _TECH_REPL = [
     (_re.compile(r'@\w+[としてで\s]*'), ''),  # 残った@アノテーションを除去
     # SOQL文を丸ごと除去（SELECT〜FROM〜を含む記述）
     (_re.compile(r'SELECT\s+.+?\s+FROM\s+\w+(?:\s+WHERE\s+[^。\n]+)?', _re.DOTALL | _re.IGNORECASE), ''),
-    (_re.compile(r':\w+'), ''),  # SOQL bind変数
+    (_re.compile(r':(?![^\x00-\x7f])\w+|(?<=[A-Za-z0-9_]):[^\W\x00-\x7f]+(?=\.)'), ''),  # SOQL bind変数
     # HTTPプロトコル技術記述（POST→302→GET等）を除去
     (_re.compile(r'[A-Z]{2,6}→\d{3}→[A-Z]{2,6}'), ''),
     # boolean変数が括弧で補足されているケース: （isXxx）（hasXxx）
@@ -1234,8 +1234,8 @@ _TECH_REPL = [
     # 大文字始まりの長いCamelCaseクラス名が日本語に隣接する場合（VisaApplicationTypeMaster等）
     (_re.compile(r'(?<![A-Za-z0-9_])[A-Z][a-zA-Z0-9]{6,}(?=[ぁ-ん一-龥ァ-ヶーをがはにでへのもと]|により|によって)'), ''),
     # クラス名.メソッド名 を除去
-    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z]\w+\([^)]*\)'), ''),
-    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z]\w+'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z][A-Za-z0-9_]+(?:\.[A-Za-z_][A-Za-z0-9_]*)*\([^)]*\)'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z][A-Za-z0-9_]+(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_])'), ''),
     # Apex トリガーイベント文脈（処理前/後）を除去
     (_re.compile(r'[^\s。]{2,20}(?:作成|更新|削除)時（処理前（(?:新規|更新|削除)）(?:/処理後（(?:新規|更新|削除)）)?）[にので]?'), ''),
     # 技術的なサーバーサイド表現を簡潔な日本語に
@@ -1289,14 +1289,14 @@ _TECH_REPL_BIZ = [
     (_re.compile(r'@\w+'), ''),
     # SOQL・boolean変数・HTTPプロトコル除去（タイトル用）
     (_re.compile(r'SELECT\s+.+?\s+FROM\s+\w+(?:\s+WHERE\s+[^。\n]+)?', _re.DOTALL | _re.IGNORECASE), ''),
-    (_re.compile(r':\w+'), ''),
+    (_re.compile(r':(?![^\x00-\x7f])\w+|(?<=[A-Za-z0-9_]):[^\W\x00-\x7f]+(?=\.)'), ''),
     (_re.compile(r'[A-Z]{2,6}→\d{3}→[A-Z]{2,6}'), ''),
     (_re.compile(r'[（(](?:is|has)[A-Z]\w*[）)]'), ''),
     (_re.compile(r'(?<![A-Za-z0-9_])(?:is|has)[A-Z]\w*が(?:false|true|null)(?:の場合[はに]?)?'), ''),
     (_re.compile(r'(?<![A-Za-z0-9_])(?:is|has)[A-Z][A-Za-z0-9_]+(?![A-Za-z0-9_])'), ''),
     (_re.compile(r'(?<![A-Za-z0-9_])[a-z][a-zA-Z]*[A-Z][a-zA-Z]*(?=[をがはにでへのもと])'), ''),
-    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z]\w+\([^)]*\)'), ''),
-    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z]\w+'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z][A-Za-z0-9_]+(?:\.[A-Za-z_][A-Za-z0-9_]*)*\([^)]*\)'), ''),
+    (_re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+\.[A-Za-z][A-Za-z0-9_]+(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_])'), ''),
     (_re.compile(r'のサーバーサイドロジック'), ''),
     (_re.compile(r'のメインコンポーネント'), ''),
     (_re.compile(r'単一責務クラス'), 'クラス'),
@@ -2339,8 +2339,8 @@ _RE_CMP_PAREN     = _re.compile(r'[（(](?:F|CMP)[‐\-][0-9]+[）)]')  # 「（
 _RE_MULTI_SPACE   = _re.compile(r'[ \t]{2,}')
 _RE_ORPHAN_PARTICLE = _re.compile(r'[ 　][をはがにでとのやもへ][ 　]')
 # 追加: 英語残留パターン（_strip_tech_identifiers で適用）
-_RE_REL_FIELD   = _re.compile(r'[A-Za-z][A-Za-z0-9_]*__r\.[A-Za-z_]\w*')  # User_portal__r.Field
-_RE_DOT_CHAIN   = _re.compile(r'\b[A-Z][A-Za-z0-9]+(?:\.[A-Za-z_]\w*)+\b')  # ClassName.method（括弧なし）
+_RE_REL_FIELD   = _re.compile(r'[A-Za-z][A-Za-z0-9_]*__r(?:\.[A-Za-z_][A-Za-z0-9_]*)+(?![A-Za-z0-9_])')  # User_portal__r.Field
+_RE_DOT_CHAIN   = _re.compile(r'(?<![A-Za-z0-9_])[A-Z](?:[A-Za-z0-9]|_(?!_))+(?:\.[A-Za-z_][A-Za-z0-9_]*)+(?:\([^()]*\)|(?![A-Za-z0-9_]|\.[A-Za-z_]))')  # ClassName.method（直後の入れ子でない括弧は引数ごと）
 _RE_URL_QUERY   = _re.compile(r'\?[a-zA-Z_]\w*(?:=[^\s。、）)]*)?')         # ?appkbn=0/1
 _RE_LOWER_CAMEL = _re.compile(r'(?<![A-Za-z0-9_])[a-z]+[A-Z][a-zA-Z]+[A-Za-z0-9_]*(?![A-Za-z0-9_])')  # lowerCamelCase
 
